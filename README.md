@@ -19,6 +19,76 @@ fuse; it never touches the CAN parts.
 
 ---
 
+## The plan, step by step
+
+**Current phase: 1 (buying parts).** Nothing touches the car until Phase 3.
+
+### Phase 1: Buy the parts
+Everything in [Parts](#parts): ESP32, SN65HVD230 module, OBD cable, jumper wires, Wago connectors,
+fuse and holder, USB cables, and the tools (multimeter, soldering iron, tape, stripper).
+
+### Phase 2: Prepare at home (about 1–2 hours, no car)
+1. **Solder the module:** the 6 header pins on the SN65HVD230, plus the **3V3–CTX bridge** on the
+   back. Multimeter: 3V3 to CTX beeps; CANH to CANL reads about 120 Ω (that's R2).
+2. **Flash the ESP32** from the PC with Arduino IDE ([Setup 1](#1-flash-the-esp32-once-from-the-pc)).
+   The Serial Monitor shows `ready` and a status line every second.
+3. **Set up the Pi** ([Setup 2](#2-prepare-the-raspberry-pi-4b)): Raspberry Pi OS with SSH and the
+   phone hotspot's Wi-Fi, connect from Termux, install the tools, `git clone` this repo.
+4. **Wire the ESP32 to the module:** 3 jumper wires: 3V3, GND, CRX → G4 ([Wiring](#esp32--sn65hvd230)).
+5. **Desk test** ([Setup 3](#3-desk-test)): ESP32 into the Pi, `capture.py --check` finds it.
+   "No CAN frames" is expected without the car.
+6. **Prepare the OBD cable:**
+   - find the pin 4, 5, 6, 14 and 16 wires with the multimeter ([colours](#obd2-cable-colours-from-the-sellers-chart-verify-with-a-multimeter))
+   - tape off every unused wire
+   - fit the 3 A [fuse](#fuse) holder on the red wire, close to the plug
+   - fuse → HW-688 VIN+, orange → VIN− ([Power](#power-for-the-pi))
+   - join green, green-white and light blue to the module with Wago connectors
+
+### Phase 3: Capture in the car (about 30–45 minutes, parked)
+1. **Ignition off.** Plug the cable into the OBD port under the dashboard.
+2. **Measure the HW-688 output** (about 5 V), then connect the Pi, and the ESP32 to the Pi.
+3. **Ignition ON, engine off.** Wait about a minute for the Pi to boot and join the hotspot.
+4. On the phone: `capture.py --check` should now show CAN messages (e.g. 40+ IDs).
+5. Run the **guided session** (`capture.py`), about 60 short steps: do the action, press Enter,
+   wait 4 seconds.
+   - 20 seconds untouched
+   - each door and the tailgate opened and closed 3 times
+   - lock and unlock
+   - headlights, high beam, left and right signals, hazards
+6. **Finish:** `sudo poweroff`, ignition off, unplug everything.
+
+Details: [Capture session](#capture-session-in-the-car-about-30-minutes).
+
+### Phase 4: Analyse (about 15 minutes, at home)
+1. Run `analyze.py` on the recording ([Analyse](#analyse)): it lists the bits that changed for each action.
+2. Copy the recording to the PC and go through the results.
+3. **Three possible outcomes:**
+   - **Per-door bits found** (best): exactly which door is open.
+   - **Only an "any door open" bit:** the HUD can show "a door is open".
+   - **Nothing for the doors:** the gateway blocks them. Plan B is asking the ETACS module directly
+     with read-only diagnostic requests (needs more research first).
+
+### Phase 5: Confirm (about 10 minutes in the car)
+A short second session watching only the bits we found while opening and closing the doors, to
+make sure they're right.
+
+### Phase 6: Build the real thing (the code)
+1. **Remove R2** from the module ([Termination](#termination-the-modules-r2)), now that it stays connected.
+2. **New ESP32 firmware:** reads only the door, lock and lamp bits and sends them to the phone over
+   **Bluetooth**. No Pi in the car any more.
+3. **Xpander HUD app:** shows those states on the car panel, which is already designed (each door,
+   turn signals, headlights, high beam).
+4. **Permanent power:** the ESP32 runs from the OBD port through a small converter and **sleeps
+   when the car is off** so it doesn't drain the battery. In a small box under the dashboard.
+
+### Safety throughout
+- The CAN side **can't transmit**: the firmware only listens, and the CTX bridge stops the module
+  from transmitting even if the firmware fails.
+- **12 V side:** fuse at the plug, check every pin before plugging in, tape all unused wires.
+- **Plug in and unplug only with the ignition off.** Never leave it connected overnight during
+  phases 3–5.
+
+
 ## Parts
 
 | # | Part | Link | Approx. | Notes |
@@ -273,7 +343,4 @@ python3 -m unittest discover -s tests -v
 Plants known door and signal bits in a fake capture and checks the analysis finds them.
 
 ## Next steps
-1. Run the capture and confirm the door / lamp bits.
-2. Permanent setup: the ESP32 reads only those bits and sends them to the Xpander HUD app
-   over Bluetooth (no Pi in the car). Needs: remove R2, a 12 V → 5 V supply with sleep when the
-   car is off (the OBD port is always powered), and a small enclosure.
+See [The plan](#the-plan-step-by-step), Phases 4–6.

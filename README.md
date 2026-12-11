@@ -29,7 +29,7 @@ fuse; it never touches the CAN parts.
 | 4 | Jumper wires, female-to-female (Dupont, 20 cm) | — | ₱50–100 | ESP32 ↔ SN65HVD230 (4 wires) |
 | 5 | Wago 221 lever connectors (3-way) or a small screw terminal block | — | ₱100–200 | Joins the bare OBD wires to jumper wires, holds up in a car |
 | 6 | USB-C data cable | — | ₱50–100 | ESP32 ↔ Pi (must carry data, not charge-only) |
-| 7 | **Inline blade fuse holder + 3 A fuse** | — | ₱50–100 | Between OBD pin 16 and the HW-688. Mount it close to the OBD plug. |
+| 7 | **Inline blade fuse holder + 3 A blade fuses** | — | ₱50–150 | Between OBD pin 16 and the HW-688, close to the OBD plug. See [Fuse](#fuse) for the exact specs. |
 | 8 | **Short, thick USB-A to USB-C cable** (≤ 50 cm) | — | ₱80–150 | HW-688 USB-A socket → Pi 4B. Thin/long cables drop voltage. |
 | 9 | microSD card 16 GB+ | — | ₱250–400 | Only if the Pi doesn't already have one |
 
@@ -104,6 +104,7 @@ OBD pin 4 (orange)  ────────────────────
 HW-688 USB-A ──[ short USB-A → USB-C cable ]──> Pi 4B power port
 ```
 
+- **Fuse:** see [Fuse](#fuse) below.
 - **Check VIN+ / VIN− on the back of the board** before tightening: the front terminal order is
   mirrored from the back labels.
 - **Test before connecting the Pi:** with only the input connected, measure the USB socket (or the
@@ -118,6 +119,39 @@ HW-688 USB-A ──[ short USB-A → USB-C cable ]──> Pi 4B power port
   touch metal under the dashboard.
 - Alternative without wiring: a car USB-C charger (5 V / 3 A) in the 12 V socket. It usually
   switches off with the ignition, so it can't drain the battery.
+
+### Fuse
+
+**Fuse**
+
+| Spec | What to buy | Why |
+|---|---|---|
+| Type | **Blade fuse**, "standard" (ATO/ATC) **or** "mini" (ATM) | Must match the holder: buy them together |
+| Current | **3 A** (violet). 2 A (grey) also fine. | See below |
+| Voltage | **32 V** | All automotive blade fuses are 32 V, which covers the car's 12–14.4 V |
+| How many | Pack of 3–5 | Spares in case one blows |
+
+**Holder:** an **inline blade fuse holder** of the same size (standard or mini), **16–18 AWG**
+(1–1.5 mm²) wire, ideally **waterproof** with a cap. Many come with a fuse already fitted: if it's
+10 A or higher, replace it with a 3 A one.
+
+Shopee searches: `inline blade fuse holder 18AWG` (or `mini blade fuse holder`) and
+`blade fuse 3A` (or `mini blade fuse 3A`).
+
+**Why 3 A**
+- The Pi 4 plus the ESP32 draw at most about 3 A at **5 V**. After the 12 V → 5 V conversion that's
+  only about **1.5 A at peak** on the 12 V side, and **0.5–1 A** normally.
+- 3 A leaves room for the brief surge when the Pi starts, so it won't blow in normal use.
+- On a short circuit the current jumps far above 3 A and the fuse blows instantly, protecting the
+  car's wiring.
+- **Don't go above 3 A** (5 A, 10 A): the OBD cable's wires are thin, and a bigger fuse might not
+  blow before they overheat.
+
+**Where it goes**
+```
+OBD pin 16 (red) ──[Wago]── fuse holder ── HW-688 VIN+
+```
+Put the holder **as close to the OBD plug as possible**, so almost the whole red wire is protected.
 
 ### Termination (the module's R2)
 

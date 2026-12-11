@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+"""Record CAN traffic from the ESP32 sniffer and mark what you did in the car.
+
+Guided session (default): walks you through doors, locks and lights, and writes a
+mark each time you press Enter.
+
+    python3 capture.py                 # guided session, port auto-detected
+    python3 capture.py --free          # type your own labels instead
+    python3 capture.py --check         # desk test: show what the ESP32 sends
+
+Log format (one line each, times in seconds on the Pi's clock):
+    F <t> <esp_ms> <ID> <DLC> <DATA>   a CAN frame
+    M <t> <group:state>                a mark (e.g. door_fl:open)
+    I <t> <text>                       a status line from the ESP32
+"""
+import argparse
+import glob
+import os
+import sys
+import threading
+import time
+
+try:
+    import serial  # sudo apt install python3-serial
+except ImportError:
+    sys.exit("pyserial is missing: sudo apt install python3-serial")
+
+BAUD = 921600
+SETTLE_S = 4  # wait after each mark so the new state can be recorded
+
+DOORS = [
+    ("door_fl", "FRONT LEFT door (driver)"),
+    ("door_fr", "FRONT RIGHT door (passenger)"),
+    ("door_rl", "REAR LEFT door"),
+    ("door_rr", "REAR RIGHT door"),
+    ("tailgate", "TAILGATE"),
+]
+TOGGLES = [
+    ("lock", "locked", "unlocked", "LOCK all doors (inside lock switch)", "UNLOCK all doors"),
+    ("headlights", "on", "off", "Turn the HEADLIGHTS on (low beam)", "Turn the headlights OFF"),
+    ("high_beam", "on", "off", "Turn the HIGH BEAM on (lights on first if needed)", "Turn the high beam OFF"),
+    ("turn_left", "on", "off", "Switch the LEFT turn signal on (leave it blinking)", "Switch the left signal OFF"),
+    ("turn_right", "on", "off", "Switch the RIGHT turn signal on (leave it blinking)", "Switch the right signal OFF"),
+    ("hazard", "on", "off", "Switch the HAZARD lights on", "Switch the hazard lights OFF"),
+]
+REPEATS = 3
+
+
+def guided_steps():
+    """(instruction, label) pairs; the label is written when you press Enter."""
+    steps = [("Everything closed and off. Don't touch anything for 20 s.", "baseline:rest")]
+    for group, name in DOORS:
+        for i in range(REPEATS):
+            steps.append((f"OPEN the {name}  ({i + 1}/{REPEATS})", f"{group}:open"))
+            steps.append((f"CLOSE the {name}  ({i + 1}/{REPEATS})", f"{group}:closed"))
+    for group, on, off, do_on, do_off in TOGGLES:
+        for i in range(2):
+            steps.append((f"{do_on}  ({i + 1}/2)", f"{group}:{on}"))
+            steps.append((f"{do_off}  ({i + 1}/2)", f"{group}:{off}"))
+    return steps
+
+
+def find_port():
+    ports = sorted(glob.glob("/dev/ttyUSB*")) + sorted(glob.glob("/dev/ttyACM*"))
+    return ports[0] if ports else None
+
+
+class Recorder:
+    """Reads the serial port in the background and writes every line to the log."""
+
+    def __init__(self, port, path):
+        self.ser = serial.Serial(port, BAUD, timeout=0.5)
+        self.out = open(path, "w", buffering=1 << 16) if path else None
+        self.lock = threading.Lock()
+        self.frames = 0
+        self.ids = set()
+        self.last_status = ""
+        self.running = True
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+
+    def _write(self, line):
+        if self.out:
+            with self.lock:
+                self.out.write(line)
+
+    def _run(self):
+        while self.running:
+            raw = self.ser.readline()
+            if not raw:
+                continue
+            t = time.monotonic()
+            text = raw.decode("ascii", "replace").strip()
+            if not text:
+                continue
+            if text.startswith("#"):
+                self.last_status = text[1:].strip()
+                self._write(f"I {t:.4f} {self.last_status}\n")
+                continue
+            parts = text.split()
+            if len(parts) != 4:
+                continue  # garbled line (e.g. at start-up)
+            self.frames += 1
+            self.ids.add(parts[1])
+            self._write(f"F {t:.4f} {text}\n")
+
+    def send(self, command):
+        self.ser.write((command + "\n").encode())
+
+    def mark(self, label):
+        self._write(f"M {time.monotonic():.4f} {label}\n")
+
+    def status(self):
+        return f"frames={self.frames} ids={len(self.ids)} | esp: {self.last_status or 'no status yet'}"
+
+    def close(self):
+        self.running = False
+        self.thread.join(timeout=2)
+        self.ser.close()
+        if self.out:
+            self.out.close()
+
+
+def countdown(seconds, rec):
+    for left in range(seconds, 0, -1):
+        print(f"\r  recording... {left:2d} s   ({rec.status()})", end="", flush=True)
+        time.sleep(1)
+    print("\r" + " " * 100 + "\r", end="")
+
+
+def run_guided(rec):
+    steps = guided_steps()
+    print(f"\n{len(steps)} steps. After each action press Enter, then wait for the countdown.")
+    print("Commands: Enter = done, s = skip step, r = redo previous step, q = stop\n")
+    i = 0
+    while i < len(steps):
+        text, label = steps[i]
+        answer = input(f"[{i + 1}/{len(steps)}] {text}\n    -> press Enter when done: ").strip().lower()
+        if answer == "q":
+            break
+        if answer == "s":
+            i += 1
+            continue
+        if answer == "r":
+            i = max(0, i - 1)
+            continue
+        rec.mark(label)
+        wait = 20 if label == "baseline:rest" else SETTLE_S
+        countdown(wait, rec)
+        i += 1
+
+
+def run_free(rec):
+    print("\nType a label as group:state (e.g. door_fl:open) and press Enter. 'q' to stop.\n")
+    while True:
+        label = input("label> ").strip()
+        if label == "q":
+            break
+        if label:
+            rec.mark(label.replace(" ", "_"))
+            print(f"  marked {label}   ({rec.status()})")
+
+
+def run_check(rec):
+    print("Showing what the ESP32 sends for 10 seconds (Ctrl+C to stop early)...")
+    try:
+        for _ in range(10):
+            time.sleep(1)
+            print(" ", rec.status())
+    except KeyboardInterrupt:
+        pass
+    if rec.frames == 0:
+        print("\nNo CAN frames. At your desk that's expected (no car connected).")
+        print("In the car: check ignition ON, wiring CANH/CANL, and try --kbps 250.")
+    else:
+        print(f"\nOK: {rec.frames} frames from {len(rec.ids)} IDs.")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--port", help="serial port (default: first /dev/ttyUSB*)")
+    ap.add_argument("--kbps", type=int, default=500, choices=[125, 250, 500, 1000])
+    ap.add_argument("--free", action="store_true", help="type your own labels")
+    ap.add_argument("--check", action="store_true", help="desk test, nothing saved")
+    ap.add_argument("--out", default="captures", help="folder for capture logs")
+    args = ap.parse_args()
+
+    port = args.port or find_port()
+    if not port:
+        sys.exit("No ESP32 found. Is it plugged in? (look for /dev/ttyUSB0)")
+
+    path = None
+    if not args.check:
+        os.makedirs(args.out, exist_ok=True)
+        path = os.path.join(args.out, time.strftime("capture-%Y%m%d-%H%M%S.log"))
+
+    rec = Recorder(port, path)
+    time.sleep(0.3)
+    rec.send(f"b{args.kbps}")
+    print(f"ESP32 on {port}, {args.kbps} kbps, listen-only." + (f" Saving to {path}" if path else ""))
+    try:
+        if args.check:
+            run_check(rec)
+        elif args.free:
+            run_free(rec)
+        else:
+            run_guided(rec)
+    except (KeyboardInterrupt, EOFError):
+        print("\nStopped.")
+    finally:
+        rec.close()
+    if path:
+        print(f"\nSaved {path}  ({rec.frames} frames)")
+        print(f"Next: python3 analyze.py {path}")
+
+
+if __name__ == "__main__":
+    main()

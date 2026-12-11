@@ -30,6 +30,7 @@ fuse and holder, USB cables, and the tools (multimeter, soldering iron, tape, st
 ### Phase 2: Prepare at home (about 1–2 hours, no car)
 1. **Solder the module:** the 6 header pins on the SN65HVD230, plus the **3V3–CTX bridge** on the
    back. Multimeter: 3V3 to CTX beeps; CANH to CANL reads about 120 Ω (that's R2).
+   New to the multimeter? See the [Multimeter guide](#multimeter-guide) (checks 1–2).
 2. **Flash the ESP32** from the PC with Arduino IDE ([Setup 1](#1-flash-the-esp32-once-from-the-pc)).
    The Serial Monitor shows `ready` and a status line every second.
 3. **Set up the Pi** ([Setup 2](#2-prepare-the-raspberry-pi-4b)): Raspberry Pi OS with SSH and the
@@ -38,7 +39,8 @@ fuse and holder, USB cables, and the tools (multimeter, soldering iron, tape, st
 5. **Desk test** ([Setup 3](#3-desk-test)): ESP32 into the Pi, `capture.py --check` finds it.
    "No CAN frames" is expected without the car.
 6. **Prepare the OBD cable:**
-   - find the pin 4, 5, 6, 14 and 16 wires with the multimeter ([colours](#obd2-cable-colours-from-the-sellers-chart-verify-with-a-multimeter))
+   - find the pin 4, 5, 6, 14 and 16 wires with the multimeter, then do the short check
+     ([Multimeter guide](#multimeter-guide) checks 3–4)
    - tape off every unused wire
    - fit the 3 A [fuse](#fuse) holder on the red wire, close to the plug
    - fuse → HW-688 VIN+, orange → VIN− ([Power](#power-for-the-pi))
@@ -46,7 +48,8 @@ fuse and holder, USB cables, and the tools (multimeter, soldering iron, tape, st
 
 ### Phase 3: Capture in the car (about 30–45 minutes, parked)
 1. **Ignition off.** Plug the cable into the OBD port under the dashboard.
-2. **Measure the HW-688 output** (about 5 V), then connect the Pi, and the ESP32 to the Pi.
+2. **Measure the HW-688 input and output** ([Multimeter guide](#multimeter-guide) checks 5–6):
+   about 12 V in, 5.0–5.25 V out. Then connect the Pi, and the ESP32 to the Pi.
 3. **Ignition ON, engine off.** Wait about a minute for the Pi to boot and join the hotspot.
 4. On the phone: `capture.py --check` should now show CAN messages (e.g. 40+ IDs).
 5. Run the **guided session** (`capture.py`), about 60 short steps: do the action, press Enter,
@@ -256,6 +259,71 @@ pins. It's marked **"121"**, the resistor code for 12 × 10¹ = **120 Ω**, and 
   cut it off. Afterwards CANH–CANL should read very high (no beep), not 120 Ω.
 
 (Same idea as the **120R** jumper on CANable boards: there you just pull the jumper.)
+
+---
+
+## Multimeter guide
+
+### The basics
+
+**Probes:** **black** → the socket marked **COM**; **red** → the socket marked **VΩmA** (or V/Ω).
+**Never use the 10A socket** for any of these checks.
+
+**The three dial settings:**
+
+| Setting | Symbol on the dial | Used for |
+|---|---|---|
+| **Continuity (beep)** | sound-wave symbol ))) , often sharing a spot with the diode symbol ▶\| | "Are these two points connected?" It beeps if they are. |
+| **Resistance** | **Ω** (choose **200** or **2k** if the meter has ranges) | Measuring R2 and the car's CAN termination |
+| **DC voltage** | **V⎓** or **DCV** (V with a straight line, **not** V~). Choose **20** if it has ranges. | Measuring the car's 12 V and the converter's 5 V |
+
+**Quick test of the meter:** set it to beep and touch the probe tips together. It should beep.
+
+**Two rules:**
+- **Beep and Ω modes only on things with no power** (nothing plugged into the car).
+- **Don't let a probe tip touch two pins at once.**
+
+### Checks at home (nothing powered)
+
+**1. CTX bridge** (after soldering), on **beep**:
+- Touch the module's **3V3** pin and **CTX** pin. ✅ **Beeps.**
+
+**2. R2** (optional), on **Ω**:
+- Touch **CANH** and **CANL**. ✅ About **120 Ω** (115–125 is fine).
+
+**3. Identify the OBD cable wires**, on **beep**:
+- One probe on a **metal pin inside the OBD plug**, the other on the **bare end of a wire**. When it
+  beeps, that's the wire for that pin.
+- Do this for **pins 4, 5, 6, 14 and 16**, using the pin numbers from the seller's chart.
+- ✅ Expected: 6 = green, 14 = green-white, 4 = orange, 5 = light blue, 16 = red. **Write down what
+  you actually find**; if it differs, use your own findings.
+- Label each wire with a piece of tape.
+
+**4. Short check (the most important safety check)**, on **beep**:
+- One probe on the **red wire** (pin 16), the other on each of **green, green-white, orange and
+  light blue** in turn.
+- ✅ **None of them should beep.** If one does, stop: the cable is faulty.
+
+### Checks in the car (with power)
+
+**5. Converter input**, on **DC voltage (20 V)**:
+- Cable plugged into the OBD port, Pi **not** connected yet.
+- **Red probe** on the HW-688 **VIN+** screw, **black probe** on **VIN−**.
+- ✅ About **12–12.8 V** (car off), up to 14.4 V with the engine running.
+- A **minus sign** (e.g. −12.4) just means the probes are the wrong way round. Swap them; nothing is damaged.
+- **0 V:** check the fuse and the connections.
+
+**6. Converter output**, on **DC voltage (20 V)**:
+- **Red probe** on the **5V** screw of the bottom terminal, **black probe** on **GND**.
+- ✅ **5.0–5.25 V** → safe to plug in the Pi.
+- ❌ **Over 5.3 V or under 4.9 V:** don't connect the Pi.
+
+### Optional (car, ignition OFF, nothing plugged in)
+
+**7. The car's CAN termination**, on **Ω**:
+- Probes on the car's OBD port **pins 6 and 14**. These are holes in the socket: use thin probe
+  tips and don't touch two holes at once.
+- ✅ About **60 Ω**. A curiosity check only; you can skip it.
 
 ---
 

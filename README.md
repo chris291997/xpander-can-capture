@@ -122,8 +122,6 @@ HW-688 USB-A ──[ short USB-A → USB-C cable ]──> Pi 4B power port
 
 ### Fuse
 
-**Fuse**
-
 | Spec | What to buy | Why |
 |---|---|---|
 | Type | **Blade fuse**, "standard" (ATO/ATC) **or** "mini" (ATM) | Must match the holder: buy them together |

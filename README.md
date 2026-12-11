@@ -88,6 +88,7 @@ make sure they're right.
 - **Plug in and unplug only with the ignition off.** Never leave it connected overnight during
   phases 3–5.
 
+---
 
 ## Parts
 

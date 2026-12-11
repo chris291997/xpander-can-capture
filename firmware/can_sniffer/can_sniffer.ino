@@ -14,12 +14,16 @@
 //
 // Serial commands (end with Enter): b125 / b250 / b500 / b1000 change the bitrate.
 //
-// Wiring: GPIO5 -> module CTX, GPIO4 <- module CRX, 3V3 and GND to the module.
+// Wiring: GPIO4 <- module CRX, 3V3 and GND to the module.
+// The module's CTX is tied to 3V3 (not to the ESP32), so the transceiver can never
+// drive the bus, whatever the ESP32 does (e.g. while booting). GPIO21 is given to
+// the driver as its TX pin only because it needs one; leave GPIO21 unconnected.
+// (Not GPIO5: it's a boot strapping pin that outputs a signal during start-up.)
 
 #include <Arduino.h>
 #include "driver/twai.h"
 
-static const gpio_num_t CAN_TX_PIN = GPIO_NUM_5;
+static const gpio_num_t CAN_TX_PIN = GPIO_NUM_21;  // unused, leave unconnected
 static const gpio_num_t CAN_RX_PIN = GPIO_NUM_4;
 static const uint32_t SERIAL_BAUD = 921600;
 static const uint32_t STATS_EVERY_MS = 1000;

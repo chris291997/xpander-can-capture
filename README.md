@@ -7,8 +7,9 @@ Standard OBD2 has no door data. Mitsubishi's body computer (ETACS) handles doors
 CAN, but its message IDs aren't public. So we **listen** to the OBD port while opening each door,
 and let a script find which bits change.
 
-**Safety:** the ESP32 runs in **listen-only** mode. It never transmits and never acknowledges
-frames, so it can't affect the car. Pin 16 (12 V) only feeds the Pi's power converter, through a
+**Safety:** listen-only twice over. The ESP32 runs its CAN controller in **listen-only** mode (never
+transmits, never acknowledges), and the transceiver's transmit input (CTX) is **wired to 3V3**, so
+it physically can't drive the bus even while the ESP32 boots. Pin 16 (12 V) only feeds the Pi's power converter, through a
 fuse; it never touches the CAN parts.
 
 ```
@@ -78,8 +79,17 @@ On the **male** plug seen from the front, pin 1 is at the **top right** (the cha
 |---|---|
 | **3V3** | 3V3 |
 | **GND** | GND |
-| **G5** | **CTX** |
 | **G4** | **CRX** |
+| — | **CTX → bridged to the module's own 3V3 pin** (not to the ESP32) |
+
+**Why CTX goes to 3V3 (hardware listen-only):** a high CTX means "stay recessive", so the
+transceiver can never put anything on the car's bus. The ESP32 only listens, so it doesn't need
+CTX. Don't use GPIO 5 for it: GPIO 5 is a boot strapping pin that outputs a signal while the
+ESP32 starts, before the firmware runs. The firmware gives the CAN driver GPIO 21 as a dummy TX
+pin; **leave GPIO 21 unconnected**.
+
+**How:** when soldering the module's header pins, also solder a short wire on the back between
+the **3V3** and **CTX** pins. Check with the multimeter: 3V3 to CTX should beep.
 
 The ESP32 is powered by USB from the Pi. Nothing takes power from the car's OBD port.
 
@@ -180,10 +190,13 @@ Expect `ESP32 on /dev/ttyUSB0` and status lines. "No CAN frames" is normal at th
 
 ## Capture session in the car (about 30 minutes)
 
-1. **Ignition ON, engine OFF.** All doors closed, lights off.
-2. With the cable **unplugged**: check pins 4, 5, 6, 14, 16 with the multimeter, then wire it up
-   (fuse in the red wire).
-3. Plug the OBD connector in (port is under the dashboard, driver's side). **Measure the HW-688's
+1. Park. All doors closed, lights off.
+2. **Ignition OFF.** With the cable **unplugged**: check pins 4, 5, 6, 14, 16 with the multimeter,
+   then wire it up (fuse in the red wire). Keep the red wire and the HW-688 away from the CAN
+   wires (green, green-white): 12 V on the CAN lines could damage the car's modules.
+   Route everything away from the pedals.
+3. Plug the OBD connector in, then turn the **ignition ON (engine off)**.
+   The port is under the dashboard, driver's side. **Measure the HW-688's
    5 V output first**, then connect the Pi. Plug the ESP32 into the Pi. Wait about a minute for the
    Pi to boot and join the hotspot.
 4. On the phone (Termux, over SSH):
@@ -197,7 +210,8 @@ Expect `ESP32 on /dev/ttyUSB0` and status lines. "No CAN frames" is normal at th
    3 times**, lock/unlock, headlights, high beam, left/right signals, hazards (2 times each).
    **Do the action, then press Enter, then wait** for the 4-second countdown.
    Commands: `s` skip, `r` redo previous, `q` stop.
-6. When done: `sudo poweroff`, wait for the green light to stop, then unplug from the OBD port.
+6. When done: `sudo poweroff`, wait for the green light to stop, **ignition OFF**, then unplug from
+   the OBD port.
    **Never leave it plugged in with the car off**: pin 16 drains the battery.
 
 The capture is saved in `pi/captures/capture-<date>-<time>.log`.

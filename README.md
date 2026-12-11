@@ -109,10 +109,40 @@ HW-688 USB-A ──[ short USB-A → USB-C cable ]──> Pi 4B power port
 - Alternative without wiring: a car USB-C charger (5 V / 3 A) in the 12 V socket. It usually
   switches off with the ignition, so it can't drain the battery.
 
-### Termination
+### Termination (the module's R2)
 
-The module's R2 (120 Ω, marked "121") adds a terminator. It's fine for a short
-listen-only capture. For a permanent install later, remove R2.
+**R2** is a tiny resistor on the SN65HVD230 module, labelled **R2** right next to the CANH / CANL
+pins. It's marked **"121"**, the resistor code for 12 × 10¹ = **120 Ω**, and sits between CANH and CANL.
+
+**Why CAN needs termination**
+- The car's CAN bus is a twisted pair (CAN-H and CAN-L) running through the car, with every module
+  (engine, ETACS, meter cluster, airbags…) tapped onto it.
+- Signals bounce back when they hit a wire end, like an echo, and the echoes corrupt the next bits.
+- So the bus has a **120 Ω resistor at each of its two ends** to soak the signal up. That's
+  termination. The car already has both, usually inside two of its modules; together they measure
+  **60 Ω** (two 120 Ω in parallel).
+
+**What R2 does here**
+- The module includes R2 for bench setups with just two devices, where it is one of the bus's ends.
+- Plugged into the car, R2 becomes a **third** terminator and the bus drops to about **40 Ω**. The
+  signal gets a little weaker and every module in the car works slightly harder to drive it.
+
+**OK now, remove it later**
+- **Capture session** (about 30 minutes, listen-only, right at the OBD port): the bus usually copes
+  fine with the extra load and the ESP32 sends nothing. Low risk; if anything misbehaves, unplug.
+- **Permanent install** (connected every drive, for years): don't leave a permanent extra load on the
+  car's network. Rarely it can cause communication errors, which may show up as warning lights.
+  **Remove R2** then.
+
+**Checking and removing it**
+- **Check R2:** nothing connected, multimeter on Ω, measure the module's CANH to CANL. About
+  **120 Ω** means R2 is fitted.
+- **Check the car** (ignition **off**, nothing plugged in): measure OBD **pin 6 to pin 14**. About
+  **60 Ω** confirms the car's own two terminators.
+- **Remove R2:** heat one end with the soldering iron and lift it off with tweezers, or carefully
+  cut it off. Afterwards CANH–CANL should read very high (no beep), not 120 Ω.
+
+(Same idea as the **120R** jumper on CANable boards: there you just pull the jumper.)
 
 ---
 

@@ -8,10 +8,12 @@ CAN, but its message IDs aren't public. So we **listen** to the OBD port while o
 and let a script find which bits change.
 
 **Safety:** the ESP32 runs in **listen-only** mode. It never transmits and never acknowledges
-frames, so it can't affect the car. Pin 16 (12 V) is never connected.
+frames, so it can't affect the car. Pin 16 (12 V) only feeds the Pi's power converter, through a
+fuse; it never touches the CAN parts.
 
 ```
  Car OBD port ──(pins 6, 14, 5)──> SN65HVD230 ──> ESP32 ──USB──> Raspberry Pi 4B <──SSH── phone (Termux)
+      └──(pins 16, 4)──[3 A fuse]──> HW-688 12V→5V ──USB-A→C──┘
 ```
 
 ---
@@ -26,10 +28,12 @@ frames, so it can't affect the car. Pin 16 (12 V) is never connected.
 | 4 | Jumper wires, female-to-female (Dupont, 20 cm) | — | ₱50–100 | ESP32 ↔ SN65HVD230 (4 wires) |
 | 5 | Wago 221 lever connectors (3-way) or a small screw terminal block | — | ₱100–200 | Joins the bare OBD wires to jumper wires, holds up in a car |
 | 6 | USB-C data cable | — | ₱50–100 | ESP32 ↔ Pi (must carry data, not charge-only) |
-| 7 | Car USB-C charger, **5 V / 3 A** (15 W+), plus a good short cable | — | ₱250–500 | Powers the Pi 4B in the car. Weak chargers cause reboots. A 5 V / 3 A power bank also works. |
-| 8 | microSD card 16 GB+ | — | ₱250–400 | Only if the Pi doesn't already have one |
+| 7 | **Inline blade fuse holder + 3 A fuse** | — | ₱50–100 | Between OBD pin 16 and the HW-688. Mount it close to the OBD plug. |
+| 8 | **Short, thick USB-A to USB-C cable** (≤ 50 cm) | — | ₱80–150 | HW-688 USB-A socket → Pi 4B. Thin/long cables drop voltage. |
+| 9 | microSD card 16 GB+ | — | ₱250–400 | Only if the Pi doesn't already have one |
 
-Already have: **Raspberry Pi 4 Model B**.
+Already have: **Raspberry Pi 4 Model B**, **HW-688 12 V → 5 V step-down converter** (powers the Pi
+from the OBD port, see [Power](#power-for-the-pi)).
 
 ### Tools
 
@@ -62,8 +66,8 @@ ELM327 / "OBD2 Bluetooth scanner" (can't do raw CAN listening), TJA1050 or MCP25
 | **6** | CAN-H | **Green** | SN65HVD230 **CANH** |
 | **14** | CAN-L | **Green-White** | SN65HVD230 **CANL** |
 | **5** | Signal ground | **Light blue** | **GND** (ESP32 GND and module GND) |
-| 4 | Chassis ground | Orange | (alternative to pin 5) |
-| **16** | **+12 V battery** | **Red** | **NOTHING. Tape it off.** |
+| **4** | Chassis ground | **Orange** | HW-688 **VIN−** (power ground for the Pi) |
+| **16** | **+12 V battery, always on** | **Red** | **3 A fuse** → HW-688 **VIN+**. Nothing else. |
 | all others | — | — | Tape off individually |
 
 On the **male** plug seen from the front, pin 1 is at the **top right** (the chart is drawn that way).
@@ -79,7 +83,35 @@ On the **male** plug seen from the front, pin 1 is at the **top right** (the cha
 
 The ESP32 is powered by USB from the Pi. Nothing takes power from the car's OBD port.
 
-**Termination:** the module's R2 (120 Ω, marked "121") adds a terminator. It's fine for a short
+### Power for the Pi
+
+The Pi 4B runs from the OBD port through the **HW-688** step-down converter (12–24 V in, 5 V out
+on its USB-A socket and its 5V/GND screw terminal).
+
+```
+OBD pin 16 (red)    ──[ 3 A inline fuse ]──> HW-688 VIN+  (top screw terminal)
+OBD pin 4 (orange)  ───────────────────────> HW-688 VIN−
+HW-688 USB-A ──[ short USB-A → USB-C cable ]──> Pi 4B power port
+```
+
+- **Check VIN+ / VIN− on the back of the board** before tightening: the front terminal order is
+  mirrored from the back labels.
+- **Test before connecting the Pi:** with only the input connected, measure the USB socket (or the
+  5V/GND terminal) with the multimeter. Expect **5.0–5.25 V**.
+- **Once the Pi is running:** `vcgencmd get_throttled` should print `throttled=0x0`. Anything else
+  means the voltage is dropping: use a shorter, thicker cable.
+- **Pin 16 stays live with the car off.** An idle Pi 4 draws about 0.3 A at 12 V (~7 Ah per day),
+  enough to flatten the battery in a few days. **Unplug after every session.**
+- **Always `sudo poweroff`** and wait for the Pi's green light to stop before unplugging, or the
+  SD card can be corrupted.
+- **Insulate the HW-688** (tape or a small box): its underside has exposed solder that must not
+  touch metal under the dashboard.
+- Alternative without wiring: a car USB-C charger (5 V / 3 A) in the 12 V socket. It usually
+  switches off with the ignition, so it can't drain the battery.
+
+### Termination
+
+The module's R2 (120 Ω, marked "121") adds a terminator. It's fine for a short
 listen-only capture. For a permanent install later, remove R2.
 
 ---
@@ -119,8 +151,11 @@ Expect `ESP32 on /dev/ttyUSB0` and status lines. "No CAN frames" is normal at th
 ## Capture session in the car (about 30 minutes)
 
 1. **Ignition ON, engine OFF.** All doors closed, lights off.
-2. With the cable **unplugged**: check pins 5, 6, 14, 16 with the multimeter, then wire it up.
-3. Plug the OBD connector in (port is under the dashboard, driver's side). Plug the ESP32 into the Pi.
+2. With the cable **unplugged**: check pins 4, 5, 6, 14, 16 with the multimeter, then wire it up
+   (fuse in the red wire).
+3. Plug the OBD connector in (port is under the dashboard, driver's side). **Measure the HW-688's
+   5 V output first**, then connect the Pi. Plug the ESP32 into the Pi. Wait about a minute for the
+   Pi to boot and join the hotspot.
 4. On the phone (Termux, over SSH):
    ```
    cd ~/xpander-can-capture/pi
@@ -132,7 +167,8 @@ Expect `ESP32 on /dev/ttyUSB0` and status lines. "No CAN frames" is normal at th
    3 times**, lock/unlock, headlights, high beam, left/right signals, hazards (2 times each).
    **Do the action, then press Enter, then wait** for the 4-second countdown.
    Commands: `s` skip, `r` redo previous, `q` stop.
-6. Unplug from the OBD port when done. **Don't leave it plugged in overnight.**
+6. When done: `sudo poweroff`, wait for the green light to stop, then unplug from the OBD port.
+   **Never leave it plugged in with the car off**: pin 16 drains the battery.
 
 The capture is saved in `pi/captures/capture-<date>-<time>.log`.
 

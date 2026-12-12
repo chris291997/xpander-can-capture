@@ -77,7 +77,8 @@ make sure they're right.
 
 ### Phase 6: Build the real thing (later)
 Planned setup: a **Raspberry Pi 4B driving a DFRobot 8.8″ bar screen** on the dash, without Android
-Auto. See `docs/wiring-layout.html` for where everything goes.
+Auto. See `docs/wiring-layout.html` for where everything goes and `docs/wiring-diagram.html` for
+every wire.
 1. **Remove R2** from the module ([Termination](#termination-the-modules-r2)), now that it stays connected.
 2. **ESP32 firmware:** reads only the door, lock and lamp bits and sends them to the Pi over USB.
 3. **Dashboard on the Pi:** shows those states (each door, turn signals, headlights, high beam) on
@@ -210,6 +211,10 @@ video themselves, so the Pi only saves the stream. Its own encoder is limited to
 **Visual layout:** open `docs/wiring-layout.html` in a browser to see where every part goes on the
 Xpander's dashboard (permanent install and capture session). It needs the dashboard photo saved
 as `docs/xpander-dash.png` (kept out of git; it's a CarGuide.ph photo).
+
+**Wiring diagram:** open `docs/wiring-diagram.html` for every wire, pin to pin, with photos of the
+parts (capture session and permanent install tabs). The photos live in `docs/parts/` (kept out of
+git: they're Shopee listing photos), so on GitHub the blocks show without them.
 
 ## Parts
 

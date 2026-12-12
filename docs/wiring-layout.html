@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Xpander HUD: where everything goes</title>
+<style>
+  :root {
+    --bg: #11151a; --panel: #1a2027; --ink: #e8edf2; --muted: #9aa6b2; --line: #2c353f;
+    --v12: #ff4d4d; --gnd: #ff9f2e; --v5: #c77dff; --usb: #4fa3ff; --can: #3ddc84; --hid: 0.9;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  header { padding: 18px 24px 8px; }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  header p { margin: 0; color: var(--muted); }
+  .tabs { display: flex; gap: 8px; padding: 10px 24px; }
+  .tabs button {
+    background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 14px; font: inherit; cursor: pointer;
+  }
+  .tabs button.on { background: #24486e; border-color: #4fa3ff; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; padding: 0 24px 24px; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+  .stage { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); align-self: start; }
+  .stage img { display: block; width: 100%; height: auto; filter: brightness(0.62) saturate(0.8); }
+  .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .wire { fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+  .hidden { stroke-dasharray: 9 7; }
+  .box { stroke-width: 2.5; }
+  .box.behind { stroke-dasharray: 6 4; fill-opacity: 0.35; }
+  .lbl { font: 600 13px system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: #000; stroke-width: 3.5px; }
+  .sub { font: 11.5px system-ui, sans-serif; fill: #dfe6ee; paint-order: stroke; stroke: #000; stroke-width: 3px; }
+  .num { font: 700 13px system-ui, sans-serif; fill: #000; text-anchor: middle; dominant-baseline: central; }
+  aside { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  aside h2 { margin: 0 0 8px; font-size: 16px; }
+  aside h3 { margin: 16px 0 6px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  ol { margin: 0; padding-left: 0; list-style: none; counter-reset: n; }
+  ol li { counter-increment: n; position: relative; padding: 6px 0 6px 34px; border-top: 1px solid var(--line); }
+  ol li:first-child { border-top: 0; }
+  ol li::before {
+    content: counter(n); position: absolute; left: 0; top: 7px; width: 22px; height: 22px; border-radius: 50%;
+    background: #ffd166; color: #000; font-weight: 700; font-size: 13px; display: grid; place-items: center;
+  }
+  ol li b { display: block; }
+  ol li span { color: var(--muted); font-size: 13.5px; }
+  .legend { display: grid; grid-template-columns: 36px 1fr; gap: 6px 10px; align-items: center; font-size: 13.5px; }
+  .legend svg { width: 36px; height: 10px; }
+  .warn { margin-top: 14px; padding: 10px 12px; border-radius: 8px; background: #3a2a12; border: 1px solid #7a5a1c; font-size: 13.5px; }
+  .note { color: var(--muted); font-size: 12.5px; margin-top: 12px; }
+  [data-mode] { display: none; }
+  body.permanent [data-mode~="permanent"], body.capture [data-mode~="capture"] { display: revert; }
+  svg [data-mode] { display: none; }
+  body.permanent svg [data-mode~="permanent"], body.capture svg [data-mode~="capture"] { display: inline; }
+</style>
+</head>
+<body class="permanent">
+<header>
+  <h1>Xpander HUD: where everything goes</h1>
+  <p>Front view of the 2025 Xpander. Solid lines are visible; dashed lines and dashed boxes are hidden behind trim panels.</p>
+</header>
+<div class="tabs">
+  <button id="b-permanent" class="on" onclick="mode('permanent')">Permanent install (Pi + DFRobot 8.8″ screen)</button>
+  <button id="b-capture" onclick="mode('capture')">Capture session (temporary, Phase 3)</button>
+</div>
+<main>
+  <div class="stage">
+    <img src="xpander-dash.png" alt="2025 Mitsubishi Xpander dashboard, front view">
+    <svg viewBox="0 0 1024 682" preserveAspectRatio="none" aria-label="component and wiring overlay">
+      <defs>
+        <filter id="glow"><feDropShadow dx="0" dy="0" stdDeviation="2" flood-color="#000" flood-opacity="0.9"/></filter>
+      </defs>
+
+      <!-- ============ PERMANENT ============ -->
+      <g data-mode="permanent" filter="url(#glow)">
+        <!-- wires (draw first, under boxes) -->
+        <!-- 12 V: ACC add-a-fuse in fuse box -> across under dash -> converter behind glovebox -->
+        <path class="wire hidden" stroke="var(--v12)" d="M150 500 C 190 540, 250 560, 330 565 L 470 568 C 560 570, 600 545, 650 500 L 690 478"/>
+        <!-- ground: converter -> chassis bolt -->
+        <path class="wire hidden" stroke="var(--gnd)" d="M760 478 L 800 500"/>
+        <!-- USB data: ESP32 near OBD -> Pi behind screen -->
+        <path class="wire hidden" stroke="var(--usb)" d="M318 548 C 360 585, 420 585, 480 585 C 560 585, 610 560, 640 520 L 660 430"/>
+        <!-- 5 V: converter -> Pi and -> screen USB-C -->
+        <path class="wire hidden" stroke="var(--v5)" d="M705 458 L 700 424"/>
+        <path class="wire hidden" stroke="var(--v5)" d="M745 458 L 770 424"/>
+        <!-- CAN: OBD -> ESP32 (short) -->
+        <path class="wire hidden" stroke="var(--can)" d="M262 540 L 290 545"/>
+
+        <!-- 1 screen -->
+        <rect class="box" x="612" y="364" width="212" height="56" rx="5" fill="#0d1a2a" stroke="#4fa3ff"/>
+        <rect x="620" y="370" width="196" height="44" rx="2" fill="#173a5e" opacity="0.9"/>
+        <text class="lbl" x="718" y="390" text-anchor="middle">DFRobot 8.8″ bar screen</text>
+        <text class="sub" x="718" y="406" text-anchor="middle">1920×480 touch</text>
+        <!-- 2 Pi behind screen -->
+        <rect class="box behind" x="648" y="392" width="62" height="42" rx="4" fill="#3ddc84" stroke="#3ddc84"/>
+        <!-- 3 converter + shutdown board behind glovebox -->
+        <rect class="box behind" x="682" y="452" width="86" height="38" rx="4" fill="#c77dff" stroke="#c77dff"/>
+        <text class="sub" x="725" y="508" text-anchor="middle">behind the glovebox</text>
+        <!-- 6 chassis ground -->
+        <circle cx="804" cy="502" r="6" fill="#ff9f2e" stroke="#000"/>
+        <!-- 4 fuse box -->
+        <rect class="box behind" x="118" y="478" width="56" height="44" rx="4" fill="#ff4d4d" stroke="#ff4d4d"/>
+        <!-- 5 OBD + ESP32 -->
+        <rect class="box behind" x="236" y="528" width="30" height="22" rx="3" fill="#ffd166" stroke="#ffd166"/>
+        <rect class="box behind" x="288" y="532" width="44" height="28" rx="3" fill="#3ddc84" stroke="#3ddc84"/>
+        <text class="sub" x="290" y="580" text-anchor="middle">under the dash, driver side</text>
+
+        <!-- numbered markers -->
+        <g>
+          <circle cx="600" cy="362" r="12" fill="#ffd166"/><text class="num" x="600" y="362">1</text>
+          <circle cx="636" cy="440" r="12" fill="#ffd166"/><text class="num" x="636" y="440">2</text>
+          <circle cx="780" cy="446" r="12" fill="#ffd166"/><text class="num" x="780" y="446">3</text>
+          <circle cx="108" cy="470" r="12" fill="#ffd166"/><text class="num" x="108" y="470">4</text>
+          <circle cx="232" cy="516" r="12" fill="#ffd166"/><text class="num" x="232" y="516">5</text>
+          <circle cx="342" cy="526" r="12" fill="#ffd166"/><text class="num" x="342" y="526">6</text>
+          <circle cx="822" cy="516" r="12" fill="#ffd166"/><text class="num" x="822" y="516">7</text>
+        </g>
+      </g>
+
+      <!-- ============ CAPTURE ============ -->
+      <g data-mode="capture" filter="url(#glow)">
+        <!-- CAN: OBD -> module/ESP32 (on the floor / seat edge, visible) -->
+        <path class="wire" stroke="var(--can)" d="M262 540 C 300 570, 330 600, 380 625"/>
+        <!-- 12 V pin 16 -> fuse -> HW-688 -->
+        <path class="wire" stroke="var(--v12)" d="M256 548 C 300 600, 360 640, 470 655 L 560 655"/>
+        <path class="wire" stroke="var(--gnd)" d="M250 550 C 290 610, 350 650, 470 663 L 560 663"/>
+        <!-- 5 V HW-688 -> Pi -->
+        <path class="wire" stroke="var(--v5)" d="M620 655 C 680 655, 740 645, 790 630"/>
+        <!-- USB ESP32 -> Pi -->
+        <path class="wire" stroke="var(--usb)" d="M420 625 C 520 610, 680 600, 790 612"/>
+
+        <rect class="box behind" x="236" y="528" width="30" height="22" rx="3" fill="#ffd166" stroke="#ffd166"/>
+        <rect class="box" x="378" y="612" width="48" height="28" rx="3" fill="#123d26" stroke="#3ddc84"/>
+        <text class="sub" x="402" y="660" text-anchor="middle">ESP32 + module</text>
+        <rect class="box" x="560" y="642" width="60" height="26" rx="3" fill="#2b1840" stroke="#c77dff"/>
+        <text class="sub" x="590" y="634" text-anchor="middle">fuse + HW-688</text>
+        <rect class="box" x="790" y="598" width="74" height="48" rx="4" fill="#123d26" stroke="#3ddc84"/>
+        <text class="sub" x="827" y="590" text-anchor="middle">Pi 4B on the seat</text>
+
+        <g>
+          <circle cx="232" cy="516" r="12" fill="#ffd166"/><text class="num" x="232" y="516">1</text>
+          <circle cx="366" cy="604" r="12" fill="#ffd166"/><text class="num" x="366" y="604">2</text>
+          <circle cx="636" cy="655" r="12" fill="#ffd166"/><text class="num" x="636" y="655">3</text>
+          <circle cx="878" cy="622" r="12" fill="#ffd166"/><text class="num" x="878" y="622">4</text>
+          <circle cx="938" cy="430" r="12" fill="#ffd166"/><text class="num" x="938" y="430">5</text>
+        </g>
+        <text class="lbl" x="938" y="460" text-anchor="middle">phone (Termux)</text>
+        <text class="sub" x="938" y="476" text-anchor="middle">over the hotspot</text>
+      </g>
+    </svg>
+  </div>
+
+  <aside>
+    <!-- PERMANENT -->
+    <div data-mode="permanent">
+      <h2>Permanent install</h2>
+      <ol>
+        <li><b>DFRobot 8.8″ bar screen</b><span>On the brown passenger-side dash panel, right of the head unit: visible to the driver, doesn't block the windscreen. About 22 × 6 cm.</span></li>
+        <li><b>Raspberry Pi 4B, bolted to the back of the screen</b><span>So the flat DSI ribbon stays a few cm long and hidden. Needs ventilation (the dash gets hot).</span></li>
+        <li><b>12 V → 5 V converter (5 A+) with shutdown control</b><span>Behind the glovebox, close to the Pi, so the 5 V runs are short. Two USB-C outputs: Pi and screen.</span></li>
+        <li><b>Interior fuse box: ACC add-a-fuse</b><span>Driver side, lower dash panel (check the owner's manual for the exact spot). Gives 12 V only while the ignition is on.</span></li>
+        <li><b>OBD port</b><span>Under the dash, driver side. Only CAN-H, CAN-L and ground are used. No power is taken from it in this setup.</span></li>
+        <li><b>ESP32 + SN65HVD230</b><span>Next to the OBD port, in a small box, zip-tied. R2 removed. Its USB cable goes to the Pi.</span></li>
+        <li><b>Chassis ground</b><span>A bare metal bolt behind the dash, close to the converter.</span></li>
+      </ol>
+      <h3>Why the converter sits near the Pi</h3>
+      <p class="note" style="margin-top:0">At 12 V the current is low (about 2 A), so the long run across the dash is the 12 V wire. 5 V at 4–5 A over a long thin wire would drop voltage and make the Pi reboot.</p>
+    </div>
+
+    <!-- CAPTURE -->
+    <div data-mode="capture">
+      <h2>Capture session (temporary)</h2>
+      <ol>
+        <li><b>OBD port</b><span>Under the dash, driver side. The OBD pigtail plugs in here (ignition off).</span></li>
+        <li><b>ESP32 + SN65HVD230</b><span>On the floor or seat edge, away from the pedals. CAN-H, CAN-L, ground from pins 6, 14, 5.</span></li>
+        <li><b>3 A fuse + HW-688</b><span>From pin 16 (red) and pin 4 (orange). Insulated, not touching metal.</span></li>
+        <li><b>Raspberry Pi 4B</b><span>On the passenger seat, powered by the HW-688, ESP32 plugged into its USB.</span></li>
+        <li><b>Your phone</b><span>Hotspot on; Termux SSH into the Pi to run the guided capture.</span></li>
+      </ol>
+      <div class="warn">Temporary only: pin 16 is always live. Power the Pi off and unplug everything when finished.</div>
+    </div>
+
+    <h3>Wires</h3>
+    <div class="legend">
+      <svg viewBox="0 0 36 10"><line x1="2" y1="5" x2="34" y2="5" stroke="var(--v12)" stroke-width="4"/></svg><span>12 V (fused)</span>
+      <svg viewBox="0 0 36 10"><line x1="2" y1="5" x2="34" y2="5" stroke="var(--gnd)" stroke-width="4"/></svg><span>Ground</span>
+      <svg viewBox="0 0 36 10"><line x1="2" y1="5" x2="34" y2="5" stroke="var(--v5)" stroke-width="4"/></svg><span>5 V (USB-C power)</span>
+      <svg viewBox="0 0 36 10"><line x1="2" y1="5" x2="34" y2="5" stroke="var(--usb)" stroke-width="4"/></svg><span>USB data (ESP32 → Pi)</span>
+      <svg viewBox="0 0 36 10"><line x1="2" y1="5" x2="34" y2="5" stroke="var(--can)" stroke-width="4"/></svg><span>CAN-H / CAN-L (short)</span>
+      <svg viewBox="0 0 36 10"><line x1="2" y1="5" x2="34" y2="5" stroke="#ddd" stroke-width="4" stroke-dasharray="7 5"/></svg><span>Dashed = hidden behind trim</span>
+    </div>
+    <p class="note">Positions of the fuse box and OBD port are approximate: confirm them in the owner's manual or by looking under the dash. Photo: CarGuide.ph, for personal reference only.</p>
+  </aside>
+</main>
+<script>
+  function mode(m) {
+    document.body.className = m;
+    document.getElementById('b-permanent').classList.toggle('on', m === 'permanent');
+    document.getElementById('b-capture').classList.toggle('on', m === 'capture');
+  }
+  if (location.hash === '#capture') mode('capture');
+</script>
+</body>
+</html>

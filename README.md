@@ -93,6 +93,10 @@ make sure they're right.
 
 ---
 
+**Visual layout:** open `docs/wiring-layout.html` in a browser to see where every part goes on the
+Xpander's dashboard (permanent install and capture session). It needs the dashboard photo saved
+as `docs/xpander-dash.png` (kept out of git; it's a CarGuide.ph photo).
+
 ## Parts
 
 | # | Part | Link | Approx. | Notes |

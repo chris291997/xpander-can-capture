@@ -16,6 +16,47 @@ function el(tag, attrs, parent, text) {
 }
 const shown = (it, stage) => !it.st || it.st.includes(stage);
 
+// ---------- hover cards ----------
+let TIP = null;
+function tipEl() {
+  if (TIP) return TIP;
+  const css = document.createElement('style');
+  css.textContent = `
+  .dtip { position:fixed; z-index:50; width:440px; max-width:calc(100vw - 24px); background:#fff; color:#111;
+          border:1px solid #adb5bd; border-left:10px solid #333; border-radius:12px; box-shadow:0 14px 40px rgba(0,0,0,.28);
+          padding:14px 20px 16px; font:15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; pointer-events:none; display:none; }
+  .dtip .k { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:#666; }
+  .dtip h4 { margin:2px 0 8px; font-size:19px; line-height:1.3; }
+  .dtip p { margin:7px 0; } .dtip ul { margin:6px 0; padding-left:20px; } .dtip li { margin:3px 0; }
+  .dtip .row { display:grid; grid-template-columns:110px 1fr; gap:4px 10px; margin:8px 0; padding:8px 10px; background:#f5f6f8; border-radius:8px; font-size:14px; }
+  .dtip .row b { color:#444; }
+  .dtip .warn { background:#fff4e0; border:1px solid #f0b35a; border-radius:8px; padding:7px 10px; margin-top:8px; font-size:14px; }
+  svg .hov { cursor:help; }`;
+  document.head.appendChild(css);
+  TIP = document.createElement('div'); TIP.className = 'dtip'; document.body.appendChild(TIP);
+  return TIP;
+}
+function moveTip(e) {
+  const d = tipEl(), w = d.offsetWidth, h = d.offsetHeight;
+  let x = e.clientX + 22, y = e.clientY + 18;
+  if (x + w > innerWidth - 10) x = Math.max(10, e.clientX - w - 22);
+  if (y + h > innerHeight - 10) y = Math.max(10, innerHeight - h - 10);
+  d.style.left = x + 'px'; d.style.top = y + 'px';
+}
+function bindTip(node, tip, color, onIn, onOut) {
+  if (!tip) return;
+  node.classList.add('hov');
+  node.addEventListener('mouseenter', e => {
+    const d = tipEl();
+    const facts = tip.facts ? `<div class="row">${tip.facts.map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join('')}</div>` : '';
+    d.innerHTML = `<div class="k">${tip.k || ''}</div><h4>${tip.t}</h4>${facts}${tip.h || ''}${tip.warn ? `<div class="warn">⚠ ${tip.warn}</div>` : ''}`;
+    d.style.borderLeftColor = color || '#333'; d.style.display = 'block'; moveTip(e); if (onIn) onIn();
+  });
+  node.addEventListener('mousemove', moveTip);
+  node.addEventListener('mouseleave', () => { tipEl().style.display = 'none'; if (onOut) onOut(); });
+}
+const tipFor = (M, id, stage) => { const t = M.tips && M.tips[id]; return typeof t === 'function' ? t(stage) : t; };
+
 // ---------- symbols ----------
 function fuseSym(g, cx, cy, rating, small) {
   const w = small ? 36 : 52, h = small ? 16 : 24;
@@ -58,6 +99,8 @@ function drawDiagram(svg, M, stage) {
   for (const p of M.parts) {
     if (!shown(p, stage)) continue;
     const g = el('g', {}, gP);
+    bindTip(g, tipFor(M, p.id, stage), '#495057',
+            () => g.firstChild.setAttribute('stroke-width', 4), () => g.firstChild.setAttribute('stroke-width', isNew ? 3 : 1.6));
     const isNew = !M.noBadges && p.st && p.st[0] === stage && stage !== M.stages[0];
     el('rect', { x:p.x, y:p.y, width:p.w, height:p.h, rx:8, fill:p.fill || '#fff', stroke:isNew ? '#2a9d48' : '#495057',
                  'stroke-width':isNew ? 3 : 1.6 }, g);
@@ -99,10 +142,19 @@ function drawDiagram(svg, M, stage) {
       }
       d += ` L${bx} ${by}`;
     }
-    el('path', { d, fill:'none', stroke:'#fff', 'stroke-width':(w.width || 3.5) + 4, 'stroke-linejoin':'round' }, gW);
-    el('path', { d, fill:'none', stroke:w.c, 'stroke-width':w.width || 3.5, 'stroke-linejoin':'round', 'stroke-linecap':'round', 'stroke-dasharray':w.dash }, gW);
+    const gw = el('g', { 'data-wid':w.id || '' }, gW), sw = w.width || 3.5;
+    el('path', { d, fill:'none', stroke:'#fff', 'stroke-width':sw + 4, 'stroke-linejoin':'round' }, gw);
+    const vis = el('path', { d, fill:'none', stroke:w.c, 'stroke-width':sw, 'stroke-linejoin':'round', 'stroke-linecap':'round', 'stroke-dasharray':w.dash }, gw);
+    const hit = el('path', { d, fill:'none', stroke:'transparent', 'stroke-width':18, 'pointer-events':'stroke' }, gw);
+    bindTip(hit, tipFor(M, w.id, stage), w.c, () => {
+      for (const o of gW.children) o.style.opacity = o.getAttribute('data-wid') === w.id ? 1 : 0.18;
+      for (const o of gW.children) if (o.getAttribute('data-wid') === w.id) o.children[1].setAttribute('stroke-width', sw + 2.5);
+    }, () => {
+      for (const o of gW.children) { o.style.opacity = 1; if (o.children[1]) o.children[1].setAttribute('stroke-width', o === gw ? sw : o.children[1].getAttribute('stroke-width')); }
+      for (const o of gW.children) if (o.getAttribute('data-wid') === w.id) o.children[1].setAttribute('stroke-width', sw);
+    });
     for (const [x, y] of (w.dots || [])) el('circle', { cx:x, cy:y, r:5.5, fill:w.c, stroke:'#fff', 'stroke-width':1.5 }, gD);
-    for (const gd of (w.gnd || [])) groundSym(gW, gd[0], gd[1]);
+    for (const gd of (w.gnd || [])) groundSym(gw, gd[0], gd[1]);
     if (w.label) {
       const [tx, ty, text] = w.label;
       const t = el('text', { x:tx, y:ty, 'text-anchor':'middle', 'font-size':11.5, 'font-weight':700, fill:'#111' }, null, text);

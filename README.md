@@ -259,7 +259,7 @@ Chassis ground ──> relay GND, GND_T, optocoupler G, XY-3606T VIN−
 Xpander's dashboard (permanent install and capture session). It needs the dashboard photo saved
 as `docs/xpander-dash.png` (kept out of git; it's a CarGuide.ph photo).
 
-**Wiring diagrams** (open in a browser; each has a full pin-to-pin connection table, fuses and checks):
+**Wiring diagrams** (open in a browser; hover over any wire or part for a detailed explanation; each has a full pin-to-pin connection table, fuses and checks):
 - `docs/capture-diagram.html`: the temporary capture rig, with a desk-test / in-the-car toggle (Phases 2, 3, 5).
 - `docs/wiring-diagram.html`: the permanent install as one diagram with three stage buttons.
   Parts never move; each stage only shows or hides parts and wires:

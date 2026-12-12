@@ -32,7 +32,7 @@
 <body>
 <main>
   <h1>Xpander CAN capture rig: wiring</h1>
-  <p class="lead">The temporary listen-only rig for finding the door, lock and lamp signals (Phases 2, 3 and 5). It plugs into the OBD port and comes out again afterwards. The permanent install is in <a href="wiring-diagram.html">wiring-diagram.html</a>.</p>
+  <p class="lead">The temporary listen-only rig for finding the door, lock and lamp signals (Phases 2, 3 and 5). It plugs into the OBD port and comes out again afterwards. <b>Hover over any wire or part</b> for what it does and why. The permanent install is in <a href="wiring-diagram.html">wiring-diagram.html</a>.</p>
   <div class="bar" id="bar"></div>
   <svg id="dia"></svg>
   <div class="legend" id="legend"></div>
@@ -60,7 +60,7 @@ const M = {
             { at:[370, 230, 'r', 'pin 5 · signal GND · light blue', COL.sgnd] },
             { at:[370, 320, 'r', 'pin 16 · +12 V always-on · red', COL.v12] }, { at:[370, 380, 'r', 'pin 4 · chassis GND · orange', COL.pgnd] }] },
 
-    { id:'wago', st:S2, x:440, y:110, w:150, h:150, title:'Wago 221 × 3 · bare wire ↔ jumper', ty:-8,
+    { id:'wago', st:S2, x:440, y:110, w:150, h:150, title:'Wago 221 × 3', ty:-8,
       draw(g, p) { for (const y of [150, 190, 230]) el('rect', { x:p.x + 45, y:y - 12, width:60, height:24, rx:4, fill:'#fff3e0', stroke:'#e07b00', 'stroke-width':1.5 }, g); },
       pins:[{ at:[440, 150, 'l', '', COL.canh] }, { at:[440, 190, 'l', '', COL.canl] }, { at:[440, 230, 'l', '', COL.sgnd] },
             { at:[590, 150, 'r', '', COL.canh] }, { at:[590, 190, 'r', '', COL.canl] }, { at:[590, 230, 'r', '', COL.sgnd] }] },
@@ -112,6 +112,71 @@ const M = {
     { st:S2, x:40, y:36, text:'Car side: green and blue wires are data (never 12 V near them). Red and orange are power.', size:12.5, c:'#333', b:1 },
     { st:S1, x:40, y:36, text:'Desk test: the ESP32 and SN65HVD230 are wired and powered from the Pi; nothing goes near the car yet.', size:12.5, c:'#333', b:1 },
   ],
+};
+
+// ---------- hover explanations ----------
+const WIRE_IDS = ['canh', 'canl', 'sgnd', 'canh', 'canl', 'sgnd', 'v33', 'lgnd', 'crx', 'ctx', 'p12', 'p12', 'gnd', 'p5', 'p5desk', 'usb'];
+if (WIRE_IDS.length !== M.wires.length) console.error('WIRE_IDS does not match the wire list', WIRE_IDS.length, M.wires.length);
+M.wires.forEach((w, i) => { w.id = WIRE_IDS[i]; });
+
+M.tips = {
+  obd: { k:'Part · plugs into the car', t:'OBD2 male pigtail cable',
+    facts:[['Used', 'pins 6, 14, 5 (data) and 16, 4 (power)'], ['Other 11 wires', 'cut short and taped off individually']],
+    h:'<p>A plug that fits the car’s OBD port under the dash, with a loose wire for each of its 16 pins. It gives the rig two things:</p><ul><li><b>Data</b>: the car’s CAN bus on pins 6 and 14, with pin 5 as signal ground.</li><li><b>Power</b>: pin 16 is +12 V straight from the battery (always on), pin 4 is chassis ground.</li></ul>',
+    warn:'Wire colours differ between cables. Confirm every wire with the multimeter (continuity to the pin) before connecting anything.' },
+  wago: { k:'Part · connectors', t:'Wago 221 lever connectors',
+    h:'<p>The OBD pigtail has bare stranded wires; the SN65HVD230 has header pins. A Wago lever connector joins a bare wire to a jumper wire with no soldering: lift the lever, push the wire in, close the lever.</p><p>Use one connector per wire, and keep them apart so they can’t touch.</p>' },
+  sn: { k:'Part · CAN translator', t:'SN65HVD230 CAN transceiver',
+    facts:[['Car side', 'CANH, CANL, GND'], ['ESP32 side', '3V3, GND, CRX, CTX (tied to 3V3)'], ['R2 (120 Ω)', 'kept on for the capture']],
+    h:'<p>Reads the voltage difference between CAN-H and CAN-L and turns it into a 3.3 V digital signal (CRX) for the ESP32.</p><p><b>CTX tied to 3V3</b> keeps the chip permanently silent, so it can never send anything onto the car’s network.</p><p><b>R2</b> adds a little extra termination. It’s harmless for a short capture session, and is removed for the permanent install.</p>' },
+  esp: { k:'Part · CAN reader', t:'ESP32 38-pin (listen-only firmware)',
+    facts:[['Input', 'CRX → G4'], ['Output', 'USB-C to the Pi (data + its own power)'], ['G21', 'not connected']],
+    h:'<p>Decodes the CAN messages and streams them to the Pi over USB, where <code>capture.py</code> records them while you open doors, lock, switch lights and so on.</p><p>It runs in <b>listen-only</b> mode: it doesn’t even send the acknowledgement bit. With CTX tied high and no G21 wire, nothing can ever reach the car.</p>' },
+  fuse: { k:'Part · protection', t:'Inline fuse holder with a 3 A fuse',
+    facts:[['In', 'OBD pin 16 (red), +12 V always-on'], ['Out', 'HW-688 VIN+'], ['Fuse', '3 A blade (violet)']],
+    h:'<p>The OBD port’s pin 16 is fed by one of the car’s own fuses, often shared with other things (like the radio or lighter). If anything on the rig shorts, this 3 A fuse blows first, so the car’s fuse and wiring are never stressed.</p><p>The rig draws about 1 A at 12 V, so 3 A leaves plenty of margin.</p>',
+    warn:'Put the fuse as close to the OBD plug as possible: it only protects the wire after it.' },
+  hw: { k:'Part · power converter', t:'HW-688 buck converter (12 V → 5 V)',
+    facts:[['In', 'VIN+ from the fuse, VIN− from OBD pin 4'], ['Out', 'USB-A 5 V to the Pi']],
+    h:'<p>Turns the car’s 12–14.4 V into the 5 V the Pi needs. The Pi then powers the ESP32 and SN65HVD230 through USB.</p>',
+    warn:'Measure the USB output with the multimeter (about 5 V) before plugging the Pi in. A wrongly set converter can put 12 V into the Pi.' },
+  chg: { k:'Part · desk power', t:'USB phone charger (desk test only)',
+    h:'<p>For the desk test the car isn’t involved, so the Pi runs from an ordinary 5 V 3 A charger. This proves the ESP32 and the software work before going near the car.</p>' },
+  pi: { k:'Part · the computer', t:'Raspberry Pi 4B',
+    facts:[['Power', 'USB-C'], ['Data in', 'ESP32 on a USB port'], ['Control', 'your phone over SSH (Termux), via the phone’s hotspot']],
+    h:'<p>Runs <code>capture.py</code>, which records every CAN message with timestamps and tells you, step by step, what to do (open the driver door now, close it, etc.). Afterwards the analysis finds which bits changed with each action.</p>' },
+
+  canh: { k:'Wire · CAN data', t:'OBD pin 6 (CAN-H) → Wago → SN65HVD230 CANH',
+    facts:[['Pigtail colour', 'usually green (confirm with the multimeter)'], ['Signal', 'CAN high, 500 kbps']],
+    h:'<p>One of the two CAN bus wires. The car’s computers talk using the voltage difference between CAN-H and CAN-L.</p>',
+    warn:'Data only. Keep it away from the red 12 V wire: 12 V on a CAN line could damage the car’s modules.' },
+  canl: { k:'Wire · CAN data', t:'OBD pin 14 (CAN-L) → Wago → SN65HVD230 CANL',
+    facts:[['Pigtail colour', 'usually green-white'], ['Signal', 'CAN low, the mirror of CAN-H']],
+    h:'<p>The second CAN wire. Keep it next to (ideally twisted with) CAN-H.</p>', warn:'Data only. Never connect it to anything with power.' },
+  sgnd: { k:'Wire · signal ground', t:'OBD pin 5 (signal ground) → Wago → SN65HVD230 GND',
+    facts:[['Pigtail colour', 'usually light blue']],
+    h:'<p>The car’s reference ground for data, so the transceiver measures CAN voltages against the same 0 V as the car’s modules.</p>' },
+  v33: { k:'Wire · 3.3 V power', t:'SN65HVD230 3V3 ↔ ESP32 3V3', facts:[['Cable', 'female-female jumper']],
+    h:'<p>The ESP32 powers the transceiver from its 3.3 V pin. The dot is a junction: the same 3.3 V also feeds the CTX safety bridge.</p>' },
+  lgnd: { k:'Wire · logic ground', t:'SN65HVD230 GND ↔ ESP32 GND', facts:[['Cable', 'female-female jumper']],
+    h:'<p>Shared ground so the data signal between the two boards is measured against the same 0 V.</p>' },
+  crx: { k:'Wire · CAN data (digital)', t:'SN65HVD230 CRX → ESP32 G4', facts:[['Direction', 'transceiver → ESP32 only'], ['Cable', 'female-female jumper']],
+    h:'<p>Every bit seen on the car’s CAN bus, as clean 3.3 V logic. It is the only data wire between the boards. There is deliberately no wire in the other direction.</p>' },
+  ctx: { k:'Safety bridge', t:'CTX tied to 3V3 (solder bridge)',
+    h:'<p>CTX is the transceiver’s transmit input. Tying it to 3.3 V forces it to stay silent forever, so the rig physically cannot send anything to the car, even if the firmware had a bug.</p>' },
+  p12: { k:'Wire · 12 V power', t:'OBD pin 16 (+12 V) → 3 A fuse → HW-688 VIN+',
+    facts:[['Pigtail colour', 'usually red'], ['Live', 'always: pin 16 is battery power, even with the key off']],
+    h:'<p>Powers the whole rig from the car’s battery through the OBD port. The 3 A fuse sits right after the plug to protect the car’s wiring.</p>',
+    warn:'Always live. Connect and disconnect with the ignition OFF, and never let this wire touch the CAN wires or bare metal.' },
+  gnd: { k:'Wire · chassis ground', t:'OBD pin 4 (chassis ground) → HW-688 VIN−',
+    facts:[['Pigtail colour', 'usually orange']],
+    h:'<p>The return path for the rig’s power: pin 4 is connected to the car body, which is the battery’s negative side. (Pin 5 is the separate clean ground for data.)</p>' },
+  p5: { k:'Wire · 5 V power', t:'HW-688 USB-A → Pi USB-C power', facts:[['Cable', 'short, thick USB-A → USB-C (3 A)']],
+    h:'<p>Feeds 5 V to the Pi. A short, thick cable avoids voltage drop; a thin one makes the Pi throttle (check with <code>vcgencmd get_throttled</code>).</p>' },
+  p5desk: { k:'Wire · 5 V power (desk)', t:'Phone charger → Pi USB-C power', h:'<p>Desk-test power for the Pi. Use a charger that can give 3 A.</p>' },
+  usb: { k:'Wire · USB data', t:'ESP32 USB-C → Pi USB', facts:[['Cable', 'USB-C <b>data</b> cable'], ['Carries', 'CAN messages up, 5 V power down']],
+    h:'<p>Carries the decoded CAN messages to the Pi and powers the ESP32 and the transceiver. On the Pi it shows up as <code>/dev/ttyUSB0</code>.</p>',
+    warn:'Many USB-C cables are charge-only. If the Pi doesn’t see the ESP32, try another cable first.' },
 };
 
 const R = (st, grp, from, to, c, cable, dash) => ({ st, grp, from, to, c, cable, dash });

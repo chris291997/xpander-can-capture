@@ -87,6 +87,35 @@ Auto. See `docs/wiring-layout.html` for where everything goes.
 
 (Alternative kept open: ESP32 → Bluetooth → the Xpander HUD phone app on Android Auto.)
 
+### Phase 7: Dashcam: front, rear, cabin (much later)
+Only after Phase 6 is done: the DFRobot screen installed and the HUD working well.
+
+**Cameras:** USB cameras **with built-in H.264** (e.g. ELP "H.264 USB camera"). They compress the
+video themselves, so the Pi only saves the stream. Its own encoder is limited to about one
+1080p30 stream in total, too little for three cameras.
+
+| Camera | Where | Type |
+|---|---|---|
+| Front | Behind the rear-view mirror, facing forward | H.264 USB, 1080p, wide angle |
+| Rear | Top of the tailgate glass, inside the car (no weatherproofing needed) | H.264 USB, 720p–1080p, long cable |
+| Cabin | Next to the mirror, facing the cabin | H.264 USB with **infrared night vision** |
+
+**What it needs:**
+- **Storage:** an **SSD on USB 3**, not the SD card (constant recording wears SD cards out). About
+  6–8 GB per hour for 3 cameras, so 256 GB holds 30+ hours before looping.
+- **Loop recording:** 1–3 minute clips, oldest deleted when full (ffmpeg segments).
+- **Event lock** (optional): an accelerometer detects a jolt and protects that clip.
+- **Powered USB hub:** ESP32 + SSD + 3 cameras is more than the Pi 4's 4 USB ports.
+- **Rear cable:** about 4–5 m; use an active USB extension or a long-cable camera.
+- **Power:** cameras add about 1–1.5 A at 5 V, so a **5 V 8 A** converter for everything.
+
+**Limits:**
+- **Records only while the ignition is on.** No parking mode unless we add always-on power with a
+  battery-voltage cutoff.
+- **Heat:** the Pi needs a case with a fan, out of direct sun.
+- A ready-made 3-channel dashcam is more reliable for evidence recording. The Pi route is for
+  integration with the HUD (camera views on the screen, clips tagged with speed and location).
+
 ### Safety throughout
 - The CAN side **can't transmit**: the firmware only listens, and the CTX bridge stops the module
   from transmitting even if the firmware fails.

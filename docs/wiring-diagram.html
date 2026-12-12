@@ -48,7 +48,7 @@
 <script>
 const S123 = [1, 2, 3], S23 = [2, 3], S3 = [3], S12 = [1, 2];
 const STAGES = [
-  { n:1, name:'Stage 1 · Pi + CAN reader + GPS' },
+  { n:1, name:'Stage 1 · Pi + CAN reader + GPS + safe shutdown' },
   { n:2, name:'Stage 2 · + DFRobot screen' },
   { n:3, name:'Stage 3 · complete (dashcam)' },
 ];
@@ -61,13 +61,13 @@ const M = {
   parts:[
     { id:'fb', st:S123, x:40, y:60, w:300, h:330, title:'Interior fuse box', sub:'one add-a-fuse per slot used',
       draw(g, p, s) {
-        const rows = [{ y:170, name:'ALWAYS-ON slot (12 V even when parked)', r:'5 A', st:S3, c:COL.v12 },
-                      { y:290, name:'ACC slot (12 V only with the key)', r:s === 3 ? '2 A' : '5 A', st:S123, c:COL.v12, dash:'9 6' }];
+        const rows = [{ y:170, name:'ALWAYS-ON slot (12 V even when parked)', r:'5 A', st:S123, c:COL.v12 },
+                      { y:290, name:'ACC slot (12 V only with the key)', r:'2 A', st:S123, c:COL.v12, dash:'9 6' }];
         for (const row of rows) {
           if (!row.st.includes(s)) continue;
           el('text', { x:p.x + 14, y:row.y - 34, 'font-size':12, 'font-weight':800, fill:'#111' }, g, row.name);
-          el('rect', { x:p.x + 14, y:row.y - 20, width:56, height:44, rx:5, fill:'#343a40' }, g);
-          el('text', { x:p.x + 42, y:row.y + 6, 'text-anchor':'middle', 'font-size':10, 'font-weight':700, fill:'#fff' }, g, 'slot');
+          el('rect', { x:p.x + 14, y:row.y - 20, width:56, height:44, rx:5, fill:'#2f343a' }, g);
+          el('text', { x:p.x + 42, y:row.y + 6, 'text-anchor':'middle', 'font-size':10, 'font-weight':700, fill:'#fefefe' }, g, 'slot');
           el('line', { x1:p.x + 70, y1:row.y, x2:p.x + p.w, y2:row.y, stroke:row.c, 'stroke-width':3.5, 'stroke-dasharray':row.dash }, g);
           fuseSym(g, p.x + 130, row.y, row.r);
           fuseSym(g, p.x + 130, row.y + 26, 'car', true);
@@ -76,7 +76,7 @@ const M = {
         }
         el('text', { x:p.x + 14, y:p.y + p.h - 12, 'font-size':10.5, fill:'#666' }, g, 'Add-a-fuse: our fuse on top, the car’s fuse below.');
       },
-      pins:[{ st:S3, at:[340, 170, 'r', '', COL.v12] }, { st:S123, at:[340, 290, 'r', '', COL.v12] }] },
+      pins:[{ st:S123, at:[340, 170, 'r', '', COL.v12] }, { st:S123, at:[340, 290, 'r', '', COL.v12] }] },
 
     { id:'cv', st:S123, x:760, y:60, w:240, h:240, title:'XY-3606T converter', sub:'12 V → 5.2 V · 6 A · 4 × USB-A',
       draw(g, p) { el('rect', { x:p.x + 70, y:p.y + 120, width:100, height:60, rx:5, fill:'#adb5bd', stroke:'#495057' }, g);
@@ -85,7 +85,7 @@ const M = {
             { at:[1000, 110, 'r', 'USB 2', COL.v5] }, { at:[1000, 250, 'r', 'USB 3', COL.v5] },
             { at:[820, 300, 'b', 'USB 1', COL.v5] }, { at:[940, 300, 'b', 'USB 4 (spare)', COL.off] }] },
 
-    { id:'rl', st:S3, x:420, y:330, w:250, h:230, title:'Delay-off relay', sub:'6–30 V · mode P-4 · OP = 090 s', ty:50, badgeAt:[242, 200],
+    { id:'rl', st:S123, x:420, y:330, w:250, h:230, title:'Delay-off relay', sub:'6–30 V · mode P-4 · OP = 090 s', ty:50, badgeAt:[242, 200],
       draw(g, p) {
         el('text', { x:p.x + 14, y:p.y + 150, 'font-size':11.5, fill:'#333' }, g, 'COM ↔ NO closed while ACC is on,');
         el('text', { x:p.x + 14, y:p.y + 166, 'font-size':11.5, fill:'#333' }, g, 'and for 90 s after it goes off.');
@@ -95,7 +95,7 @@ const M = {
             { at:[420, 410, 'l', 'DC 6–30 V (+)', COL.v12] }, { at:[420, 445, 'l', 'Trigger 3–24 V (+)', COL.v12] },
             { at:[480, 560, 'b', 'GND', COL.pgnd] }, { at:[560, 560, 'b', 'GND_T', COL.pgnd] }] },
 
-    { id:'op', st:S3, x:420, y:630, w:250, h:260, title:'PC817 optocoupler', sub:'channel 1 of 4 used',
+    { id:'op', st:S123, x:420, y:630, w:250, h:260, title:'PC817 optocoupler', sub:'channel 1 of 4 used',
       draw(g, p) { el('text', { x:p.x + 14, y:p.y + 186, 'font-size':10.5, fill:'#666' }, g, 'Check jumpers and that OUT stays ≤ 3.3 V');
                    el('text', { x:p.x + 14, y:p.y + 200, 'font-size':10.5, fill:'#666' }, g, 'before connecting to the Pi.'); },
       pins:[{ at:[420, 700, 'l', 'IN1 (+)', COL.v12] }, { at:[420, 780, 'l', 'G', COL.pgnd] },
@@ -103,8 +103,7 @@ const M = {
 
     { id:'pi', st:S123, x:880, y:420, w:340, h:520, title:'Raspberry Pi 4B', sub:'SD card read-only (overlay file system)', ty:52, fill:'#eef8f0',
       draw(g, p, s) {
-        const used = { 1:COL.v33, 6:COL.lgnd, 8:COL.gps, 10:COL.gps };
-        if (s === 3) Object.assign(used, { 5:COL.sig, 9:COL.lgnd, 17:COL.v33 });
+        const used = { 1:COL.v33, 5:COL.sig, 6:COL.lgnd, 8:COL.gps, 9:COL.lgnd, 10:COL.gps, 17:COL.v33 };
         piHeader(g, HX, HY, used);
         el('text', { x:HX + 15, y:HY + 10 * 26 + 6, 'text-anchor':'middle', 'font-size':10.5, fill:'#555' }, g, 'GPIO header, pins 1–20');
       },
@@ -144,16 +143,15 @@ const M = {
   ],
   wires:[
     // power
-    { st:S12, c:COL.v12, dash:'9 6', pts:[[340, 290], [700, 290], [700, 120], [760, 120]], label:[520, 282, 'ACC 12 V · 18 AWG red'] },
-    { st:S3, c:COL.v12, pts:[[340, 170], [480, 170], [480, 330]], dots:[[385, 170]], label:[430, 155, 'always-on 12 V'] },
-    { st:S3, c:COL.v12, pts:[[385, 170], [385, 410], [420, 410]] },
-    { st:S3, c:COL.v12, pts:[[560, 330], [560, 305], [700, 305], [700, 120], [760, 120]], label:[630, 297, 'switched 12 V'] },
-    { st:S3, c:COL.v12, dash:'9 6', pts:[[340, 290], [365, 290], [365, 445], [420, 445]], dots:[[365, 445]] },
-    { st:S3, c:COL.v12, dash:'9 6', pts:[[365, 445], [365, 700], [420, 700]], label:[365, 600, 'ACC signal'] },
+    { st:S123, c:COL.v12, pts:[[340, 170], [480, 170], [480, 330]], dots:[[385, 170]], label:[430, 155, 'always-on 12 V'] },
+    { st:S123, c:COL.v12, pts:[[385, 170], [385, 410], [420, 410]] },
+    { st:S123, c:COL.v12, pts:[[560, 330], [560, 305], [700, 305], [700, 120], [760, 120]], label:[630, 297, 'switched 12 V'] },
+    { st:S123, c:COL.v12, dash:'9 6', pts:[[340, 290], [365, 290], [365, 445], [420, 445]], dots:[[365, 445]] },
+    { st:S123, c:COL.v12, dash:'9 6', pts:[[365, 445], [365, 700], [420, 700]], label:[365, 600, 'ACC signal'] },
     { st:S123, c:COL.pgnd, pts:[[760, 200], [730, 200]], gnd:[[730, 200]] },
-    { st:S3, c:COL.pgnd, pts:[[480, 560], [480, 575]], gnd:[[480, 575]] },
-    { st:S3, c:COL.pgnd, pts:[[560, 560], [560, 575]], gnd:[[560, 575]] },
-    { st:S3, c:COL.pgnd, pts:[[420, 780], [395, 780]], gnd:[[395, 780]] },
+    { st:S123, c:COL.pgnd, pts:[[480, 560], [480, 575]], gnd:[[480, 575]] },
+    { st:S123, c:COL.pgnd, pts:[[560, 560], [560, 575]], gnd:[[560, 575]] },
+    { st:S123, c:COL.pgnd, pts:[[420, 780], [395, 780]], gnd:[[395, 780]] },
     { st:S123, c:COL.v5, pts:[[820, 300], [820, 360], [940, 360], [940, 420]], label:[880, 352, 'USB-A → USB-C, short & thick'] },
     { st:S23, c:COL.v5, pts:[[1000, 110], [1300, 110]], label:[1150, 102, 'USB-A → USB-C'] },
     { st:S3, c:COL.v5, pts:[[1000, 250], [1585, 250], [1585, 1030], [1320, 1030]], label:[1585, 660, '5 V → hub'] },
@@ -165,9 +163,9 @@ const M = {
     { st:S123, c:COL.gps, pts:[[1330, 728], [pinXY(8)[0] + 10, 728]] },
     { st:S123, c:COL.gps, pts:[[1330, 754], [pinXY(10)[0] + 10, 754]] },
     // optocoupler to header pins 5, 9, 17
-    { st:S3, c:COL.sig, pts:[[670, 702], [pinXY(5)[0] - 10, 702]] },
-    { st:S3, c:COL.lgnd, pts:[[670, 754], [pinXY(9)[0] - 10, 754]] },
-    { st:S3, c:COL.v33, pts:[[670, 858], [pinXY(17)[0] - 10, 858]] },
+    { st:S123, c:COL.sig, pts:[[670, 702], [pinXY(5)[0] - 10, 702]] },
+    { st:S123, c:COL.lgnd, pts:[[670, 754], [pinXY(9)[0] - 10, 754]] },
+    { st:S123, c:COL.v33, pts:[[670, 858], [pinXY(17)[0] - 10, 858]] },
     // USB data
     { st:S123, c:COL.usb, pts:[[960, 940], [960, 965], [900, 965], [900, 990]], label:[838, 962, 'USB ~1.5 m'] },
     { st:S3, c:COL.usb, pts:[[1220, 880], [1330, 880]] },
@@ -189,16 +187,16 @@ const M = {
     { st:S123, x:pinXY(6)[0] + 16, y:702 - 6, text:'6 · GND', b:1, c:'#111' },
     { st:S123, x:pinXY(8)[0] + 16, y:728 - 6, text:'8 · TXD', b:1, c:'#111' },
     { st:S123, x:pinXY(10)[0] + 16, y:754 - 6, text:'10 · RXD', b:1, c:'#111' },
-    { st:S3, x:pinXY(5)[0] - 16, y:702 - 6, a:'end', text:'pin 5 · GPIO3', b:1, c:'#111' },
-    { st:S3, x:pinXY(9)[0] - 16, y:754 - 6, a:'end', text:'pin 9 · GND', b:1, c:'#111' },
-    { st:S3, x:pinXY(17)[0] - 16, y:858 - 6, a:'end', text:'pin 17 · 3V3', b:1, c:'#111' },
+    { st:S123, x:pinXY(5)[0] - 16, y:702 - 6, a:'end', text:'pin 5 · GPIO3', b:1, c:'#111' },
+    { st:S123, x:pinXY(9)[0] - 16, y:754 - 6, a:'end', text:'pin 9 · GND', b:1, c:'#111' },
+    { st:S123, x:pinXY(17)[0] - 16, y:858 - 6, a:'end', text:'pin 17 · 3V3', b:1, c:'#111' },
     { st:[1], x:1012, y:140, text:'USB 2: screen, from Stage 2', c:'#999' },
     { x:40, y:36, text:'Every orange ground symbol is the same chassis ground bolt (ring terminal on bare metal behind the dash).', size:12.5, c:'#333', b:1 },
   ],
 };
 
 // ---------- hover explanations ----------
-const WIRE_IDS = ['acc5', 'aon', 'aon', 'sw12', 'accsig', 'accsig', 'gcv', 'grl', 'grl', 'gop', 'p5pi', 'p5scr', 'p5hub', 'dsi',
+const WIRE_IDS = ['aon', 'aon', 'sw12', 'accsig', 'accsig', 'gcv', 'grl', 'grl', 'gop', 'p5pi', 'p5scr', 'p5hub', 'dsi',
   'gpsv', 'gpsg', 'gpstx', 'gpsrx', 'opout', 'opgnd', 'opvcc', 'usbesp', 'usbssd', 'usbhub', 'cam1', 'cam2', 'cam3',
   'canh', 'canl', 'sgnd', 'v33', 'lgnd', 'crx', 'ctx'];
 if (WIRE_IDS.length !== M.wires.length) console.error('WIRE_IDS does not match the wire list', WIRE_IDS.length, M.wires.length);
@@ -211,27 +209,27 @@ const GROUND_TIP = (what) => ({ k:'Wire · chassis ground', t:what + ' → chass
 
 M.tips = {
   // ---- parts ----
-  fb: s => ({ k:'Part · car fuse box', t:'Interior fuse box + add-a-fuse' + (s === 3 ? 's' : ''),
-    facts:[['Where', 'under the dash, driver’s side (behind the small cover)'], ['Uses', s === 3 ? 'one ACC slot + one always-on slot' : 'one ACC slot']],
+  fb: { k:'Part · car fuse box', t:'Interior fuse box + two add-a-fuses',
+    facts:[['Where', 'under the dash, driver’s side (behind the small cover)'], ['Uses', 'one always-on slot (5 A) + one ACC slot (2 A)']],
     h:'<p>This is where the whole system gets its 12 V. Instead of cutting any factory wire, an <b>add-a-fuse</b> plugs into an existing fuse slot. It holds two fuses: the car’s original fuse (lower slot, so that circuit keeps working and stays protected) and <b>our own fuse</b> (upper slot) that feeds our wire.</p>'
-      + '<ul><li><b>ACC slot</b>: only has 12 V while the key is on (e.g. the accessory socket fuse). Our system turns off with the car.</li>'
-      + (s === 3 ? '<li><b>Always-on slot</b>: has 12 V even when parked (e.g. the dome light fuse). Needed in Stage 3 so the Pi can keep power for 90 s after the key is off and save the last dashcam clip.</li>' : '') + '</ul>',
-    warn:'Orientation matters. With the slot’s fuse removed, find the live side with the multimeter; the add-a-fuse must take its power from that side (check its instructions), or the car’s own fuse stops protecting its circuit.' }),
+      + '<ul><li><b>Always-on slot, 5 A</b>: has 12 V even when parked (e.g. the dome light fuse). This is the real power feed, but it only reaches the converter through the delay relay, so nothing runs while parked.</li>'
+      + '<li><b>ACC slot, 2 A</b>: only has 12 V while the key is on (e.g. the accessory socket fuse). It powers nothing; it just tells the relay and the Pi “the key is on”.</li></ul>',
+    warn:'Orientation matters. With the slot’s fuse removed, find the live side with the multimeter; the add-a-fuse must take its power from that side (check its instructions), or the car’s own fuse stops protecting its circuit.' },
   cv: s => ({ k:'Part · power converter', t:'XY-3606T buck converter (12 V → 5.2 V)',
-    facts:[['Input', '9–36 V on the IN+ / IN− screw terminals'], ['Output', '5.2 V, 6 A total, shared by 4 USB-A ports'], ['Fed from', s === 3 ? 'relay NO (switched always-on 12 V)' : 'the ACC add-a-fuse']],
+    facts:[['Input', '9–36 V on the IN+ / IN− screw terminals'], ['Output', '5.2 V, 6 A total, shared by 4 USB-A ports'], ['Fed from', 'relay NO (always-on 12 V, switched by the relay)']],
     h:'<p>The Pi, screen and USB devices all need a steady 5 V. The car gives 12–14.4 V with spikes when the engine starts, so this converter steps it down efficiently and keeps it stable.</p><ul><li><b>USB 1</b> → Pi (needs up to 3 A)</li><li><b>USB 2</b> → DFRobot screen (Stage 2+)</li><li><b>USB 3</b> → powered USB hub for the cameras (Stage 3)</li><li><b>USB 4</b> → spare</li></ul><p>It outputs 5.2 V rather than 5.0 V so that, after the small drop along the USB cable, the Pi still sees about 5 V.</p>',
-    warn:'It has no safe-shutdown feature: when its input goes away, its output just stops. That’s why the SD card is read-only, and why Stage 3 adds the delay relay.' }),
-  rl: { k:'Part · timer relay (Stage 3)', t:'Delay-off relay (6–30 V, mode P-4)',
+    warn:'It has no safe-shutdown feature of its own: when its input goes away, its output just stops. The delay relay in front of it provides the 90-second shutdown window.' }),
+  rl: { k:'Part · timer relay', t:'Delay-off relay (6–30 V, mode P-4)',
     facts:[['Power', 'DC 6–30 V (+) and GND, from always-on 12 V'], ['Trigger', '3–24 V (+) and GND_T, from ACC'], ['Switch', 'COM → NO, rated 10 A'], ['Setting', 'P-4, OP = 090 seconds, sleep mode on']],
-    h:'<p>This is a switch with a built-in timer. It sits between the always-on 12 V and the converter, and decides when the whole system has power.</p><ul><li><b>Key on</b> (trigger gets 12 V): the relay clicks on, COM connects to NO, and the converter gets 12 V.</li><li><b>Key off</b>: the relay counts down 90 seconds before letting go. The Pi uses that time to finish the clip it’s recording and shut down cleanly.</li><li><b>Key back on during the countdown</b>: the timer resets and power never drops.</li></ul><p>NC (normally closed) isn’t used. The USB port on the board isn’t used either: it’s powered from 12 V.</p>',
+    h:'<p>This is a switch with a built-in timer. It sits between the always-on 12 V and the converter, and decides when the whole system has power.</p><ul><li><b>Key on</b> (trigger gets 12 V): the relay clicks on, COM connects to NO, and the converter gets 12 V.</li><li><b>Key off</b>: the relay counts down 90 seconds before letting go. The Pi uses that time to shut down cleanly (and, with the dashcam in Stage 3, to finish the clip it’s recording).</li><li><b>Key back on during the countdown</b>: the timer resets and power never drops.</li></ul><p>NC (normally closed) isn’t used. The USB port on the board isn’t used either: it’s powered from 12 V.</p>',
     warn:'Draws about 20 mA even when the car is parked (≈ 0.5 Ah a day). Fine for daily driving; worth knowing if the car sits for weeks.' },
-  op: { k:'Part · signal isolator (Stage 3)', t:'PC817 optocoupler board (1 of 4 channels used)',
+  op: { k:'Part · signal isolator', t:'PC817 optocoupler board (1 of 4 channels used)',
     facts:[['Input side', 'IN1 (+) from ACC 12 V, G to chassis ground'], ['Output side', 'VCC from Pi pin 17 (3.3 V), OUT1 to Pi pin 5, GND to Pi pin 9']],
     h:'<p>The Pi needs to know when the key turns off, but its GPIO pins only accept 3.3 V; 12 V would destroy them instantly.</p><p>Inside the PC817 is a tiny LED and a light sensor with <b>no electrical connection between them</b>. The car’s 12 V lights the LED; the sensor switches the Pi’s own 3.3 V signal. The car side and the Pi side never touch, so spikes on the car’s wiring can’t reach the Pi.</p><p>When the key goes off, OUT1 changes state and the Pi starts its shutdown.</p>',
     warn:'Before connecting it to the Pi: check the board’s jumpers and measure OUT1. It must never exceed 3.3 V.' },
   pi: s => ({ k:'Part · the computer', t:'Raspberry Pi 4B',
-    facts:[['Power', 'USB-C from converter USB 1'], ['Inputs', 'CAN data (ESP32 on USB 2), GPS (pins 8 / 10)' + (s === 3 ? ', key-off signal (pin 5)' : '')], ['Outputs', (s >= 2 ? 'screen (DSI)' : 'nothing yet: set up over SSH') + (s === 3 ? ', video to the SSD' : '')]],
-    h:'<p>The brain of the HUD. It reads the car’s CAN data (doors, locks, lamps) from the ESP32, its position from the GPS, and draws the dashboard on the screen.</p><p>The <b>GPIO header</b> (the black block with numbered pins) is where small signal wires connect. Coloured pins are used; grey ones are free.</p><p>The SD card runs <b>read-only</b> (overlay file system), so cutting the power without shutting down can’t corrupt it.</p>' }),
+    facts:[['Power', 'USB-C from converter USB 1'], ['Inputs', 'CAN data (ESP32 on USB 2), GPS (pins 8 / 10), key-off signal (pin 5)'], ['Outputs', (s >= 2 ? 'screen (DSI)' : 'nothing yet: set up over SSH') + (s === 3 ? ', video to the SSD' : '')]],
+    h:'<p>The brain of the HUD. It reads the car’s CAN data (doors, locks, lamps) from the ESP32, its position from the GPS, and draws the dashboard on the screen.</p><p>The <b>GPIO header</b> (the black block with numbered pins) is where small signal wires connect. Coloured pins are used; grey ones are free.</p><p>It always gets to shut down cleanly thanks to the relay, and the SD card also runs <b>read-only</b> (overlay file system) as a second safety net in case power is ever cut unexpectedly.</p>' }),
   scr: { k:'Part · display (Stage 2)', t:'DFRobot 8.8″ bar screen (1920 × 480)',
     facts:[['Video', 'DSI flat ribbon from the Pi'], ['Power', 'USB-C from converter USB 2'], ['Mounting', 'Pi bolted to its back']],
     h:'<p>The wide, short screen that shows the HUD on the dashboard. The Pi sends the picture over the DSI ribbon (the same kind of connector the official Pi touchscreen uses), and the screen gets its power separately from the converter so it doesn’t load the Pi.</p>',
@@ -261,19 +259,16 @@ M.tips = {
     h:'<p>A small microcontroller with a built-in CAN controller. It decodes every message on the bus (ID + data bytes), and passes them to the Pi over USB. The Pi picks out the door, lock and lamp bits found during the capture.</p><p>It runs in <b>listen-only mode</b>: it never acknowledges or sends anything. Together with CTX tied high and no G21 wire, that makes three separate guarantees that nothing is ever sent to the car.</p><p>It gets its power from the Pi through the same USB cable.</p>' },
 
   // ---- wires ----
-  acc5: { k:'Wire · 12 V power (Stages 1–2)', t:'ACC 12 V → converter IN+',
-    facts:[['From', 'ACC add-a-fuse (our 5 A fuse)'], ['To', 'XY-3606T IN+'], ['Cable', '18 AWG red'], ['Live', 'only while the key is on']],
-    h:'<p>The main power feed. Because it comes from an ACC slot, the whole system switches on and off with the key; nothing can drain the battery while parked.</p><p>The 5 A fuse protects this wire: the system draws about 3 A at most, and if the wire ever shorts to the car body the fuse blows before the wire can overheat.</p>',
-    warn:'Route it away from the CAN wires and the pedals, and use grommets where it passes through metal.' },
-  aon: { k:'Wire · 12 V power (Stage 3)', t:'Always-on 12 V → relay COM and relay DC 6–30 V (+)',
+  aon: { k:'Wire · 12 V power', t:'Always-on 12 V → relay COM and relay DC 6–30 V (+)',
     facts:[['From', 'always-on add-a-fuse (our 5 A fuse)'], ['To', 'relay COM (the switched path) and relay DC+ (the relay’s own power)'], ['Cable', '18 AWG red'], ['Live', 'always, even when parked']],
-    h:'<p>In Stage 3 the main power comes from an always-on slot so the system can keep running for 90 s after the key goes off. The dot is a junction: one feed splits to two relay terminals.</p><ul><li><b>COM</b>: the 12 V that the relay switches through to the converter.</li><li><b>DC 6–30 V (+)</b>: powers the relay’s timer chip itself.</li></ul><p>The 5 A fuse protects the wire; the system draws about 3 A at full load.</p>' },
-  sw12: { k:'Wire · switched 12 V (Stage 3)', t:'Relay NO → converter IN+',
+    h:'<p>The main power feed. It comes from an always-on slot so the system can keep running for 90 s after the key goes off and shut down cleanly. The dot is a junction: one feed splits to two relay terminals.</p><ul><li><b>COM</b>: the 12 V that the relay switches through to the converter.</li><li><b>DC 6–30 V (+)</b>: powers the relay’s timer chip itself.</li></ul><p>The 5 A fuse protects the wire: the system draws about 3 A at most, and if the wire ever shorts to the car body the fuse blows before the wire can overheat.</p>',
+    warn:'Route it away from the CAN wires and the pedals, and use grommets where it passes through metal.' },
+  sw12: { k:'Wire · switched 12 V', t:'Relay NO → converter IN+',
     facts:[['From', 'relay NO (normally open)'], ['To', 'XY-3606T IN+'], ['Cable', '18 AWG red'], ['Live', 'key on, plus 90 s after key off']],
-    h:'<p>This replaces the Stage 1–2 ACC feed. “Normally open” means it carries nothing until the relay switches on, so the converter (and everything after it) only gets power while the key is on or during the 90-second shutdown window.</p>' },
-  accsig: { k:'Wire · key-on signal (Stage 3)', t:'ACC 12 V → relay trigger and optocoupler IN1',
-    facts:[['From', 'ACC add-a-fuse, fuse swapped to 2 A'], ['To', 'relay Trigger 3–24 V (+) and opto IN1 (+)'], ['Carries', 'a few milliamps: a signal, not power']],
-    h:'<p>In Stage 3 the ACC slot no longer powers anything. It just reports “the key is on” to two places:</p><ul><li><b>Relay trigger</b>: keeps the relay on; when it drops, the 90-second countdown starts.</li><li><b>Optocoupler IN1</b>: tells the Pi the key went off, so it can shut down.</li></ul><p>Because the current is tiny, the ACC add-a-fuse’s fuse is swapped from 5 A to 2 A.</p>' },
+    h:'<p>“Normally open” means this wire carries nothing until the relay switches on. So the converter, and everything after it, only gets power while the key is on or during the 90-second shutdown window. Nothing can drain the battery while parked.</p>' },
+  accsig: { k:'Wire · key-on signal', t:'ACC 12 V → relay trigger and optocoupler IN1',
+    facts:[['From', 'ACC add-a-fuse (our 2 A fuse)'], ['To', 'relay Trigger 3–24 V (+) and opto IN1 (+)'], ['Carries', 'a few milliamps: a signal, not power']],
+    h:'<p>The ACC slot doesn’t power anything. It just reports “the key is on” to two places:</p><ul><li><b>Relay trigger</b>: keeps the relay on; when it drops, the 90-second countdown starts.</li><li><b>Optocoupler IN1</b>: tells the Pi the key went off, so it can shut down.</li></ul><p>Because the current is tiny, a 2 A fuse is plenty.</p>' },
   gcv: GROUND_TIP('Converter IN−'),
   grl: GROUND_TIP('Relay GND and GND_T'),
   gop: GROUND_TIP('Optocoupler G'),
@@ -301,12 +296,12 @@ M.tips = {
   gpsrx: { k:'Wire · GPS serial', t:'GPS TX → Pi pin 10 (RXD)',
     facts:[['Direction', 'GPS → Pi'], ['Carries', 'NMEA text lines: position, speed, time, satellites']],
     h:'<p>The GPS’s output. Once a second (or faster) it sends lines like <code>$GNRMC,…</code> with latitude, longitude and speed. <code>gpsd</code> on the Pi reads this from the serial port.</p><p>Pi setup: enable the serial port in <code>raspi-config</code> (login console off) and add <code>dtoverlay=disable-bt</code> so pins 8 / 10 use the good UART.</p>' },
-  opout: { k:'Wire · shutdown signal (Stage 3)', t:'Opto OUT1 → Pi pin 5 (GPIO3)',
+  opout: { k:'Wire · shutdown signal', t:'Opto OUT1 → Pi pin 5 (GPIO3)',
     facts:[['Carries', 'a 0 V / 3.3 V “key on / key off” signal'], ['Pi setting', '<code>dtoverlay=gpio-shutdown</code> on GPIO3']],
-    h:'<p>When the key goes off, this signal changes and the Pi starts a clean shutdown: it finishes the current dashcam clip, unmounts the SSD and powers down, all within the relay’s 90 seconds.</p><p>GPIO3 is used on purpose: it’s the one pin that can also <b>wake</b> a halted Pi. If you turn the key back on during the countdown, the Pi starts up again instead of staying off.</p>' },
-  opgnd: { k:'Wire · logic ground (Stage 3)', t:'Opto GND → Pi pin 9 (GND)',
+    h:'<p>When the key goes off, this signal changes and the Pi starts a clean shutdown, well within the relay’s 90 seconds. With the dashcam (Stage 3) it first finishes the current clip and unmounts the SSD.</p><p>GPIO3 is used on purpose: it’s the one pin that can also <b>wake</b> a halted Pi. If you turn the key back on during the countdown, the Pi starts up again instead of staying off.</p>' },
+  opgnd: { k:'Wire · logic ground', t:'Opto GND → Pi pin 9 (GND)',
     h:'<p>Ground for the optocoupler’s Pi side. It is deliberately <b>separate</b> from the car’s chassis ground on the other side of the opto: the two sides are linked only by light inside the chip.</p>' },
-  opvcc: { k:'Wire · 3.3 V (Stage 3)', t:'Pi pin 17 (3.3 V) → Opto VCC',
+  opvcc: { k:'Wire · 3.3 V', t:'Pi pin 17 (3.3 V) → Opto VCC',
     h:'<p>Powers the output side of the optocoupler from the Pi’s own 3.3 V. Because the opto’s output can therefore never be higher than 3.3 V, it is safe for the Pi’s GPIO pin.</p>' },
   usbesp: { k:'Wire · USB data', t:'ESP32 USB-C → Pi USB 2',
     facts:[['Cable', 'round USB data cable, about 1.5 m'], ['Carries', 'CAN messages to the Pi, 5 V power to the ESP32']],
@@ -341,23 +336,22 @@ M.tips = {
 // ---------- connection table, fuses, notes ----------
 const R = (st, grp, from, to, c, cable, dash) => ({ st, grp, from, to, c, cable, dash });
 const CONN = [
-  R(S12, 'Power', 'Fuse box <b>ACC slot</b> → add-a-fuse <b>5 A</b>', 'Converter <b>IN+</b>', COL.v12, '18 AWG red', '9 6'),
-  R(S3, 'Power', 'Fuse box <b>always-on slot</b> → add-a-fuse <b>5 A</b>', 'Relay <b>DC 6–30 V (+)</b> and relay <b>COM</b>', COL.v12, '18 AWG red'),
-  R(S3, 'Power', 'Relay <b>NO</b>', 'Converter <b>IN+</b>', COL.v12, '18 AWG red'),
-  R(S3, 'Power', 'Fuse box <b>ACC slot</b> → add-a-fuse <b>2 A</b>', 'Relay <b>trigger (+)</b> and opto <b>IN1 (+)</b>', COL.v12, 'thin signal wire', '9 6'),
+  R(S123, 'Power', 'Fuse box <b>always-on slot</b> → add-a-fuse <b>5 A</b>', 'Relay <b>DC 6–30 V (+)</b> and relay <b>COM</b>', COL.v12, '18 AWG red'),
+  R(S123, 'Power', 'Relay <b>NO</b>', 'Converter <b>IN+</b>', COL.v12, '18 AWG red'),
+  R(S123, 'Power', 'Fuse box <b>ACC slot</b> → add-a-fuse <b>2 A</b>', 'Relay <b>trigger (+)</b> and opto <b>IN1 (+)</b>', COL.v12, 'thin signal wire', '9 6'),
   R(S123, 'Power', 'Converter <b>IN−</b>', 'chassis ground bolt', COL.pgnd, '18 AWG black, ring terminal'),
-  R(S3, 'Power', 'Relay <b>GND</b>, <b>GND_T</b>; opto <b>G</b>', 'chassis ground bolt', COL.pgnd, 'black'),
+  R(S123, 'Power', 'Relay <b>GND</b>, <b>GND_T</b>; opto <b>G</b>', 'chassis ground bolt', COL.pgnd, 'black'),
   R(S123, 'Power', 'Converter <b>USB 1</b>', 'Pi <b>USB-C power</b>', COL.v5, 'short thick USB-A → USB-C (3 A)'),
   R(S23, 'Power', 'Converter <b>USB 2</b>', 'Screen <b>power</b>', COL.v5, 'USB-A → USB-C'),
   R(S3, 'Power', 'Converter <b>USB 3</b>', 'Hub <b>5 V in</b>', COL.v5, 'USB-A → hub power lead'),
+  R(S123, 'Shutdown signal', 'Pi <b>pin 17</b> (3V3)', 'Opto <b>VCC</b>', COL.v33, 'Dupont'),
+  R(S123, 'Shutdown signal', 'Opto <b>OUT1</b>', 'Pi <b>pin 5</b> (GPIO3)', COL.sig, 'Dupont'),
+  R(S123, 'Shutdown signal', 'Opto <b>GND</b>', 'Pi <b>pin 9</b> (GND)', COL.lgnd, 'Dupont'),
   R(S23, 'Screen', 'Pi <b>DSI</b>', 'Screen <b>DSI</b>', COL.dsi, 'short flat DSI ribbon'),
   R(S123, 'GPS', 'Pi <b>pin 1</b> (3V3)', 'GPS <b>VCC</b>', COL.v33, 'JST 1.25 6-pin → Dupont'),
   R(S123, 'GPS', 'Pi <b>pin 6</b> (GND)', 'GPS <b>GND</b>', COL.lgnd, ''),
   R(S123, 'GPS', 'Pi <b>pin 8</b> (TXD)', 'GPS <b>RX</b>', COL.gps, 'TX ↔ RX cross over'),
   R(S123, 'GPS', 'Pi <b>pin 10</b> (RXD)', 'GPS <b>TX</b>', COL.gps, ''),
-  R(S3, 'Shutdown signal', 'Pi <b>pin 17</b> (3V3)', 'Opto <b>VCC</b>', COL.v33, 'Dupont'),
-  R(S3, 'Shutdown signal', 'Opto <b>OUT1</b>', 'Pi <b>pin 5</b> (GPIO3)', COL.sig, 'Dupont'),
-  R(S3, 'Shutdown signal', 'Opto <b>GND</b>', 'Pi <b>pin 9</b> (GND)', COL.lgnd, 'Dupont'),
   R(S123, 'CAN reader', 'OBD <b>pin 6</b> (CAN-H)', 'SN65HVD230 <b>CANH</b>', COL.canh, 'twisted pair with pin 14'),
   R(S123, 'CAN reader', 'OBD <b>pin 14</b> (CAN-L)', 'SN65HVD230 <b>CANL</b>', COL.canl, '', '7 5'),
   R(S123, 'CAN reader', 'OBD <b>pin 5</b> (signal GND)', 'SN65HVD230 <b>GND</b>', COL.sgnd, ''),
@@ -371,37 +365,39 @@ const CONN = [
   R(S3, 'USB data', 'Hub port <b>1 / 2 / 3</b>', '<b>Front</b> / <b>rear</b> / <b>cabin</b> camera', COL.usb, 'rear: active USB extension ~5 m'),
 ];
 const fz = r => `<span class="fz" style="background:${FUSECOL[r]}"></span>`;
-const FUSES = {
-  1:[`${fz('5 A')}<b>ACC add-a-fuse: 5 A</b> (tan). Feeds the converter → Pi, ESP32, GPS.`],
-  2:[`${fz('5 A')}<b>ACC add-a-fuse: 5 A</b> (tan). Feeds the converter → Pi, screen, ESP32, GPS.`],
-  3:[`${fz('5 A')}<b>Always-on add-a-fuse: 5 A</b> (tan). Feeds the relay → converter → everything (about 3 A at full load).`,
-     `${fz('2 A')}<b>ACC add-a-fuse: 2 A</b> (grey). Same add-a-fuse as before, 5 A swapped for 2 A: it now only carries the “key on” signal.`],
-};
+const FUSES = {};
+for (const n of [1, 2, 3]) FUSES[n] = [
+  `${fz('5 A')}<b>Always-on add-a-fuse: 5 A</b> (tan). Feeds the relay → converter → ${['Pi, ESP32, GPS', 'Pi, screen, ESP32, GPS', 'everything, about 3 A at full load'][n - 1]}.`,
+  `${fz('2 A')}<b>ACC add-a-fuse: 2 A</b> (grey). Carries only the “key on” signal to the relay trigger and the optocoupler (a few mA).`];
 const COMMON_FUSE = 'Each add-a-fuse keeps the car’s own fuse in its lower slot. Match the fuse type in your box (mini or low-profile mini).';
 const NOTES = {
-  1:['No screen yet: set up and test over SSH or with a temporary HDMI monitor.',
-     'ACC slot check: 0 V with the key off, about 12 V with it on.',
-     '<code>vcgencmd get_throttled</code> → <code>0x0</code> means power is fine.',
-     'GPS: <code>raspi-config</code> serial hardware on, login console off; <code>dtoverlay=disable-bt</code>; gpsd at 9600 baud.',
-     'SN65HVD230: R2 removed. OBD pins 4 and 16 are not connected.'],
-  2:['Pi bolted to the back of the screen; the DSI ribbon stays short and flat.',
-     'Before wiring, check the screen’s power contacts don’t also need header pins 1–10 (GPS uses 1, 6, 8, 10).',
-     'Everything still switches off with the key.'],
-  3:['Key on: relay closes, everything boots. Key off: opto tells the Pi → Pi closes the clip and shuts down → 90 s later the relay cuts the power.',
+  1:['Key on: relay closes, everything boots. Key off: opto tells the Pi → Pi shuts down cleanly → 90 s later the relay cuts the power.',
      'Pi: <code>dtoverlay=gpio-shutdown</code> on GPIO3 (pin 5). GPIO3 also wakes a halted Pi if the key comes back on within the 90 s. Polarity set once the opto board is in hand.',
      'Relay: mode P-4, OP = 090, sleep mode on.',
-     'SSD: ext4, 1–3 minute .ts clips, fsck at boot.',
-     'Converter now near its 6 A: re-check <code>vcgencmd get_throttled</code> with all cameras recording.',
+     'Slot checks with the multimeter: ACC 0 V key off / about 12 V key on; always-on about 12 V both ways.',
+     'No screen yet: set up and test over SSH or with a temporary HDMI monitor.',
+     '<code>vcgencmd get_throttled</code> → <code>0x0</code> means power is fine.',
+     'GPS: <code>raspi-config</code> serial hardware on, login console off; <code>dtoverlay=disable-bt</code>; gpsd at 9600 baud.',
+     'SN65HVD230: R2 removed. OBD pins 4 and 16 are not connected.',
      'Standby drain from the relay: about 20 mA (≈0.5 Ah per day).'],
+  2:['Pi bolted to the back of the screen; the DSI ribbon stays short and flat.',
+     'Before wiring, check the screen doesn’t also need GPIO header pins already in use (1, 5, 6, 8, 9, 10, 17).',
+     'Shutdown works the same: key off → clean shutdown → power cut 90 s later.'],
+  3:['On key off the Pi now also closes the current clip and unmounts the SSD before shutting down.',
+     'SSD: ext4, 1–3 minute .ts clips, fsck at boot.',
+     'Converter now near its 6 A: re-check <code>vcgencmd get_throttled</code> with all cameras recording.'],
 };
 
+let CUR = 1;
 function show(stage) {
+  CUR = stage;
+  document.getElementById('legend').innerHTML = legendHTML();
   drawDiagram(document.getElementById('dia'), M, stage);
   document.querySelectorAll('#bar button').forEach(b => b.classList.toggle('on', +b.dataset.s === stage));
   let html = '<tr><th></th><th>From</th><th>To</th><th>Wire</th></tr>', grp = '', i = 0;
   for (const r of CONN.filter(r => r.st.includes(stage))) {
     if (r.grp !== grp) { grp = r.grp; html += `<tr class="grp"><td colspan="4">${grp}</td></tr>`; }
-    const sw = `<svg width="26" height="8" style="vertical-align:middle;margin-right:6px"><line x1="1" y1="4" x2="25" y2="4" stroke="${r.c}" stroke-width="4" ${r.dash ? `stroke-dasharray="${r.dash}"` : ''}/></svg>`;
+    const sw = `<svg width="26" height="8" style="vertical-align:middle;margin-right:6px"><line x1="1" y1="4" x2="25" y2="4" stroke="${themed(r.c)}" stroke-width="4" ${r.dash ? `stroke-dasharray="${r.dash}"` : ''}/></svg>`;
     html += `<tr><td class="n">${++i}</td><td>${r.from}</td><td>${r.to}</td><td>${sw}${r.cable}</td></tr>`;
   }
   document.getElementById('conn').innerHTML = html;
@@ -411,7 +407,7 @@ function show(stage) {
 }
 const bar = document.getElementById('bar');
 for (const s of STAGES) { const b = document.createElement('button'); b.dataset.s = s.n; b.textContent = s.name; b.onclick = () => show(s.n); bar.appendChild(b); }
-document.getElementById('legend').innerHTML = legendHTML();
+setupTheme(() => show(CUR));
 show({ '#s2':2, '#s3':3 }[location.hash] || 1);
 </script>
 </body>

@@ -7,9 +7,58 @@ const COL = {
 };
 const FUSECOL = { '2 A':'#9aa3ad', '3 A':'#8e44ad', '5 A':'#d2b48c' };
 
+// ---------- light / dark theme ----------
+// Diagrams are drawn with light-theme colours; in dark mode el() swaps them through this map.
+const DARK = {
+  '#fff':'#161b22', '#111':'#e6edf3', '#222':'#8b949e', '#333':'#c9d1d9', '#555':'#9da7b3', '#666':'#9da7b3',
+  '#888':'#7d8590', '#868e96':'#7d8590', '#999':'#7d8590', '#495057':'#8b949e', '#adb5bd':'#6e7681', '#ced4da':'#3d444d',
+  '#f1f3f5':'#21262d', '#1e1e1e':'#010409', '#eef8f0':'#132a1b', '#f3f8ff':'#131d2b', '#fff3e0':'#2d2214',
+  '#343a40':'#9198a1', '#6c757d':'#a2abb5', '#1f6feb':'#4493f8', '#d62828':'#f0524f', '#8e44ad':'#b07fd6', '#0a9396':'#21b8bb',
+};
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+const themed = v => (isDark() && DARK[v]) || v;
+
+function setupTheme(redraw) {
+  let t = null; try { t = localStorage.getItem('diagramTheme'); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const css = document.createElement('style');
+  css.textContent = `
+  .bar .theme { margin-left:auto; }
+  html[data-theme=dark] body { background:#0d1117; color:#e6edf3; }
+  html[data-theme=dark] .lead { color:#9da7b3; }
+  html[data-theme=dark] a { color:#58a6ff; }
+  html[data-theme=dark] .bar button { background:#161b22; color:#e6edf3; border-color:#30363d; }
+  html[data-theme=dark] .bar button.on { background:#1f6feb; border-color:#1f6feb; color:#fff; }
+  html[data-theme=dark] svg#dia { background:#161b22; border-color:#30363d; }
+  html[data-theme=dark] .legend { color:#c9d1d9; }
+  html[data-theme=dark] .box { background:#161b22; border-color:#30363d; }
+  html[data-theme=dark] .box.fuse { background:#1b1830; border-color:#6e56cf; }
+  html[data-theme=dark] .box.warn { background:#231c10; border-color:#9a6b1f; }
+  html[data-theme=dark] th { background:#21262d; color:#9da7b3; }
+  html[data-theme=dark] th, html[data-theme=dark] td { border-color:#21262d; }
+  html[data-theme=dark] .grp td { background:#1c2128; color:#c9d1d9; }
+  html[data-theme=dark] .fz { border-color:#8b949e; }
+  html[data-theme=dark] .dtip { background:#1c2128; color:#e6edf3; border-color:#30363d; box-shadow:0 14px 40px rgba(0,0,0,.6); }
+  html[data-theme=dark] .dtip .k { color:#9da7b3; }
+  html[data-theme=dark] .dtip .row { background:#262c36; }
+  html[data-theme=dark] .dtip .row b { color:#adbac7; }
+  html[data-theme=dark] .dtip .warn { background:#2d2210; border-color:#9a6b1f; }`;
+  document.head.appendChild(css);
+  const b = document.createElement('button'); b.className = 'theme';
+  const label = () => { b.textContent = isDark() ? '☀ Light mode' : '☾ Dark mode'; };
+  label();
+  b.onclick = () => {
+    const n = isDark() ? 'light' : 'dark';
+    document.documentElement.dataset.theme = n;
+    try { localStorage.setItem('diagramTheme', n); } catch (e) {}
+    label(); redraw();
+  };
+  document.getElementById('bar').appendChild(b);
+}
+
 function el(tag, attrs, parent, text) {
   const e = document.createElementNS(NS, tag);
-  for (const k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]);
+  for (const k in attrs) if (attrs[k] != null) e.setAttribute(k, k === 'fill' || k === 'stroke' ? themed(attrs[k]) : attrs[k]);
   if (text != null) e.textContent = text;
   if (parent) parent.appendChild(e);
   return e;
@@ -62,7 +111,7 @@ function fuseSym(g, cx, cy, rating, small) {
   const w = small ? 36 : 52, h = small ? 16 : 24;
   el('rect', { x:cx - w / 2, y:cy - h / 2, width:w, height:h, rx:4, fill:FUSECOL[rating] || '#ccc', stroke:'#222', 'stroke-width':1.5 }, g);
   el('text', { x:cx, y:cy + (small ? 4 : 5), 'text-anchor':'middle', 'font-size':small ? 10 : 13, 'font-weight':800,
-               fill:rating === '3 A' ? '#fff' : '#111' }, g, rating);
+               fill:rating === '3 A' ? '#fefefe' : '#000' }, g, rating);
 }
 function groundSym(g, x, y) {
   el('line', { x1:x, y1:y, x2:x, y2:y + 12, stroke:COL.pgnd, 'stroke-width':3 }, g);
@@ -75,7 +124,7 @@ function obdFace(g, x, y, used) {
     const top = i < 8, n = i + 1, cx = x + 22 + (i % 8) * 22.3, cy = y + (top ? 20 : 47);
     const c = used[n];
     el('circle', { cx, cy, r:9, fill:c || '#fff', stroke:c ? '#222' : '#adb5bd', 'stroke-width':c ? 1.6 : 1 }, g);
-    el('text', { x:cx, y:cy + 3.5, 'text-anchor':'middle', 'font-size':9.5, 'font-weight':700, fill:c ? '#fff' : '#868e96' }, g, n);
+    el('text', { x:cx, y:cy + 3.5, 'text-anchor':'middle', 'font-size':9.5, 'font-weight':700, fill:c ? '#fefefe' : '#868e96' }, g, n);
   }
   el('text', { x:x + 100, y:y + 84, 'text-anchor':'middle', 'font-size':11, fill:'#555' }, g, 'OBD2 socket seen from the front');
 }
@@ -85,7 +134,7 @@ function piHeader(g, x0, y0, used) {
   for (let r = 0; r < 10; r++) for (let s = 0; s < 2; s++) {
     const n = r * 2 + s + 1, c = used[n];
     el('circle', { cx:x0 + s * 30, cy:y0 + r * 26, r:9.5, fill:c || '#ced4da', stroke:'#111', 'stroke-width':1 }, g);
-    el('text', { x:x0 + s * 30, y:y0 + r * 26 + 3.5, 'text-anchor':'middle', 'font-size':9.5, 'font-weight':800, fill:c ? '#fff' : '#495057' }, g, n);
+    el('text', { x:x0 + s * 30, y:y0 + r * 26 + 3.5, 'text-anchor':'middle', 'font-size':9.5, 'font-weight':800, fill:c ? '#fefefe' : '#495057' }, g, n);
   }
 }
 
@@ -108,7 +157,7 @@ function drawDiagram(svg, M, stage) {
     if (p.sub) el('text', { x:p.x + 12, y:p.y + (p.ty || 22) + 16, 'font-size':11.5, fill:'#666' }, g, typeof p.sub === 'function' ? p.sub(stage) : p.sub);
     if (isNew) {
       const [bx, by] = p.badgeAt ? [p.x + p.badgeAt[0], p.y + p.badgeAt[1]] : [p.x + p.w - 8, p.y - 5];
-      const t = el('text', { x:bx, y:by, 'text-anchor':'end', 'font-size':11, 'font-weight':800, fill:'#fff' }, null, 'NEW IN THIS STAGE');
+      const t = el('text', { x:bx, y:by, 'text-anchor':'end', 'font-size':11, 'font-weight':800, fill:'#fefefe' }, null, 'NEW IN THIS STAGE');
       const r = el('rect', { rx:4, fill:'#2a9d48' }, g); g.appendChild(t);
       const bb = t.getBBox(); r.setAttribute('x', bb.x - 6); r.setAttribute('y', bb.y - 2); r.setAttribute('width', bb.width + 12); r.setAttribute('height', bb.height + 4);
     }
@@ -170,8 +219,8 @@ function legendHTML() {
   const L = [['+12 V (always-on / switched)', COL.v12], ['ACC 12 V (on with the key)', COL.v12, '9 6'], ['Chassis ground', COL.pgnd],
              ['5 V USB power', COL.v5], ['CAN-H', COL.canh], ['CAN-L', COL.canl, '7 5'], ['Signal ground (OBD pin 5)', COL.sgnd],
              ['3.3 V', COL.v33], ['Logic ground', COL.lgnd], ['Data / signal', COL.sig], ['USB data', COL.usb], ['GPS serial', COL.gps], ['DSI ribbon', COL.dsi]];
-  return L.map(([t, c, d]) => `<span><svg width="34" height="10"><line x1="2" y1="5" x2="32" y2="5" stroke="${c}" stroke-width="4" ${d ? `stroke-dasharray="${d}"` : ''}/></svg>${t}</span>`).join('')
+  return L.map(([t, c, d]) => `<span><svg width="34" height="10"><line x1="2" y1="5" x2="32" y2="5" stroke="${themed(c)}" stroke-width="4" ${d ? `stroke-dasharray="${d}"` : ''}/></svg>${t}</span>`).join('')
     + `<span><svg width="22" height="22"><line x1="11" y1="2" x2="11" y2="9" stroke="${COL.pgnd}" stroke-width="3"/><line x1="3" y1="10" x2="19" y2="10" stroke="${COL.pgnd}" stroke-width="3"/><line x1="6" y1="15" x2="16" y2="15" stroke="${COL.pgnd}" stroke-width="3"/><line x1="9" y1="20" x2="13" y2="20" stroke="${COL.pgnd}" stroke-width="3"/></svg>Chassis ground: every one goes to the same bolt</span>`
-    + `<span><svg width="30" height="16"><path d="M1 12 L9 12 A6 6 0 0 1 21 12 L29 12" fill="none" stroke="#333" stroke-width="2.5"/></svg>Wires cross, not connected</span>`
-    + `<span><svg width="16" height="16"><circle cx="8" cy="8" r="5.5" fill="#333"/></svg>Junction: connected</span>`;
+    + `<span><svg width="30" height="16"><path d="M1 12 L9 12 A6 6 0 0 1 21 12 L29 12" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>Wires cross, not connected</span>`
+    + `<span><svg width="16" height="16"><circle cx="8" cy="8" r="5.5" fill="currentColor"/></svg>Junction: connected</span>`;
 }

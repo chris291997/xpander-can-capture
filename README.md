@@ -84,8 +84,9 @@ every wire (stages 1 and 2).
 2. **ESP32 firmware:** reads only the door, lock and lamp bits and sends them to the Pi over USB.
 3. **Dashboard on the Pi:** shows those states (each door, turn signals, headlights, high beam) on
    the 8.8″ screen.
-4. **Permanent power:** 12 V from the **fuse box** (ignition-switched) and ground from the
-   **chassis**, not from the OBD port. See [Permanent install power](#permanent-install-power-later).
+4. **Permanent power:** 12 V from the **fuse box** and ground from the **chassis**, not from the
+   OBD port, with the **delay relay + optocoupler** so the Pi always gets to shut down cleanly when
+   the key goes off. See [Permanent install power](#permanent-install-power-later).
 
 (Alternative kept open: ESP32 → Bluetooth → the Xpander HUD phone app on Android Auto.)
 
@@ -201,43 +202,9 @@ video themselves, so the Pi only saves the stream. Its own encoder is limited to
 - Write each finished clip to disk immediately; run `fsck` on the SSD at every boot.
 - **SSD, not HDD:** spinning disks dislike vibration, heat and sudden power loss.
 
-**Delayed shutdown (power stays on ~90 s after the key is off):**
-
-| Part | Search on Shopee | Notes |
-|---|---|---|
-| Delay-off relay | `DC 6-30V delay timer relay module P-4` (blue board, 3-digit display, STOP/SET/UP/DOWN) | Mode **P-4 "signal holding"**. Separate power and trigger inputs, relay dry contacts 10 A, 20 mA standby, sleep mode. **Not** the 12 V-only P1-1~P1-3 boards. |
-| Optocoupler | `4 Channel PC817 optocoupler isolation board 3.6-30V` | Tells the Pi the ignition is off. Uses 1 channel; the spare 3 can sense reverse light / headlights later. |
-| 2 × add-a-fuse | `add a fuse mini blade` (match the fuse type in the box) | One on an **always-on** slot, one on an **ACC** slot. |
-
-Wiring (as in the relay's own "sharing one power supply" diagram):
-
-| Delay relay terminal | Connects to |
-|---|---|
-| DC 6–30 V (+) | Always-on 12 V (add-a-fuse #1) |
-| GND (−) | Chassis ground |
-| Trigger 3–24 V (+) | ACC 12 V (add-a-fuse #2) |
-| GND_T (−) | Chassis ground |
-| **COM** | Always-on 12 V (same feed) |
-| **NO** | XY-3606T VIN+ |
-| NC | Not used |
-
-```
-Always-on slot ─ add-a-fuse #1 ─┬─> relay DC+ 
-                                └─> relay COM ── relay NO ──> XY-3606T VIN+
-ACC slot ─ add-a-fuse #2 ───────┬─> relay trigger (+)
-                                └─> optocoupler IN1 ──> Pi GPIO (gpio-shutdown overlay)
-Chassis ground ──> relay GND, GND_T, optocoupler G, XY-3606T VIN−
-```
-
-- **Ignition on:** relay closes, everything powers up.
-- **Ignition off:** the optocoupler tells the Pi, the Pi closes the current clip and shuts down; 90 s
-  later the relay cuts the power.
-- **Settings:** mode **P-4**, **OP = 090** (seconds), sleep mode on. Ignore its Micro USB port.
-- **Optocoupler output** side is powered from the Pi's **3.3 V**, so the Pi pin never sees more.
-  Check the jumper settings on the board before connecting it to the Pi.
-- **Standby drain:** about 20 mA (≈0.5 Ah/day): fine for normal use; matters only if the car sits
-  for more than ~2 weeks.
-- Mount the relay with a little airflow (its onboard 5 V regulator gets warm).
+**Shutdown:** already handled by the delay relay from Phase 6 (see
+[Delayed shutdown](#delayed-shutdown-delay-relay--optocoupler)). With the dashcam, on key off the Pi
+first closes the current clip and unmounts the SSD, then shuts down, all within the relay's 90 s.
 
 **Limits:**
 - **Records only while the ignition is on.** No parking mode unless we add always-on power with a
@@ -263,9 +230,9 @@ as `docs/xpander-dash.png` (kept out of git; it's a CarGuide.ph photo).
 - `docs/capture-diagram.html`: the temporary capture rig, with a desk-test / in-the-car toggle (Phases 2, 3, 5).
 - `docs/wiring-diagram.html`: the permanent install as one diagram with three stage buttons.
   Parts never move; each stage only shows or hides parts and wires:
-  1. Pi + CAN reader + GPS
+  1. Pi + CAN reader + GPS + safe shutdown (delay relay, optocoupler)
   2. + DFRobot screen
-  3. complete (delay relay, optocoupler, SSD, hub, cameras)
+  3. complete (SSD, hub, cameras)
 
 ## Order checklist
 
@@ -295,7 +262,10 @@ Only the first group is needed now; the rest depend on the capture working.
 - [ ] DFRobot 8.8″ screen
 - [ ] XY-3606T converter (9–36 V in, 5.2 V 6 A, 4 USB-A)
 - [ ] 2 × short, thick USB-A → USB-C cables (converter → Pi, converter → screen)
-- [ ] Add-a-fuse for the ACC slot + 5 A fuse (match the fuse type in the fuse box)
+- [ ] 2 × add-a-fuse (match the fuse type in the fuse box): one always-on slot, one ACC slot
+- [ ] Fuses for them: **5 A** (always-on) and **2 A** (ACC)
+- [ ] Delay-off relay, DC 6–30 V, with mode P-4 (relay, not MOSFET; Type-C or Micro USB both fine)
+- [ ] 4-channel PC817 optocoupler isolation board (3.6–30 V)
 - [ ] 18 AWG wire, red + black, a few metres
 - [ ] Ring terminal + crimp tool (chassis ground)
 - [ ] Pi case with fan, or heatsink
@@ -307,10 +277,6 @@ Only the first group is needed now; the rest depend on the capture working.
 - [ ] Small plastic box (ABS/PETG, not PLA) + 3M VHB tape
 
 **Much later: dashcam (Phase 7)**
-- [ ] Delay-off relay, DC 6–30 V, with mode P-4 (relay, not MOSFET; Type-C or Micro USB both fine)
-- [ ] 4-channel PC817 optocoupler isolation board (3.6–30 V)
-- [ ] 2nd add-a-fuse (always-on slot) + **5 A** fuse
-- [ ] **2 A** fuse (swapped into the Phase 6 ACC add-a-fuse)
 - [ ] SSD + USB 3 enclosure (or a USB SSD)
 - [ ] 3 × H.264 USB cameras (front, rear, cabin with infrared)
 - [ ] Powered USB hub
@@ -490,7 +456,7 @@ pins. It's marked **"121"**, the resistor code for 12 × 10¹ = **120 Ω**, and 
 | Setup | 12 V from | Why |
 |---|---|---|
 | **Capture session** (Phase 3, temporary) | **OBD pin 16** (red wire), through the 3 A fuse | Easy: it's on the cable you're plugging in anyway. But it's **always on**, so only while you're there; unplug afterwards. |
-| **Permanent install** (Phase 6) | **Fuse box**, via an **add-a-fuse** on an **ignition-switched (ACC) fuse** | Comes on and goes off with the key. OBD pin 16 would keep the Pi and screen powered with the car off and **drain the battery**. |
+| **Permanent install** (Phase 6) | **Fuse box**, via two **add-a-fuses**: an **always-on** slot (5 A, the power) and an **ACC** slot (2 A, the key-on signal) | The power goes through the **delay relay**, so everything comes on with the key and goes off 90 s after it, once the Pi has shut down. OBD pin 16 would keep the Pi and screen powered with the car off and **drain the battery**. |
 
 In the permanent setup **the OBD port supplies no power at all**, only the CAN data wires
 (pins 6, 14, 5). The ESP32 is powered over its USB cable from the Pi, so it switches off with the
@@ -504,6 +470,10 @@ ignition too.
   circuit such as the **12 V socket / cigarette lighter** or **radio ACC**.
 - **Confirm it** with the multimeter (DC 20 V, black probe on ground): ignition **OFF → 0 V**,
   ignition **ON/ACC → about 12 V**.
+- **The second slot is always-on**, such as the **dome light** or **hazard** fuse: about 12 V with the
+  ignition both off and on. This one carries the real power (5 A fuse); the ACC one only the signal (2 A fuse).
+- **Orientation:** with the slot's fuse removed, find the live side with the multimeter; the add-a-fuse
+  must take its power from that side (see its instructions).
 
 **Ground: a chassis bolt near the converter**
 
@@ -523,15 +493,16 @@ Avoid:
 **How:** crimp a **ring terminal** on the black wire, slide it under the bolt, tighten firmly, and
 run the other end to the converter's **IN−**.
 
-**Check both** (multimeter on DC 20 V): red probe on the add-a-fuse output, black probe on the
-ground bolt. Ignition **ON → 12–14 V** ✅, ignition **OFF → 0 V** ✅.
+**Check** (multimeter on DC 20 V): red probe on each add-a-fuse output, black probe on the ground bolt.
+ACC: ignition **ON → 12–14 V** ✅, **OFF → 0 V** ✅. Always-on: **12–14 V** both ways ✅.
 
 **Wire:** **18 AWG** (about 0.75–1 mm²) for both the 12 V and the ground. The Pi plus the screen
 draw only about **2 A at 12 V**. Keep the ground wire short.
 
 ```
-Fuse box (ACC slot) ─ add-a-fuse ─ 12 V wire ─────────> converter IN+
-Chassis bolt (near glovebox) ─ ring terminal ─ ground ─> converter IN−
+Fuse box (always-on slot) ─ add-a-fuse 5 A ─> delay relay COM ── NO ─> converter IN+
+Fuse box (ACC slot) ─ add-a-fuse 2 A ─> relay trigger + optocoupler ─> Pi (shutdown signal)
+Chassis bolt (near glovebox) ─ ring terminal ─ ground ─> converter IN−, relay, optocoupler
 converter OUT ──> 5 V USB-C → Pi   and   5 V USB-C → screen
 ```
 
@@ -539,11 +510,50 @@ converter OUT ──> 5 V USB-C → Pi   and   5 V USB-C → screen
 thick USB-A to USB-C cables (3 A / 20 AWG), one to the Pi and one to the screen. Check with
 `vcgencmd get_throttled` (`0x0` = power is fine). The HW-688 stays the capture-session supply.
 
-**Safe shutdown:** the converter has none (buck converters never do); power just stops with the key.
-- **Phases 6–6b: read-only SD card.** Turn on the **overlay file system** in `raspi-config`. Nothing
-  is written while running, so a sudden power cut can't corrupt the card. Free, no extra parts.
-- **Phase 7 (dashcam): add the delay-off relay** (see Phase 7), so the Pi can finish the last clip
-  and shut down before the power goes.
+**Safe shutdown:** the converter has none (buck converters never do), so the **delay relay and
+optocoupler are part of the install from the start**. The SD card also runs **read-only** (overlay
+file system in `raspi-config`) as a second safety net in case power is ever cut unexpectedly.
+
+#### Delayed shutdown (delay relay + optocoupler)
+
+Power stays on about 90 s after the key is off, so the Pi always shuts down cleanly.
+
+| Part | Search on Shopee | Notes |
+|---|---|---|
+| Delay-off relay | `DC 6-30V delay timer relay module P-4` (blue board, 3-digit display, STOP/SET/UP/DOWN) | Mode **P-4 "signal holding"**. Separate power and trigger inputs, relay dry contacts 10 A, 20 mA standby, sleep mode. **Not** the 12 V-only P1-1~P1-3 boards. |
+| Optocoupler | `4 Channel PC817 optocoupler isolation board 3.6-30V` | Tells the Pi the ignition is off. Uses 1 channel; the spare 3 can sense reverse light / headlights later. |
+| 2 × add-a-fuse | `add a fuse mini blade` (match the fuse type in the box) | One on an **always-on** slot, one on an **ACC** slot. |
+
+Wiring (as in the relay's own "sharing one power supply" diagram):
+
+| Delay relay terminal | Connects to |
+|---|---|
+| DC 6–30 V (+) | Always-on 12 V (add-a-fuse #1) |
+| GND (−) | Chassis ground |
+| Trigger 3–24 V (+) | ACC 12 V (add-a-fuse #2) |
+| GND_T (−) | Chassis ground |
+| **COM** | Always-on 12 V (same feed) |
+| **NO** | XY-3606T VIN+ |
+| NC | Not used |
+
+```
+Always-on slot ─ add-a-fuse #1 ─┬─> relay DC+ 
+                                └─> relay COM ── relay NO ──> XY-3606T VIN+
+ACC slot ─ add-a-fuse #2 ───────┬─> relay trigger (+)
+                                └─> optocoupler IN1 ──> Pi GPIO (gpio-shutdown overlay)
+Chassis ground ──> relay GND, GND_T, optocoupler G, XY-3606T VIN−
+```
+
+- **Ignition on:** relay closes, everything powers up.
+- **Ignition off:** the optocoupler tells the Pi, the Pi shuts down cleanly (and, with the
+  dashcam, closes the current clip first); 90 s later the relay cuts the power.
+- **Settings:** mode **P-4**, **OP = 090** (seconds), sleep mode on. Ignore its Micro USB port.
+- **Optocoupler output** side is powered from the Pi's **3.3 V**, so the Pi pin never sees more.
+  Check the jumper settings on the board before connecting it to the Pi.
+- **Standby drain:** about 20 mA (≈0.5 Ah/day): fine for normal use; matters only if the car sits
+  for more than ~2 weeks.
+- Mount the relay with a little airflow (its onboard 5 V regulator gets warm).
+
 
 ---
 

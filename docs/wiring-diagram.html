@@ -279,7 +279,7 @@ render('svg-capture', [
   { from:'obd.p16', to:'fuse.in', c:C.v12, label:'+12 V (pin 16)', t:.45 },
   { from:'fuse.out',to:'hw.vinp', c:C.v12, label:'+12 V fused', t:.5, dy:-16 },
   { from:'obd.p4',  to:'hw.vinm', c:C.pgnd, label:'GND (pin 4)', t:.33 },
-  { from:'hw.usb',  to:'pi.pwr',  c:C.v5, label:'5 V · USB-A → USB-C', t:.5, dy:-32 },
+  { from:'hw.usb',  to:'pi.pwr',  c:C.v5, label:'5 V · USB-A → USB-C', t:.5, dx:34, dy:-32 },
   { from:'esp.usb', to:'pi.usba', c:C.usb, label:'USB data cable', t:.5 },
 ]);
 

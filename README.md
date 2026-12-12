@@ -75,14 +75,17 @@ Details: [Capture session](#capture-session-in-the-car-about-30-minutes).
 A short second session watching only the bits we found while opening and closing the doors, to
 make sure they're right.
 
-### Phase 6: Build the real thing (the code)
+### Phase 6: Build the real thing (later)
+Planned setup: a **Raspberry Pi 4B driving a DFRobot 8.8″ bar screen** on the dash, without Android
+Auto. See `docs/wiring-layout.html` for where everything goes.
 1. **Remove R2** from the module ([Termination](#termination-the-modules-r2)), now that it stays connected.
-2. **New ESP32 firmware:** reads only the door, lock and lamp bits and sends them to the phone over
-   **Bluetooth**. No Pi in the car any more.
-3. **Xpander HUD app:** shows those states on the car panel, which is already designed (each door,
-   turn signals, headlights, high beam).
-4. **Permanent power:** the ESP32 runs from the OBD port through a small converter and **sleeps
-   when the car is off** so it doesn't drain the battery. In a small box under the dashboard.
+2. **ESP32 firmware:** reads only the door, lock and lamp bits and sends them to the Pi over USB.
+3. **Dashboard on the Pi:** shows those states (each door, turn signals, headlights, high beam) on
+   the 8.8″ screen.
+4. **Permanent power:** 12 V from the **fuse box** (ignition-switched) and ground from the
+   **chassis**, not from the OBD port. See [Permanent install power](#permanent-install-power-later).
+
+(Alternative kept open: ESP32 → Bluetooth → the Xpander HUD phone app on Android Auto.)
 
 ### Safety throughout
 - The CAN side **can't transmit**: the firmware only listens, and the CTX bridge stops the module
@@ -263,6 +266,62 @@ pins. It's marked **"121"**, the resistor code for 12 × 10¹ = **120 Ω**, and 
   cut it off. Afterwards CANH–CANL should read very high (no beep), not 120 Ω.
 
 (Same idea as the **120R** jumper on CANable boards: there you just pull the jumper.)
+
+### Permanent install power (later)
+
+**Where the 12 V comes from depends on the setup:**
+
+| Setup | 12 V from | Why |
+|---|---|---|
+| **Capture session** (Phase 3, temporary) | **OBD pin 16** (red wire), through the 3 A fuse | Easy: it's on the cable you're plugging in anyway. But it's **always on**, so only while you're there; unplug afterwards. |
+| **Permanent install** (Phase 6) | **Fuse box**, via an **add-a-fuse** on an **ignition-switched (ACC) fuse** | Comes on and goes off with the key. OBD pin 16 would keep the Pi and screen powered with the car off and **drain the battery**. |
+
+In the permanent setup **the OBD port supplies no power at all**, only the CAN data wires
+(pins 6, 14, 5). The ESP32 is powered over its USB cable from the Pi, so it switches off with the
+ignition too.
+
+**12 V: add-a-fuse in the fuse box**
+- An add-a-fuse plugs into an existing fuse slot. It holds **the car's original fuse** (that circuit
+  keeps working) **plus a new fuse** for your device, and has a wire lead that becomes your 12 V.
+  No cutting or splicing; fully removable.
+- **Choose the slot** from the fuse box diagram (on the lid or in the owner's manual): an accessory
+  circuit such as the **12 V socket / cigarette lighter** or **radio ACC**.
+- **Confirm it** with the multimeter (DC 20 V, black probe on ground): ignition **OFF → 0 V**,
+  ignition **ON/ACC → about 12 V**.
+
+**Ground: a chassis bolt near the converter**
+
+The whole metal body is connected to the battery's negative terminal, so any solid bare-metal bolt
+on the body or the metal dash frame works as ground. Best options, in order:
+1. **A factory ground point:** a bolt that already has **black wires with ring terminals** under it.
+2. **A bolt on the metal dash cross-beam** behind the dashboard, often reachable from behind the
+   **glovebox**, right where the converter goes.
+3. **A bolt into bare body metal** near the kick panel.
+
+Avoid:
+- **anything near the airbags** (yellow connectors or wiring, the steering column, the passenger
+  airbag area)
+- **plastic brackets or painted surfaces** (scrape a small bare patch under the terminal if needed)
+- **seat-belt or seat mounting bolts**
+
+**How:** crimp a **ring terminal** on the black wire, slide it under the bolt, tighten firmly, and
+run the other end to the converter's **IN−**.
+
+**Check both** (multimeter on DC 20 V): red probe on the add-a-fuse output, black probe on the
+ground bolt. Ignition **ON → 12–14 V** ✅, ignition **OFF → 0 V** ✅.
+
+**Wire:** **18 AWG** (about 0.75–1 mm²) for both the 12 V and the ground. The Pi plus the screen
+draw only about **2 A at 12 V**. Keep the ground wire short.
+
+```
+Fuse box (ACC slot) ─ add-a-fuse ─ 12 V wire ─────────> converter IN+
+Chassis bolt (near glovebox) ─ ring terminal ─ ground ─> converter IN−
+converter OUT ──> 5 V USB-C → Pi   and   5 V USB-C → screen
+```
+
+The converter should be **5 V, 5 A or more**, with two outputs, and some way to **shut the Pi down
+safely** when the ignition goes off (a car power board for the Pi with ignition sensing, or a
+read-only SD card setup).
 
 ---
 

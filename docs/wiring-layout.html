@@ -166,8 +166,14 @@
         <li><b>Interior fuse box: ACC add-a-fuse</b><span>Driver side, lower dash panel (check the owner's manual for the exact spot). Gives 12 V only while the ignition is on.</span></li>
         <li><b>OBD port</b><span>Under the dash, driver side. Only CAN-H, CAN-L and ground are used. No power is taken from it in this setup.</span></li>
         <li><b>ESP32 + SN65HVD230</b><span>Next to the OBD port, in a small box, zip-tied. R2 removed. Its USB cable goes to the Pi.</span></li>
-        <li><b>Chassis ground</b><span>A bare metal bolt behind the dash, close to the converter.</span></li>
+        <li><b>Chassis ground bolt</b><span>A bare-metal bolt close to the converter: ideally a factory ground point (black wires with ring terminals) or the metal dash cross-beam behind the glovebox. Not near airbags, not painted.</span></li>
       </ol>
+      <div class="warn" style="margin-top:12px; background:#13263a; border-color:#2f5d8a">
+        <b>Power here comes from the fuse box, not the OBD port.</b><br>
+        12 V: add-a-fuse on an <b>ignition-switched (ACC)</b> fuse, so everything turns off with the key.<br>
+        Ground: a <b>chassis bolt</b> near the converter (factory ground point or dash cross-beam).<br>
+        The OBD port only gives the CAN data wires (pins 6, 14, 5).
+      </div>
       <h3>Why the converter sits near the Pi</h3>
       <p class="note" style="margin-top:0">At 12 V the current is low (about 2 A), so the long run across the dash is the 12 V wire. 5 V at 4–5 A over a long thin wire would drop voltage and make the Pi reboot.</p>
     </div>
@@ -182,6 +188,7 @@
         <li><b>Raspberry Pi 4B</b><span>On the passenger seat, powered by the HW-688, ESP32 plugged into its USB.</span></li>
         <li><b>Your phone</b><span>Hotspot on; Termux SSH into the Pi to run the guided capture.</span></li>
       </ol>
+      <div class="warn" style="background:#13263a; border-color:#2f5d8a; margin-bottom:10px"><b>Power here comes from the OBD port</b> (pin 16 = 12 V, pin 4 = ground), unlike the permanent install, which uses the fuse box.</div>
       <div class="warn">Temporary only: pin 16 is always live. Power the Pi off and unplug everything when finished.</div>
     </div>
 
@@ -201,9 +208,9 @@
   // Wire labels: [text, colour, label x, label y, wire x, wire y]
   const TAGS = {
     permanent: [
-      ['12 V · ACC fuse (add-a-fuse) → converter IN', '--v12', 300, 496, 380, 566],
+      ['12 V · fuse box ACC slot (add-a-fuse) → converter IN+', '--v12', 300, 496, 380, 566],
       ['USB cable · ESP32 → Pi (about 1.5 m)', '--usb', 520, 630, 520, 586],
-      ['Ground · converter → chassis bolt', '--gnd', 872, 560, 792, 496],
+      ['Ground · converter IN− → chassis bolt', '--gnd', 872, 560, 792, 496],
       ['5 V USB-C → Pi', '--v5', 560, 478, 702, 440],
       ['5 V USB-C → screen', '--v5', 890, 440, 760, 440],
       ['CAN-H · CAN-L · GND (OBD pins 6, 14, 5)', '--can', 175, 622, 276, 543],

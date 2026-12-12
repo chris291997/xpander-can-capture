@@ -116,6 +116,56 @@ and can be reused):
    keeps tracking without satellites using its own motion sensors. Costs more; only worth it if
    tunnels and car parks matter.
 
+**Chosen module: BN-880 (u-blox M8, Beitian)**, for the best reception of the cheap boards.
+
+| | BN-180 | BN-220 | **BN-880** |
+|---|---|---|---|
+| Chip | u-blox M8 | u-blox M8 | u-blox M8 (same) |
+| Antenna | ~18 mm | ~25 mm | **~28 mm, best reception** |
+| Extra | — | — | compass (not used: unreliable in a car) |
+
+Avoid "NEO-6M" (old, GPS only, often counterfeit) and listings named "NEO-8M" (not a real u-blox
+part name; often relabelled older chips). A genuine NEO-M8N with an external roof antenna is the
+upgrade path if the BN-880 on the dash isn't good enough.
+
+**Wiring to the Pi's pins** (check the labels printed next to the BN-880's connector; cable colours
+vary). Use 4 of its 6 wires:
+
+| BN-880 | Raspberry Pi |
+|---|---|
+| VCC | **Pin 1 (3.3 V)**: keeps its signals at 3.3 V, which the Pi's pins need |
+| GND | Pin 6 (GND) |
+| TX | **Pin 10** (GPIO 15, RX) |
+| RX | **Pin 8** (GPIO 14, TX) |
+| SDA, SCL (compass) | Not connected, tape the ends |
+
+Its cable has small 1.25 mm 6-pin plugs on both ends. Either buy a `1.25mm 6 pin to dupont female`
+cable, or cut one plug off and join the wires to female Dupont jumpers (solder + heat-shrink).
+
+**Pi setup (one time):** in `raspi-config` enable the serial port hardware and turn off the serial
+login console; add `dtoverlay=disable-bt` to the boot config (on the Pi 4, Bluetooth normally uses
+the good serial port). Then `gpsd` reads it at the default 9600 baud. Later we can raise it to
+10 updates per second for smoother movement.
+
+**What to expect:** the **TX** LED blinks when it sends data; **PPS** blinks once a second when it
+has a fix. The first fix takes 30 s–2 min, then a few seconds (backup battery). About 2–5 m
+accuracy while driving.
+
+**Placement inside the car:**
+- On **top of the dashboard near the bottom of the windscreen**, sticker side **up**, lying flat.
+- Away from metal and a few cm from the screen and Pi electronics. Not under the dash or in the glovebox.
+- Neater: **under the plastic top cover of the dash**, close to the windscreen (plastic doesn't block
+  GPS; metal does). Test the fix there before closing up.
+- **Metallic window tint can block GPS.** Test: fix outside the car vs on the dash. If it fails
+  inside only, the tint is the cause; use an external roof antenna. If your phone's GPS tracks well
+  on the dash, the BN-880 will too.
+
+**Case:** plastic only, antenna side up under thin plastic (≤ 2–3 mm).
+- Search `BN-880 case`, or a small `ABS project box 50x50` (the board is about 28 × 28 × 10 mm).
+- It must survive dash heat (**70–80 °C** in the sun): **ABS, ASA or PETG**, **not PLA** (warps at
+  about 55–60 °C). For a 3D print, ask for PETG or ASA.
+- Mount with **3M VHB** double-sided tape.
+
 **Bonus:** the Pi has no clock that keeps time while powered off, so GPS also sets the **correct
 time** every drive, which the dashcam clips will need.
 

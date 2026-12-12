@@ -87,8 +87,40 @@ Auto. See `docs/wiring-layout.html` for where everything goes.
 
 (Alternative kept open: ESP32 → Bluetooth → the Xpander HUD phone app on Android Auto.)
 
+### Phase 6b: GPS (with the HUD, before the dashcam)
+The Pi has no GPS of its own, so add a small receiver.
+
+**Accuracy** of a modern receiver: about **2–3 m** on open road, **3–10 m** in towns, near buildings
+or under trees; it drifts or drops out under flyovers, in tunnels and in multi-storey car parks.
+That's about the same as a phone's raw GPS. Phones look better because they combine GPS with
+motion sensors, Wi-Fi and cell towers, and snap you onto the road.
+
+**What to buy:**
+- A **u-blox M8 or M10 GNSS receiver** (M10 is newer and better). It uses several satellite systems
+  at once (GPS, Galileo, BeiDou, GLONASS) and can update **5–10 times a second** for smoother movement.
+- Easiest form: a **USB GNSS dongle** with a cable, plug-and-play with Linux's `gpsd`. It takes a
+  USB port, so plan for the powered hub.
+- **Antenna placement matters most:** on **top of the dashboard near the windscreen**, not under the
+  dash. Best: an **external active antenna** (small magnetic puck) on the dash top or roof.
+- Roughly ₱400–1,500 depending on M8/M10 and the antenna.
+
+**Making the position look accurate on the map** (two of these already exist in the Xpander HUD app
+and can be reused):
+1. **Snap to the road:** pick the most likely road using road direction, one-way streets and the
+   previous road, so 5 m of error never shows as driving off the road.
+2. **Smooth movement between fixes:** the app's "Glide" code predicts the position every frame from
+   speed and heading, so the car doesn't jump.
+3. **New with CAN:** the car's **real wheel speed** keeps the position moving accurately through
+   tunnels and under flyovers when GPS drops out.
+4. **Optional upgrade:** a receiver with **built-in dead reckoning** (u-blox NEO-M8U or ZED-F9R)
+   keeps tracking without satellites using its own motion sensors. Costs more; only worth it if
+   tunnels and car parks matter.
+
+**Bonus:** the Pi has no clock that keeps time while powered off, so GPS also sets the **correct
+time** every drive, which the dashcam clips will need.
+
 ### Phase 7: Dashcam: front, rear, cabin (much later)
-Only after Phase 6 is done: the DFRobot screen installed and the HUD working well.
+Only after Phases 6 and 6b are done: the DFRobot screen installed, the HUD working well, GPS in.
 
 **Cameras:** USB cameras **with built-in H.264** (e.g. ELP "H.264 USB camera"). They compress the
 video themselves, so the Pi only saves the stream. Its own encoder is limited to about one

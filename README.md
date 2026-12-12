@@ -79,7 +79,7 @@ make sure they're right.
 ### Phase 6: Build the real thing (later)
 Planned setup: a **Raspberry Pi 4B driving a DFRobot 8.8″ bar screen** on the dash, without Android
 Auto. See `docs/wiring-layout.html` for where everything goes and `docs/wiring-diagram.html` for
-every wire.
+every wire (stages 1 and 2).
 1. **Remove R2** from the module ([Termination](#termination-the-modules-r2)), now that it stays connected.
 2. **ESP32 firmware:** reads only the door, lock and lamp bits and sends them to the Pi over USB.
 3. **Dashboard on the Pi:** shows those states (each door, turn signals, headlights, high beam) on
@@ -259,9 +259,13 @@ Chassis ground ──> relay GND, GND_T, optocoupler G, XY-3606T VIN−
 Xpander's dashboard (permanent install and capture session). It needs the dashboard photo saved
 as `docs/xpander-dash.png` (kept out of git; it's a CarGuide.ph photo).
 
-**Wiring diagram:** open `docs/wiring-diagram.html` for every wire, pin to pin, with photos of the
-parts and every fuse with its rating, one tab per phase (2, 3 + 5, 6, 6b, 7). The photos live in `docs/parts/` (kept out of
-git: they're Shopee listing photos), so on GitHub the blocks show without them.
+**Wiring diagrams** (open in a browser; each has a full pin-to-pin connection table, fuses and checks):
+- `docs/capture-diagram.html`: the temporary capture rig, with a desk-test / in-the-car toggle (Phases 2, 3, 5).
+- `docs/wiring-diagram.html`: the permanent install as one diagram with three stage buttons.
+  Parts never move; each stage only shows or hides parts and wires:
+  1. Pi + CAN reader + GPS
+  2. + DFRobot screen
+  3. complete (delay relay, optocoupler, SSD, hub, cameras)
 
 ## Order checklist
 

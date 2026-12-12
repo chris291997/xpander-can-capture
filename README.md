@@ -260,7 +260,7 @@ Xpander's dashboard (permanent install and capture session). It needs the dashbo
 as `docs/xpander-dash.png` (kept out of git; it's a CarGuide.ph photo).
 
 **Wiring diagram:** open `docs/wiring-diagram.html` for every wire, pin to pin, with photos of the
-parts (capture session and permanent install tabs). The photos live in `docs/parts/` (kept out of
+parts and every fuse with its rating, one tab per phase (2, 3 + 5, 6, 6b, 7). The photos live in `docs/parts/` (kept out of
 git: they're Shopee listing photos), so on GitHub the blocks show without them.
 
 ## Order checklist
@@ -305,7 +305,8 @@ Only the first group is needed now; the rest depend on the capture working.
 **Much later: dashcam (Phase 7)**
 - [ ] Delay-off relay, DC 6–30 V, with mode P-4 (relay, not MOSFET; Type-C or Micro USB both fine)
 - [ ] 4-channel PC817 optocoupler isolation board (3.6–30 V)
-- [ ] 2nd add-a-fuse (always-on slot) + fuse
+- [ ] 2nd add-a-fuse (always-on slot) + **5 A** fuse
+- [ ] **2 A** fuse (swapped into the Phase 6 ACC add-a-fuse)
 - [ ] SSD + USB 3 enclosure (or a USB SSD)
 - [ ] 3 × H.264 USB cameras (front, rear, cabin with infrared)
 - [ ] Powered USB hub

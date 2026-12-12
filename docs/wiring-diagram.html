@@ -95,7 +95,7 @@
         <h3>Notes</h3>
         <ul>
           <li>Everything switches off with the key: the 12 V comes from an <b>ignition-switched</b> fuse.</li>
-          <li>The converter needs <b>5 V, 5 A or more</b> and a safe-shutdown method for the Pi.</li>
+          <li>Converter: <b>XY-3606T</b> (5.2 V, 6 A, 4 USB-A). No safe shutdown built in: use a <b>read-only SD card</b> now, and add the <b>delay-off relay</b> for the dashcam (README Phase 7).</li>
           <li>Pin numbers on the Pi are the <b>physical</b> header numbers (1–40), not GPIO numbers.</li>
           <li>Add <code>dtoverlay=disable-bt</code> so pins 8/10 are the good serial port for the GPS.</li>
           <li>Check that the DFRobot screen's power contacts don't need pins 1–10 before wiring the GPS.</li>
@@ -289,7 +289,7 @@ render('svg-permanent', [
     pins:[['out','r',.55,'12 V',C.v12]] },
   { id:'gnd', x:40, y:300, w:320, h:130, title:'Chassis ground bolt', sub:'ring terminal, bare metal', draw:'ground', box:[200, 50, 60, 60],
     pins:[['g','r',.72,'GND',C.pgnd]] },
-  { id:'cv', x:470, y:80, w:300, h:300, title:'Converter', sub:'with safe-shutdown control', draw:'conv', box:[80, 90, 140, 120],
+  { id:'cv', x:470, y:80, w:300, h:300, title:'Converter', sub:'XY-3606T · 5.2 V 6 A', draw:'conv', box:[80, 90, 140, 120],
     pins:[['inp','l',.38,'IN+',C.v12], ['inm','l',.62,'IN−',C.pgnd], ['o1','r',.38,'5 V out 1',C.v5], ['o2','r',.62,'5 V out 2',C.v5]] },
   { id:'scr', x:900, y:40, w:560, h:180, title:'DFRobot 8.8″ bar screen', draw:'screen', box:[20, 44, 520, 60],
     pins:[['pwr','b',.2,'USB-C power',C.v5], ['dsi','b',.62,'DSI',C.dsi]] },

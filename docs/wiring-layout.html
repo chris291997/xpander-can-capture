@@ -30,6 +30,10 @@
   .box.behind { stroke-dasharray: 6 4; fill-opacity: 0.35; }
   .lbl { font: 600 13px system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: #000; stroke-width: 3.5px; }
   .sub { font: 11.5px system-ui, sans-serif; fill: #dfe6ee; paint-order: stroke; stroke: #000; stroke-width: 3px; }
+  .tag text { font: 600 12.5px system-ui, sans-serif; fill: #fff; dominant-baseline: central; }
+  .tag rect { fill: rgba(10, 13, 17, 0.92); stroke-width: 2; }
+  .leader { stroke-width: 1.5; fill: none; }
+  .end { stroke: #000; stroke-width: 1.5; }
   .num { font: 700 13px system-ui, sans-serif; fill: #000; text-anchor: middle; dominant-baseline: central; }
   aside { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
   aside h2 { margin: 0 0 8px; font-size: 16px; }
@@ -108,7 +112,7 @@
         <g>
           <circle cx="600" cy="362" r="12" fill="#ffd166"/><text class="num" x="600" y="362">1</text>
           <circle cx="636" cy="440" r="12" fill="#ffd166"/><text class="num" x="636" y="440">2</text>
-          <circle cx="780" cy="446" r="12" fill="#ffd166"/><text class="num" x="780" y="446">3</text>
+          <circle cx="725" cy="444" r="12" fill="#ffd166"/><text class="num" x="725" y="444">3</text>
           <circle cx="108" cy="470" r="12" fill="#ffd166"/><text class="num" x="108" y="470">4</text>
           <circle cx="232" cy="516" r="12" fill="#ffd166"/><text class="num" x="232" y="516">5</text>
           <circle cx="342" cy="526" r="12" fill="#ffd166"/><text class="num" x="342" y="526">6</text>
@@ -146,6 +150,8 @@
         <text class="lbl" x="938" y="460" text-anchor="middle">phone (Termux)</text>
         <text class="sub" x="938" y="476" text-anchor="middle">over the hotspot</text>
       </g>
+      <g id="tags-permanent" data-mode="permanent"></g>
+      <g id="tags-capture" data-mode="capture"></g>
     </svg>
   </div>
 
@@ -192,12 +198,55 @@
   </aside>
 </main>
 <script>
+  // Wire labels: [text, colour, label x, label y, wire x, wire y]
+  const TAGS = {
+    permanent: [
+      ['12 V · ACC fuse (add-a-fuse) → converter IN', '--v12', 300, 496, 380, 566],
+      ['USB cable · ESP32 → Pi (about 1.5 m)', '--usb', 520, 630, 520, 586],
+      ['Ground · converter → chassis bolt', '--gnd', 872, 560, 792, 496],
+      ['5 V USB-C → Pi', '--v5', 560, 478, 702, 440],
+      ['5 V USB-C → screen', '--v5', 890, 440, 760, 440],
+      ['CAN-H · CAN-L · GND (OBD pins 6, 14, 5)', '--can', 175, 622, 276, 543],
+    ],
+    capture: [
+      ['CAN-H · CAN-L · GND (pins 6, 14, 5)', '--can', 450, 548, 300, 575],
+      ['12 V · pin 16 (red) → 3 A fuse → HW-688', '--v12', 160, 598, 352, 636],
+      ['GND · pin 4 (orange) → HW-688', '--gnd', 150, 646, 420, 660],
+      ['USB · ESP32 → Pi', '--usb', 690, 582, 650, 604],
+      ['5 V USB → Pi', '--v5', 715, 625, 700, 648],
+    ],
+  };
+  const NS = 'http://www.w3.org/2000/svg';
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    parent.appendChild(e);
+    return e;
+  }
+  function drawTags(m) {
+    const g = document.getElementById('tags-' + m);
+    if (g.childNodes.length) return;
+    for (const [text, colourVar, x, y, wx, wy] of TAGS[m]) {
+      const c = css(colourVar);
+      el('line', { class: 'leader', x1: x, y1: y, x2: wx, y2: wy, stroke: c }, g);
+      el('circle', { class: 'end', cx: wx, cy: wy, r: 4, fill: c }, g);
+      const t = el('g', { class: 'tag' }, g);
+      const r = el('rect', { rx: 6, stroke: c }, t);
+      const tx = el('text', { x, y, 'text-anchor': 'middle' }, t);
+      tx.textContent = text;
+      const b = tx.getBBox();
+      r.setAttribute('x', b.x - 8); r.setAttribute('y', b.y - 4);
+      r.setAttribute('width', b.width + 16); r.setAttribute('height', b.height + 8);
+    }
+  }
   function mode(m) {
+    drawTags(m);
     document.body.className = m;
     document.getElementById('b-permanent').classList.toggle('on', m === 'permanent');
     document.getElementById('b-capture').classList.toggle('on', m === 'capture');
   }
-  if (location.hash === '#capture') mode('capture');
+  mode(location.hash === '#capture' ? 'capture' : 'permanent');
 </script>
 </body>
 </html>

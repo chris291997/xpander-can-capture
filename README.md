@@ -26,6 +26,7 @@ fuse; it never touches the CAN parts.
 ### Phase 1: Buy the parts
 Everything in [Parts](#parts): ESP32, SN65HVD230 module, OBD cable, jumper wires, Wago connectors,
 fuse and holder, USB cables, and the tools (multimeter, soldering iron, tape, stripper).
+Tick them off in the [Order checklist](#order-checklist).
 
 ### Phase 2: Prepare at home (about 1–2 hours, no car)
 1. **Solder the module:** the 6 header pins on the SN65HVD230, plus the **3V3–CTX bridge** on the
@@ -261,6 +262,54 @@ as `docs/xpander-dash.png` (kept out of git; it's a CarGuide.ph photo).
 **Wiring diagram:** open `docs/wiring-diagram.html` for every wire, pin to pin, with photos of the
 parts (capture session and permanent install tabs). The photos live in `docs/parts/` (kept out of
 git: they're Shopee listing photos), so on GitHub the blocks show without them.
+
+## Order checklist
+
+Mark an item as ordered by changing `[ ]` to `[x]` (edit this file on GitHub or in any editor).
+Only the first group is needed now; the rest depend on the capture working.
+
+**Now: capture session (Phases 1–3)**
+- [ ] ESP32 38-pin Type-C, CP2102 (ESP-WROOM-32)
+- [ ] SN65HVD230 CAN transceiver module
+- [ ] OBD2 16-pin cable, **male** to bare wires
+- [ ] Jumper wires, female-to-female (Dupont, 20 cm)
+- [ ] Wago 221 lever connectors (3-way) or a small screw terminal block
+- [ ] USB-C **data** cable (ESP32 → Pi)
+- [ ] Inline blade fuse holder + 3 A blade fuses
+- [ ] Short, thick USB-A → USB-C cable, 50 cm or less (HW-688 → Pi)
+- [ ] microSD 16 GB+ (only if the Pi doesn't have one)
+- [x] Raspberry Pi 4 Model B (already have)
+- [x] HW-688 12 V → 5 V converter (already have)
+
+**Tools**
+- [ ] Multimeter
+- [ ] Soldering iron + solder
+- [ ] Wire stripper
+- [ ] Electrical tape or heat-shrink
+
+**Later: Pi + screen HUD (Phase 6)**
+- [ ] DFRobot 8.8″ screen
+- [ ] XY-3606T converter (9–36 V in, 5.2 V 6 A, 4 USB-A)
+- [ ] 2 × short, thick USB-A → USB-C cables (converter → Pi, converter → screen)
+- [ ] Add-a-fuse for the ACC slot + 5 A fuse (match the fuse type in the fuse box)
+- [ ] 18 AWG wire, red + black, a few metres
+- [ ] Ring terminal + crimp tool (chassis ground)
+- [ ] Pi case with fan, or heatsink
+- [ ] High-endurance microSD (optional)
+
+**Later: GPS (Phase 6b)**
+- [ ] BN-880 GPS module
+- [ ] JST 1.25 mm 6-pin to Dupont cable
+- [ ] Small plastic box (ABS/PETG, not PLA) + 3M VHB tape
+
+**Much later: dashcam (Phase 7)**
+- [ ] Delay-off relay, DC 6–30 V, with mode P-4 (relay, not MOSFET; Type-C or Micro USB both fine)
+- [ ] 4-channel PC817 optocoupler isolation board (3.6–30 V)
+- [ ] 2nd add-a-fuse (always-on slot) + fuse
+- [ ] SSD + USB 3 enclosure (or a USB SSD)
+- [ ] 3 × H.264 USB cameras (front, rear, cabin with infrared)
+- [ ] Powered USB hub
+- [ ] Active USB extension, about 5 m (rear camera)
 
 ## Parts
 

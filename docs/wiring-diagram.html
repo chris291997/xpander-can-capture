@@ -14,7 +14,7 @@
   .tabs button { background:#161b22; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; }
   .tabs button.on { background:#1f3a5f; border-color:#4fa3ff; }
   .sheet { display:none; }
-  body.capture .sheet.capture, body.permanent .sheet.permanent { display:block; }
+  body.capture .sheet.capture, body.permanent .sheet.permanent, body.dashcam .sheet.dashcam { display:block; }
   svg.dia { width:100%; height:auto; background:#0b0f14; border:1px solid var(--line); border-radius:12px; }
   .card { fill:var(--card); stroke:#3b4450; stroke-width:1.5; }
   .ttl { fill:var(--ink); font-weight:700; font-size:16px; }
@@ -43,6 +43,7 @@
   <div class="tabs">
     <button data-m="capture">Capture session (Phase 3, temporary)</button>
     <button data-m="permanent">Permanent install (Phase 6 + 6b GPS)</button>
+    <button data-m="dashcam">Dashcam power + cameras (Phase 7)</button>
   </div>
 
   <section class="sheet capture">
@@ -104,8 +105,39 @@
     </div>
   </section>
 
+  <section class="sheet dashcam">
+    <svg class="dia" id="svg-dashcam" viewBox="0 0 1500 1090"></svg>
+    <div class="cols">
+      <div class="box">
+        <h3>Wires, one by one</h3>
+        <ol>
+          <li><b>Always-on slot</b> → add-a-fuse #1 → delay relay <b>DC 6–30 V (+)</b> <i>and</i> relay <b>COM</b></li>
+          <li>Relay <b>NO</b> → converter <b>IN+</b> (this replaces the Phase 6 ACC feed to the converter)</li>
+          <li><b>ACC slot</b> → add-a-fuse #2 → relay <b>trigger 3–24 V (+)</b> <i>and</i> optocoupler <b>IN1</b></li>
+          <li><b>Chassis ground</b> → relay <b>GND</b> and <b>GND_T</b>, optocoupler <b>G</b>, converter <b>IN−</b></li>
+          <li>Pi <b>pin 17 (3.3 V)</b> → optocoupler <b>VCC</b>; optocoupler <b>OUT1</b> → Pi <b>pin 5 (GPIO3)</b>; optocoupler <b>GND</b> → Pi <b>pin 9</b></li>
+          <li>Converter <b>out 1</b> → Pi; <b>out 2</b> → screen (as Phase 6); <b>out 3</b> → powered USB hub</li>
+          <li>Pi <b>blue USB 3</b> → SSD; Pi <b>USB 2</b> → hub → front, rear (active extension), cabin cameras</li>
+          <li>ESP32 + SN65HVD230, GPS and screen: wired exactly as in Phase 6 (ESP32 into a spare USB port)</li>
+        </ol>
+      </div>
+      <div class="box warn">
+        <h3>Notes</h3>
+        <ul>
+          <li><b>Key on:</b> relay closes, everything boots. <b>Key off:</b> the optocoupler tells the Pi, the Pi closes the current clip and shuts down; <b>90 s</b> later the relay cuts the power.</li>
+          <li>Relay settings: mode <b>P-4</b>, <b>OP = 090</b>, sleep mode on. Its Micro USB / Type-C port is not used.</li>
+          <li>Pi: <code>dtoverlay=gpio-shutdown</code> on GPIO3 (pin 5). GPIO3 can also <b>wake</b> a halted Pi, which covers turning the key back on during the 90 s. Polarity is set once the optocoupler board is in hand.</li>
+          <li>Check the optocoupler's jumpers and output voltage (never above 3.3 V) with the multimeter before connecting it to the Pi.</li>
+          <li>SSD: ext4, 1–3 minute <code>.ts</code> clips, <code>fsck</code> at boot. SD card stays read-only.</li>
+          <li>Standby drain from the relay: about 20 mA (≈0.5 Ah/day).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
   <div class="legend">
     <span><i style="background:#ff4d4d"></i>+12 V</span>
+    <span><i style="background:repeating-linear-gradient(90deg,#ff4d4d 0 8px,transparent 8px 14px)"></i>ACC 12 V (key on)</span>
     <span><i style="background:#ff9f2e"></i>Power ground</span>
     <span><i style="background:#c77dff"></i>5 V (USB power)</span>
     <span><i style="background:#3ddc84"></i>CAN-H</span>
@@ -151,11 +183,11 @@ const DRAW = {
     el('rect', { x:cx + 10, y:cy + 8, width:10, height:18, fill:'#c0c0c0' }, g);
     el('text', { x:cx, y:cy - 2, 'text-anchor':'middle', fill:'#fff', 'font-size':14, 'font-weight':800 }, g, '3 A');
   },
-  addfuse(g, b) {
+  addfuse(g, b, n) {
     for (let r = 0; r < 3; r++) for (let c = 0; c < 6; c++)
       el('rect', { x:b.x + c * (b.w / 6) + 3, y:b.y + r * (b.h / 3) + 3, width:b.w / 6 - 6, height:b.h / 3 - 6, rx:2,
                    fill:(r === 1 && c === 4) ? '#f1c40f' : '#3b4450' }, g);
-    el('text', { x:b.x + b.w * 0.75, y:b.y + b.h + 14, 'text-anchor':'middle', class:'note' }, g, 'add-a-fuse in an ACC slot');
+    el('text', { x:b.x + b.w * 0.75, y:b.y + b.h + 14, 'text-anchor':'middle', class:'note' }, g, (n && n.drawNote) || 'add-a-fuse in an ACC slot');
   },
   ground(g, b) {
     const cx = b.x + b.w / 2, y = b.y + 6;
@@ -167,6 +199,21 @@ const DRAW = {
     el('text', { x:b.x + b.w / 2, y:b.y + b.h / 2 - 4, 'text-anchor':'middle', fill:'#e6edf3', 'font-size':15, 'font-weight':800 }, g, '12 V → 5 V');
     el('text', { x:b.x + b.w / 2, y:b.y + b.h / 2 + 16, 'text-anchor':'middle', fill:'#8b949e', 'font-size':12 }, g, '5 A or more');
   },
+  camera(g, b) {
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    el('rect', { x:cx - 34, y:cy - 18, width:58, height:36, rx:6, fill:'#2b333d', stroke:'#8b949e' }, g);
+    el('path', { d:`M${cx + 24} ${cy - 8} L${cx + 40} ${cy - 16} L${cx + 40} ${cy + 16} L${cx + 24} ${cy + 8} Z`, fill:'#2b333d', stroke:'#8b949e' }, g);
+    el('circle', { cx:cx - 5, cy, r:10, fill:'#0b0f14', stroke:'#4fa3ff', 'stroke-width':2 }, g);
+  },
+  ssd(g, b) {
+    el('rect', { x:b.x, y:b.y, width:b.w, height:b.h, rx:6, fill:'#20262e', stroke:'#8b949e' }, g);
+    el('text', { x:b.x + b.w / 2, y:b.y + b.h / 2 + 5, 'text-anchor':'middle', fill:'#e6edf3', 'font-size':13, 'font-weight':800 }, g, 'SSD');
+  },
+  hub(g, b) {
+    el('rect', { x:b.x, y:b.y, width:b.w, height:b.h, rx:6, fill:'#20262e', stroke:'#8b949e' }, g);
+    for (let i = 0; i < 4; i++) el('rect', { x:b.x + 10 + i * (b.w - 20) / 4, y:b.y + b.h / 2 - 6, width:(b.w - 20) / 4 - 8, height:12, fill:'#4fa3ff', rx:2 }, g);
+  },
+  gsym(g, b) { DRAW.ground(g, b); },
   screen(g, b) {
     el('rect', { x:b.x, y:b.y, width:b.w, height:b.h, rx:6, fill:'#05070a', stroke:'#4fa3ff', 'stroke-width':2 }, g);
     el('text', { x:b.x + b.w / 2, y:b.y + b.h / 2 + 5, 'text-anchor':'middle', fill:'#4fa3ff', 'font-size':14, 'font-weight':700 }, g, '8.8″ · 1920 × 480 · touch');
@@ -192,7 +239,7 @@ function render(svgId, nodes, wires) {
       const s = el('svg', { x:ib.x, y:ib.y, width:ib.w, height:ib.h, viewBox:n.img.vb, preserveAspectRatio:'xMidYMid meet' }, g);
       el('image', { href:n.img.href, x:0, y:0, width:n.img.size[0], height:n.img.size[1] }, s);
     }
-    if (n.draw) DRAW[n.draw](g, ib);
+    if (n.draw) DRAW[n.draw](g, ib, n);
     for (const nt of (n.notes || [])) el('text', { x:n.x + nt[0], y:n.y + nt[1], class:'note', 'text-anchor':nt[3] || 'start' }, g, nt[2]);
 
     for (const [id, side, f, label, col] of (n.pins || [])) {
@@ -245,9 +292,11 @@ const IMG = {
   esp32: { href:'parts/esp32.webp',     vb:'0 170 1000 640',  size:[1000, 1000] },
   hw688: { href:'parts/hw688.png',      vb:'600 740 530 1200', size:[1659, 2212] },
   bn880: { href:'parts/bn880.png',      vb:'420 230 380 380', size:[800, 800] },
+  relay: { href:'parts/delay-relay.png', vb:'200 50 650 380', size:[1024, 1024] },
+  pc817: { href:'parts/pc817.png',       vb:'70 170 890 680', size:[1024, 1024] },
 };
 
-document.body.className = 'capture permanent';
+document.body.className = 'capture permanent dashcam';
 // ---------- capture session ----------
 render('svg-capture', [
   { id:'obd', x:40, y:70, w:340, h:430, title:'OBD2 male pigtail', sub:'plugs into the car', img:IMG.obd, box:[14, 58, 230, 112],
@@ -326,6 +375,63 @@ render('svg-permanent', [
   { from:'pi.p10',  to:'gps.tx',  c:C.gps, k:.25 },
 ]);
 
+// ---------- dashcam (Phase 7) ----------
+const ACC = '8 7';
+render('svg-dashcam', [
+  { id:'fb1', x:40, y:60, w:300, h:190, title:'Fuse box: always-on slot', sub:'add-a-fuse #1', draw:'addfuse', drawNote:'always on, even when parked', box:[16, 64, 220, 96],
+    pins:[['out','r',.55,'12 V',C.v12]] },
+  { id:'fb2', x:40, y:290, w:300, h:190, title:'Fuse box: ACC slot', sub:'add-a-fuse #2 · on with the key', draw:'addfuse', drawNote:'on only with the key', box:[16, 64, 220, 96],
+    pins:[['out','r',.55,'ACC 12 V',C.v12]] },
+  { id:'gnd', x:40, y:520, w:300, h:130, title:'Chassis ground bolt', sub:'ring terminal, bare metal', draw:'ground', box:[200, 50, 60, 60],
+    pins:[['g','r',.72,'GND',C.pgnd]] },
+  { id:'rl', x:450, y:100, w:300, h:400, title:'Delay-off relay (6–30 V)', sub:'mode P-4 · OP = 090 s', img:IMG.relay, box:[20, 78, 260, 140],
+    notes:[[288, 470, 'sleep mode on', 'end']],
+    pins:[['com','t',.3,'COM',C.v12], ['no','t',.55,'NO',C.v12], ['nc','t',.8,'NC (unused)','#8b949e'],
+          ['dcp','l',.56,'DC 6–30 V (+)',C.v12], ['gnd','l',.66,'GND (−)',C.pgnd], ['trg','l',.78,'Trigger 3–24 V (+)',C.v12], ['gndt','l',.88,'GND_T (−)',C.pgnd]] },
+  { id:'op', x:450, y:560, w:300, h:240, title:'PC817 optocoupler board', sub:'1 of 4 channels used', img:IMG.pc817, box:[90, 56, 120, 96],
+    notes:[[150, 226, 'terminal names may differ: checked on arrival', 'middle']],
+    pins:[['in','l',.42,'IN1 (+)',C.v12], ['g','l',.62,'G',C.pgnd], ['vcc','r',.36,'VCC',C.v33], ['out','r',.53,'OUT1',C.data], ['gnd','r',.7,'GND',C.lgnd]] },
+  { id:'cv', x:880, y:60, w:280, h:300, title:'Converter', sub:'XY-3606T · 5.2 V 6 A', draw:'conv', box:[70, 100, 140, 110],
+    notes:[[322, 154, '→ screen, as in Phase 6']],
+    pins:[['inp','l',.4,'IN+',C.v12], ['inm','b',.2,'IN−',C.pgnd],
+          ['o1','r',.3,'out 1',C.v5], ['o2','r',.5,'out 2',C.v5], ['o3','r',.7,'out 3',C.v5]] },
+  { id:'g2', x:880, y:395, w:180, h:80, title:'Chassis ground', draw:'gsym', box:[140, 26, 40, 40],
+    pins:[['g','t',.28,'',C.pgnd]] },
+  { id:'pi', x:880, y:510, w:320, h:340, title:'Raspberry Pi 4B', sub:'records 3 cameras to the SSD', draw:'pi', box:[110, 236, 100, 80],
+    pins:[['pwr','t',.75,'USB-C power',C.v5], ['p17','l',.4,'pin 17 · 3.3 V',C.v33], ['p5','l',.52,'pin 5 · GPIO3',C.data], ['p9','l',.64,'pin 9 · GND',C.lgnd],
+          ['usb3','r',.3,'USB 3 (blue)',C.usb], ['usb2','r',.6,'USB 2',C.usb]] },
+  { id:'ssd', x:1300, y:470, w:180, h:130, title:'SSD', sub:'ext4 · loop clips', draw:'ssd', box:[100, 60, 60, 50],
+    pins:[['usb','l',.55,'USB',C.usb]] },
+  { id:'hub', x:1300, y:640, w:180, h:220, title:'Powered USB hub', draw:'hub', box:[20, 150, 140, 40],
+    pins:[['in','l',.3,'USB in',C.usb], ['pwr','l',.55,'5 V in',C.v5], ['c1','b',.2,'1',C.usb], ['c2','b',.5,'2',C.usb], ['c3','b',.8,'3',C.usb]] },
+  { id:'cf', x:700, y:930, w:220, h:130, title:'Front camera', sub:'H.264 USB · 1080p', draw:'camera', box:[150, 50, 60, 60],
+    pins:[['usb','t',.5,'USB',C.usb]] },
+  { id:'cr', x:960, y:930, w:220, h:130, title:'Rear camera', sub:'inside tailgate glass', draw:'camera', box:[150, 50, 60, 60],
+    pins:[['usb','t',.5,'USB',C.usb]] },
+  { id:'cc', x:1220, y:930, w:240, h:130, title:'Cabin camera', sub:'infrared night vision', draw:'camera', box:[170, 50, 60, 60],
+    pins:[['usb','t',.5,'USB',C.usb]] },
+], [
+  { from:'fb1.out', to:'rl.dcp',  c:C.v12, label:'always-on 12 V', t:.35, dy:-10 },
+  { from:'fb1.out', to:'rl.com',  c:C.v12, k:.3 },
+  { from:'rl.no',   to:'cv.inp',  c:C.v12, k:.3, label:'switched 12 V', t:.82, dy:-4 },
+  { from:'fb2.out', to:'rl.trg',  c:C.v12, dash:ACC, label:'ACC', t:.35 },
+  { from:'fb2.out', to:'op.in',   c:C.v12, dash:ACC, label:'ACC → opto', t:.42, dx:-6 },
+  { from:'gnd.g',   to:'rl.gnd',  c:C.pgnd },
+  { from:'gnd.g',   to:'rl.gndt', c:C.pgnd },
+  { from:'gnd.g',   to:'op.g',    c:C.pgnd, label:'ground', t:.4, dy:8 },
+  { from:'cv.inm',  to:'g2.g',    c:C.pgnd, k:.2 },
+  { from:'cv.o1',   to:'pi.pwr',  c:C.v5, k:.3, label:'5 V → Pi', t:.6, dx:-4 },
+  { from:'cv.o3',   to:'hub.pwr', c:C.v5, k:.3, label:'5 V → hub', t:.5, dx:16 },
+  { from:'pi.p17',  to:'op.vcc',  c:C.v33 },
+  { from:'op.out',  to:'pi.p5',   c:C.data },
+  { from:'op.gnd',  to:'pi.p9',   c:C.lgnd },
+  { from:'pi.usb3', to:'ssd.usb', c:C.usb },
+  { from:'pi.usb2', to:'hub.in',  c:C.usb },
+  { from:'hub.c1',  to:'cf.usb',  c:C.usb, k:.2 },
+  { from:'hub.c2',  to:'cr.usb',  c:C.usb, k:.2, label:'active USB extension ~5 m', t:.5 },
+  { from:'hub.c3',  to:'cc.usb',  c:C.usb, k:.2 },
+]);
+
 // ---------- tabs ----------
 function mode(m) {
   document.body.className = m;
@@ -333,7 +439,7 @@ function mode(m) {
   history.replaceState(null, '', '#' + m);
 }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => mode(b.dataset.m));
-mode(location.hash === '#permanent' ? 'permanent' : 'capture');
+mode(['#permanent', '#dashcam'].includes(location.hash) ? location.hash.slice(1) : 'capture');
 </script>
 </body>
 </html>

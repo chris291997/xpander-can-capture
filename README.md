@@ -190,7 +190,53 @@ video themselves, so the Pi only saves the stream. Its own encoder is limited to
 - **Event lock** (optional): an accelerometer detects a jolt and protects that clip.
 - **Powered USB hub:** ESP32 + SSD + 3 cameras is more than the Pi 4's 4 USB ports.
 - **Rear cable:** about 4–5 m; use an active USB extension or a long-cable camera.
-- **Power:** cameras add about 1–1.5 A at 5 V, so a **5 V 8 A** converter for everything.
+- **Power:** cameras add about 1–1.5 A at 5 V, bringing the total close to the XY-3606T's 6 A.
+  Re-check `vcgencmd get_throttled` with everything running; move to a bigger converter if needed.
+
+**SSD write safety** (the read-only SD card doesn't protect the SSD):
+- Format it **ext4** (journaled), not exFAT/NTFS.
+- Record **1–3 minute segments** as **MPEG-TS (.ts)** or **fragmented MP4**: they stay playable if
+  power is cut mid-recording (a plain MP4 doesn't).
+- Write each finished clip to disk immediately; run `fsck` on the SSD at every boot.
+- **SSD, not HDD:** spinning disks dislike vibration, heat and sudden power loss.
+
+**Delayed shutdown (power stays on ~90 s after the key is off):**
+
+| Part | Search on Shopee | Notes |
+|---|---|---|
+| Delay-off relay | `DC 6-30V delay timer relay module P-4` (blue board, 3-digit display, STOP/SET/UP/DOWN) | Mode **P-4 "signal holding"**. Separate power and trigger inputs, relay dry contacts 10 A, 20 mA standby, sleep mode. **Not** the 12 V-only P1-1~P1-3 boards. |
+| Optocoupler | `4 Channel PC817 optocoupler isolation board 3.6-30V` | Tells the Pi the ignition is off. Uses 1 channel; the spare 3 can sense reverse light / headlights later. |
+| 2 × add-a-fuse | `add a fuse mini blade` (match the fuse type in the box) | One on an **always-on** slot, one on an **ACC** slot. |
+
+Wiring (as in the relay's own "sharing one power supply" diagram):
+
+| Delay relay terminal | Connects to |
+|---|---|
+| DC 6–30 V (+) | Always-on 12 V (add-a-fuse #1) |
+| GND (−) | Chassis ground |
+| Trigger 3–24 V (+) | ACC 12 V (add-a-fuse #2) |
+| GND_T (−) | Chassis ground |
+| **COM** | Always-on 12 V (same feed) |
+| **NO** | XY-3606T VIN+ |
+| NC | Not used |
+
+```
+Always-on slot ─ add-a-fuse #1 ─┬─> relay DC+ 
+                                └─> relay COM ── relay NO ──> XY-3606T VIN+
+ACC slot ─ add-a-fuse #2 ───────┬─> relay trigger (+)
+                                └─> optocoupler IN1 ──> Pi GPIO (gpio-shutdown overlay)
+Chassis ground ──> relay GND, GND_T, optocoupler G, XY-3606T VIN−
+```
+
+- **Ignition on:** relay closes, everything powers up.
+- **Ignition off:** the optocoupler tells the Pi, the Pi closes the current clip and shuts down; 90 s
+  later the relay cuts the power.
+- **Settings:** mode **P-4**, **OP = 090** (seconds), sleep mode on. Ignore its Micro USB port.
+- **Optocoupler output** side is powered from the Pi's **3.3 V**, so the Pi pin never sees more.
+  Check the jumper settings on the board before connecting it to the Pi.
+- **Standby drain:** about 20 mA (≈0.5 Ah/day): fine for normal use; matters only if the car sits
+  for more than ~2 weeks.
+- Mount the relay with a little airflow (its onboard 5 V regulator gets warm).
 
 **Limits:**
 - **Records only while the ignition is on.** No parking mode unless we add always-on power with a
@@ -435,9 +481,15 @@ Chassis bolt (near glovebox) ─ ring terminal ─ ground ─> converter IN−
 converter OUT ──> 5 V USB-C → Pi   and   5 V USB-C → screen
 ```
 
-The converter should be **5 V, 5 A or more**, with two outputs, and some way to **shut the Pi down
-safely** when the ignition goes off (a car power board for the Pi with ignition sensing, or a
-read-only SD card setup).
+**Converter:** **XY-3606T** (9–36 V in, 5.2 V / 6 A out, 4 USB-A ports, aluminium case). Use short,
+thick USB-A to USB-C cables (3 A / 20 AWG), one to the Pi and one to the screen. Check with
+`vcgencmd get_throttled` (`0x0` = power is fine). The HW-688 stays the capture-session supply.
+
+**Safe shutdown:** the converter has none (buck converters never do); power just stops with the key.
+- **Phases 6–6b: read-only SD card.** Turn on the **overlay file system** in `raspi-config`. Nothing
+  is written while running, so a sudden power cut can't corrupt the card. Free, no extra parts.
+- **Phase 7 (dashcam): add the delay-off relay** (see Phase 7), so the Pi can finish the last clip
+  and shut down before the power goes.
 
 ---
 

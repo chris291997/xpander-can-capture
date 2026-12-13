@@ -390,7 +390,7 @@ const FUSES = {};
 for (const n of [1, 2, 3]) FUSES[n] = [
   `${fz('5 A')}<b>Slot #13 (room lamp, always-on) add-a-fuse: 5 A</b> (tan). Feeds the relay → converter → ${['Pi, ESP32, GPS', 'Pi, screen, ESP32, GPS', 'everything, about 3 A at full load'][n - 1]}.`,
   `${fz('2 A')}<b>Slot #5 (empty USB slot; or #2) ACC add-a-fuse: 2 A</b> (grey), or <b>3 A</b> (violet) from your fuse set. Carries only the “key on” signal to the relay trigger and the optocoupler (a few mA).`];
-const COMMON_FUSE = 'Add-a-fuse in #13: the car’s 15 A in the lower position, our fuse on top. In #5 the lower position stays empty (no car fuse there). Use the “Mini” add-a-fuse; it must sit fully in and feel snug.';
+const COMMON_FUSE = 'No inline fuse holder here: that one is only for the capture rig (OBD pin 16). In this install the add-a-fuses hold the fuses. Add-a-fuse in #13: the car’s 15 A in the lower position, our fuse on top. In #5 the lower position stays empty (no car fuse there). Use the “Mini” add-a-fuse; it must sit fully in and feel snug.';
 const NOTES = {
   1:['Key on: relay closes, everything boots. Key off: opto tells the Pi → Pi shuts down cleanly → 90 s later the relay cuts the power.',
      'Shutdown signal: key on = pin 5 LOW, key off = HIGH. A script shuts down after 10 s of key off (not the instant <code>gpio-shutdown</code> overlay: ACC can drop while cranking). A halted Pi 4 wakes when pin 5 goes LOW, so the key coming back within the 90 s starts it again.',

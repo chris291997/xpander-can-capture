@@ -110,7 +110,7 @@ const M = {
   notes:[
     { st:S1, x:680, y:378, text:'CANH, CANL, GND: nothing connected at the desk, so “no CAN frames” is normal.', c:'#333', b:1 },
     { st:S2, x:40, y:36, text:'Car side: green and blue wires are data (never 12 V near them). Red and orange are power.', size:12.5, c:'#333', b:1 },
-    { st:S1, x:40, y:36, text:'Desk test: the ESP32 and SN65HVD230 are wired and powered from the Pi; nothing goes near the car yet.', size:12.5, c:'#333', b:1 },
+    { st:S1, x:40, y:36, text:'Desk test: the ESP32 and SN65HVD230 are wired and powered from the Pi; nothing goes near the car yet. The OBD cable, 3 A fuse holder and HW-688 are on the “In the car” tab.', size:12.5, c:'#333', b:1 },
   ],
 };
 
@@ -195,7 +195,8 @@ const CONN = [
   R(S12, 'Data', 'ESP32 <b>USB-C</b>', 'Pi <b>USB 2</b>', COL.usb, 'USB-C <b>data</b> cable'),
 ];
 const FUSES = {
-  1:['None at the desk: the Pi runs from a phone charger.'],
+  1:['None at the desk: the Pi runs from a phone charger.',
+     'The <b>inline fuse holder (3 A)</b> and the HW-688 only appear on the <b>In the car</b> tab: they go in the red OBD pin 16 wire.'],
   2:[`<span class="fz" style="background:${FUSECOL['3 A']}"></span><b>3 A</b> (violet) blade fuse in an inline holder, in the <b>red pin 16 wire</b>, as close to the OBD plug as possible.`,
      'It protects the car’s OBD power wire if anything on the rig shorts.'],
 };

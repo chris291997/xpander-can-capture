@@ -80,7 +80,9 @@ make sure they're right.
 ### Phase 6: Build the real thing (later)
 Planned setup: a **Raspberry Pi 4B driving a DFRobot 8.8″ bar screen** on the dash, without Android
 Auto. Built in three stages, the same three as the buttons on `docs/wiring-diagram.html` (every
-wire) and shown in place on `docs/wiring-layout.html` (where everything goes):
+wire) and shown in place on `docs/wiring-layout.html` (where everything goes). The 12 V parts
+(converter, delay relay, optocoupler, Wagos) go in one closed **power box**: `docs/power-box.html`
+shows what goes inside and what stays outside, with the wiring, a to-scale layout and the holes.
 
 | Stage | Adds | Details |
 |---|---|---|
@@ -253,6 +255,9 @@ first closes the current clip and unmounts the SSD, then shuts down, all within 
 
 ---
 
+**Power box:** `docs/power-box.html`: what goes inside the box (Box X5, 148 × 96 × 52 mm) and what
+stays outside, with every wire, a top view to scale, the holes (H1–H5) and a checklist before closing the lid.
+
 **Visual layout:** open `docs/wiring-layout.html` in a browser to see where every part goes on the
 Xpander's dashboard (permanent install and capture session). The page includes a schematic
 dashboard illustration; component locations are approximate.
@@ -303,6 +308,9 @@ Only the first group is needed now; the rest depend on the capture working.
 - [x] 4-channel PC817 optocoupler isolation board (3.6–30 V)
 - [x] 18 AWG wire, red + black, a few metres
 - [x] Ring terminal + crimp tool (chassis ground)
+- [x] Box X5 (148 × 96 × 52 mm, ABS) for the power box ([power-box.html](docs/power-box.html))
+- [ ] 1 × Wago 221-415 (**5-way**): joins the four grounds in the power box into one wire to the bolt
+- [ ] Rubber grommet kit (`rubber grommet kit`): one in every hole of the power box
 - [ ] Pi case with fan, or heatsink
 - [ ] High-endurance microSD (optional)
 - [x] BN-880 GPS module

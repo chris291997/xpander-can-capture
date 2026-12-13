@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Xpander HUD: the power box</title>
+<style>
+  body { margin:0; background:#f4f5f7; color:#111; font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:1700px; margin:0 auto; padding:20px 24px 40px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:18px; margin:26px 0 8px; }
+  .lead { color:#555; margin:0 0 12px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+  .bar button { background:#fff; color:#111; border:2px solid #ced4da; border-radius:8px; padding:8px 14px; font:inherit; font-weight:600; cursor:pointer; }
+  svg.d { width:100%; height:auto; border:1px solid #ced4da; border-radius:10px; background:#fff; display:block; }
+  svg#lay { max-width:1100px; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 18px; margin:12px 0 0; font-size:13px; color:#333; }
+  .legend span { display:inline-flex; align-items:center; gap:6px; }
+  .cols { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px; }
+  .box { background:#fff; border:1px solid #ced4da; border-radius:10px; padding:14px 18px; }
+  .box h3 { margin:0 0 8px; font-size:16px; }
+  .box ul, .box ol { margin:0; padding-left:22px; } .box li { margin:4px 0; }
+  .in { border-left:8px solid #1f6feb; }
+  .out { border-left:8px solid #868e96; }
+  .warn { border-color:#f0b35a; background:#fff8ec; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid #e9ecef; vertical-align:top; }
+  th { background:#f1f3f5; font-size:12.5px; text-transform:uppercase; letter-spacing:.03em; color:#555; }
+  .tag { display:inline-block; font-size:11.5px; font-weight:800; padding:1px 7px; border-radius:10px; color:#fff; }
+  .tag.i { background:#1f6feb; } .tag.o { background:#868e96; }
+  html[data-theme=dark] .warn { background:#231c10; border-color:#9a6b1f; }
+  html[data-theme=dark] svg.d { background:#161b22; border-color:#30363d; }
+  @media (max-width: 1100px) { .cols { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Xpander HUD: the power box</h1>
+  <p class="lead">What goes <b>inside the power box</b> (Box X5, 14.8 × 9.6 × 5.2 cm, ABS, behind or below the glovebox) and what stays <b>outside</b>, with every wire still connected.
+    <b>Hover over any wire or part</b> for what it does. Full system: <a href="wiring-diagram.html">wiring-diagram.html</a> · where things sit in the car: <a href="wiring-layout.html">wiring-layout.html</a>.</p>
+  <div class="bar" id="bar"></div>
+
+  <h2>1 · Wiring: inside vs. outside the box</h2>
+  <svg class="d" id="dia"></svg>
+  <div class="legend" id="legend"></div>
+
+  <h2>2 · Inside the box, top view, to scale</h2>
+  <p class="lead">1 mm = 5 px. Inside the box is about <b>143 × 91 × 47 mm</b> (measure yours: walls and corner screw posts vary). Power comes in on the left, everything going to the Pi leaves on the right.</p>
+  <svg class="d" id="lay"></svg>
+
+  <div class="cols">
+    <div class="box in"><h3><span class="tag i">INSIDE</span> the power box</h3><table id="tin"></table></div>
+    <div class="box out"><h3><span class="tag o">OUTSIDE</span> the power box</h3><table id="tout"></table></div>
+  </div>
+  <div class="cols">
+    <div class="box"><h3>Holes in the box (H1–H5)</h3><table id="tholes"></table>
+      <p style="margin:10px 0 0;font-size:13.5px">Use <b>rubber grommets</b> in every hole (search <code>rubber grommet kit</code>) so the plastic edge can't cut a wire, and put a <b>zip tie</b> on each wire just inside its hole as strain relief: a pull on the cable must never reach a screw terminal.</p></div>
+    <div class="box warn"><h3>Before you close the lid</h3><ol id="close"></ol></div>
+  </div>
+</main>
+<script src="diagram-lib.js"></script>
+<script>
+// ---------- hover explanations (shared by both drawings) ----------
+const T = {
+  pbox:{ k:'The power box', t:'Box X5: the 12 V side of the system, in one closed box',
+    facts:[['Size', '148 × 96 × 52 mm outside, about 143 × 91 × 47 mm inside'], ['Material', 'ABS plastic (check the listing): copes with a hot parked car'], ['Where', 'behind or below the glovebox, fixed with 3M VHB tape or zip ties']],
+    h:'<p>Everything that touches the car’s <b>12 V</b> sits in here: the converter, the delay relay, the optocoupler and the three Wago connectors. Only safe things leave the box: <b>5 V USB cables</b> and the <b>3.3 V shutdown signal</b> pair to the Pi.</p><p>Holes H1–H5 in the walls each have a rubber grommet.</p>',
+    warn:'Keep it out of the upper dash: the passenger airbag is up there. Behind or below the glovebox is fine.' },
+  fb:{ k:'Outside · car fuse box', t:'Interior fuse box with two add-a-fuses',
+    facts:[['Slot #13', 'room lamp, always-on: our 5 A fuse'], ['Slot #5', 'empty USB slot, ACC: our 2 A or 3 A fuse (#2 as backup)']],
+    h:'<p>The only place the system takes power from. Each add-a-fuse feeds one wire that runs under the dash into the power box: always-on into <b>H1</b>, ACC into <b>H2</b>.</p>' },
+  gnd:{ k:'Outside · car body', t:'Chassis ground bolt', h:'<p>A bare-metal body bolt near the box, with one ring terminal on the black wire from <b>H3</b>. Every ground in the box meets in Wago C first, so only <b>one</b> wire goes to the bolt.</p>', warn:'Never the big bolt in the fuse box: that one is likely +12 V.' },
+  wa:{ k:'Inside · Wago 221-413 (3-way)', t:'Wago A: splits the always-on 12 V',
+    facts:[['In', 'always-on 12 V from H1 (slot #13)'], ['Out', 'relay COM and relay DC 6–30 V (+)'], ['Size', 'about 20 × 19 × 8 mm']],
+    h:'<p>One wire in, two out. Strip 11 mm, push the wire fully in, close the lever, then tug test.</p>' },
+  wb:{ k:'Inside · Wago 221-413 (3-way)', t:'Wago B: splits the ACC (key-on) signal',
+    facts:[['In', 'ACC 12 V from H2 (slot #5)'], ['Out', 'relay Trigger (+) and opto IN1 (+)']],
+    h:'<p>Carries only a few milliamps: it tells the relay and the optocoupler that the key is on.</p>' },
+  wc:{ k:'Inside · Wago 221-415 (5-way)', t:'Wago C: all grounds meet here',
+    facts:[['In', 'converter IN−, relay GND, relay GND_T, opto G'], ['Out', 'one 18 AWG black wire through H3 to the chassis bolt'], ['Size', 'about 20 × 30 × 8 mm'], ['Where', 'stuck flat on top of the converter’s aluminium case (it is fully insulated)']],
+    h:'<p>Four grounds in, one out, so you only crimp one ring terminal. This is a new item: a <b>5-way</b> Wago (221-415).</p>' },
+  rl:{ k:'Inside · delay-off relay', t:'The gate: power only while the key is on, plus 90 s',
+    facts:[['Settings', 'mode P-4, OP = 090 s, sleep mode on (set at home before closing the lid)'], ['Size', '62 × 38 × 17 mm']],
+    h:'<p>COM gets the always-on 12 V. While ACC is on (and for 90 s after it goes off) COM connects to <b>NO</b>, which feeds the converter. Parked, it passes nothing; only its own timer board stays awake (about 20 mA).</p>' },
+  op:{ k:'Inside · PC817 optocoupler board', t:'Tells the Pi when the key goes off',
+    facts:[['Input side', 'IN1 from Wago B (ACC), G to Wago C'], ['Output side', 'OUT1 → Pi pin 5, GND → Pi pin 9 (through H5)'], ['Size', 'about 50 × 30 mm (measure yours)']],
+    h:'<p>The 12 V side and the Pi side are separated by light inside the chip: no wire connects them. Output VCC stays <b>not connected</b>.</p>',
+    warn:'Input-side ground and output-side ground must NOT beep together (check 12a), before the Pi is connected.' },
+  cv:{ k:'Inside · XY-3606T converter', t:'12 V → 5.2 V, four USB-A ports',
+    facts:[['In', 'IN+ from relay NO, IN− to Wago C'], ['Out', 'USB 1 → Pi, USB 2 → screen (Stage 2), USB 3 → hub (Stage 3), USB 4 spare'], ['Size', '70 × 40 × 30 mm, aluminium case']],
+    h:'<p>Mounted with its <b>USB end facing hole H4</b>, leaving about 35 mm for the plugs, so the cables run straight out.</p><p>At our load (about 1–3 A) it makes very little heat, but a few small vent holes in the box sides help on hot days.</p>' },
+  plugs:{ k:'Inside · space for the USB plugs', t:'Keep this area clear', h:'<p>USB-A plugs are about 35 mm long. The cables run straight from the plugs to hole H4, with no sharp bends.</p>' },
+  pi:{ k:'Outside · Raspberry Pi 4', t:'Not in the box: it needs air',
+    facts:[['Power', 'USB 1 of the converter, through H4'], ['Shutdown signal', 'pin 5 and pin 9 from the optocoupler, through H5'], ['Where', 'near the box in its fan case; from Stage 2 on the back of the screen']],
+    h:'<p>The Pi 4 gets hot and slows itself down in a closed box. It also doesn’t fit next to the converter. Keep it in its case with the fan.</p>' },
+  scr:{ k:'Outside · Stage 2', t:'DFRobot 8.8″ screen', h:'<p>Powered from converter USB 2 through H4; picture over the DSI ribbon from the Pi.</p>' },
+  hub:{ k:'Outside · Stage 3', t:'Powered USB hub (dashcam)', h:'<p>5 V from converter USB 3 through H4; data from the Pi. The three cameras plug into it.</p>' },
+  gps:{ k:'Outside · not connected to the box', t:'BN-880 GPS + compass, in its own small box on the dash',
+    h:'<p>It needs a clear view of the sky, and 12 V wires nearby would disturb the compass. It connects only to the Pi (6 wires: pins 1, 6, 8, 10, 15, 16), never to the power box.</p>' },
+  cb:{ k:'Outside · not connected to the box', t:'ESP32 + SN65HVD230, in their own small box by the OBD port',
+    h:'<p>Keeps the CAN wires short. Its only connections are the 3 CAN wires from the OBD port and one USB cable to the Pi (which also powers it).</p>' },
+  obd:{ k:'Outside · car', t:'OBD2 port: data only', h:'<p>Pins 6 (CAN-H), 14 (CAN-L) and 5 (signal ground) go to the SN65HVD230. No power is taken from the OBD port in the permanent install.</p>' },
+  // wires
+  aon:{ k:'Wire · 12 V in (H1)', t:'Always-on 12 V: slot #13 → Wago A', facts:[['Cable', '18 AWG red'], ['Fuse', 'our 5 A in the add-a-fuse']], h:'<p>The power feed. It reaches the converter only through the relay.</p>' },
+  aon2:{ k:'Wire · inside', t:'Wago A → relay COM', h:'<p>The 12 V that the relay switches through to the converter.</p>' },
+  aon3:{ k:'Wire · inside', t:'Wago A → relay DC 6–30 V (+)', h:'<p>Powers the relay’s own timer board.</p>' },
+  acc:{ k:'Wire · 12 V signal in (H2)', t:'ACC: slot #5 → Wago B', facts:[['Cable', 'thin red'], ['Fuse', 'our 2 A or 3 A']], h:'<p>12 V only while the key is on. A signal, not power.</p>' },
+  acc2:{ k:'Wire · inside', t:'Wago B → relay Trigger (+)', h:'<p>Keeps the relay on; when it drops, the 90 s countdown starts.</p>' },
+  acc3:{ k:'Wire · inside', t:'Wago B → opto IN1 (+)', h:'<p>Lights the optocoupler’s LED while the key is on.</p>' },
+  sw:{ k:'Wire · inside', t:'Relay NO → converter IN+ (switched 12 V)', facts:[['Cable', '18 AWG red']], h:'<p>Live only while the relay is on.</p>' },
+  g1:{ k:'Wire · ground', t:'Converter IN− → Wago C' }, g2:{ k:'Wire · ground', t:'Relay GND → Wago C' },
+  g3:{ k:'Wire · ground', t:'Relay GND_T → Wago C' }, g4:{ k:'Wire · ground', t:'Opto G (input side) → Wago C' },
+  gout:{ k:'Wire · ground out (H3)', t:'Wago C → chassis ground bolt', facts:[['Cable', '18 AWG black, ring terminal']], h:'<p>The only ground wire that leaves the box.</p>' },
+  usb1:{ k:'Wire · 5 V out (H4)', t:'Converter USB 1 → Pi USB-C', facts:[['Cable', 'short, thick USB-A → USB-C (3 A)']] },
+  usb2:{ k:'Wire · 5 V out (H4) · Stage 2', t:'Converter USB 2 → screen power' },
+  usb3:{ k:'Wire · 5 V out (H4) · Stage 3', t:'Converter USB 3 → powered hub' },
+  sig:{ k:'Wire · signal out (H5)', t:'Opto OUT1 → Pi pin 5 (GPIO3)', h:'<p>Key on: pulled LOW. Key off: the Pi’s own pull-up makes it HIGH; after 10 s the Pi shuts down. Pulling it LOW also wakes a halted Pi.</p>' },
+  sgnd:{ k:'Wire · signal ground out (H5)', t:'Opto GND (output side) → Pi pin 9', h:'<p>The Pi-side ground of the optocoupler. Never joined to the car ground inside the box.</p>' },
+  usbs:{ k:'Cables · 5 V out (H4)', t:'Up to 3 USB cables leave through H4', h:'<p>USB 1 → Pi (Stage 1), USB 2 → screen (Stage 2), USB 3 → hub (Stage 3). USB 4 stays free.</p>' },
+  sigpair:{ k:'Wires · signal out (H5)', t:'OUT1 and output GND → Pi pins 5 and 9', h:'<p>The shutdown signal pair: the only non-USB wires that go from the box to the Pi. Both are on the Pi side of the optocoupler, never connected to the car’s 12 V or ground.</p>' },
+  dsi:{ k:'Wire · Stage 2', t:'DSI ribbon: Pi → screen' }, hubd:{ k:'Wire · Stage 3', t:'Pi USB 3 → hub (data)' },
+  gpsw:{ k:'Wire · outside the box', t:'GPS + compass → Pi', h:'<p>6 wires: VCC pin 1, GND pin 6, RX pin 8, TX pin 10, SDA pin 15, SCL pin 16.</p>' },
+  canusb:{ k:'Wire · outside the box', t:'ESP32 USB-C → Pi USB 2 (data + power)', facts:[['Cable', 'USB-C data cable, about 1.5 m']] },
+  can:{ k:'Wire · outside the box', t:'OBD pins 6, 14, 5 → SN65HVD230', h:'<p>CAN-H, CAN-L and signal ground. Listen-only.</p>' },
+};
+
+// ---------- drawing 1: wiring, inside vs. outside ----------
+const BX = 380, BY = 70, BW = 760, BH = 830;      // the box
+const HOLES = [['H1', BX, 205], ['H2', BX, 335], ['H3', 1020, BY + BH], ['H4', BX + BW, 200], ['H4', BX + BW, 240], ['H4', BX + BW, 320], ['H5', BX + BW, 510], ['H5', BX + BW, 560]];
+function grommet(g, x, y, label, lx, ly) {
+  el('circle', { cx:x, cy:y, r:10, fill:'#ced4da', stroke:'#495057', 'stroke-width':1.6 }, g);
+  if (label) el('text', { x:lx, y:ly, 'text-anchor':'middle', 'font-size':12, 'font-weight':800, fill:'#1f6feb' }, g, label);
+}
+const D = {
+  w:1640, h:1060, stages:[1], noBadges:true, tips:T,
+  parts:[
+    { id:'pbox', x:BX, y:BY, w:BW, h:BH, fill:'#f3f8ff', title:'INSIDE THE POWER BOX', sub:'Box X5 · 148 × 96 × 52 mm · behind / below the glovebox',
+      draw(g, p) {
+        el('rect', { x:p.x, y:p.y, width:p.w, height:p.h, rx:8, fill:'none', stroke:'#1f6feb', 'stroke-width':3, 'stroke-dasharray':'14 8' }, g);
+        for (const [n, x, y] of HOLES) {
+          const side = x === BX ? [x - 22, y - 12] : x === BX + BW ? [x + 22, y - 12] : [x + 26, y + 5];
+          grommet(g, x, y, n, side[0], side[1]);
+        }
+      } },
+    { id:'fb', x:40, y:120, w:250, h:300, title:'Fuse box', sub:'outside · driver side',
+      draw(g, p) {
+        el('text', { x:p.x + 14, y:p.y + 70, 'font-size':12, 'font-weight':800, fill:'#111' }, g, 'Slot #13 · room lamp · always-on');
+        fuseSym(g, p.x + 60, 205, '5 A');
+        el('text', { x:p.x + 14, y:p.y + 190, 'font-size':12, 'font-weight':800, fill:'#111' }, g, 'Slot #5 · empty USB slot · ACC');
+        fuseSym(g, p.x + 60, 335, '2 A');
+        el('text', { x:p.x + 96, y:340, 'font-size':11, fill:'#666' }, g, 'or 3 A');
+      },
+      pins:[{ at:[290, 205, 'r', '', COL.v12] }, { at:[290, 335, 'r', '', COL.v12] }] },
+
+    { id:'wa', x:430, y:150, w:160, h:110, title:'Wago A', sub:'3-way · always-on', ty:84,
+      pins:[{ at:[430, 205, 'l', 'in', COL.v12] }, { at:[590, 185, 'r', 'out', COL.v12] }, { at:[590, 225, 'r', 'out', COL.v12] }] },
+    { id:'wb', x:430, y:290, w:160, h:110, title:'Wago B', sub:'3-way · ACC', ty:84,
+      pins:[{ at:[430, 335, 'l', 'in', COL.v12] }, { at:[590, 320, 'r', 'out', COL.v12] }, { at:[590, 360, 'r', 'out', COL.v12] }] },
+    { id:'rl', x:650, y:140, w:230, h:300, title:'Delay-off relay', sub:'P-4 · OP = 090 s · sleep on', ty:250,
+      draw(g, p) {
+        el('text', { x:p.x + 14, y:p.y + 216, 'font-size':11, fill:'#555' }, g, 'COM ↔ NO closed while ACC is on');
+        el('text', { x:p.x + 14, y:p.y + 230, 'font-size':11, fill:'#555' }, g, 'and for 90 s after it goes off.');
+      },
+      pins:[{ at:[650, 185, 'l', 'COM', COL.v12] }, { at:[650, 225, 'l', 'DC 6–30 V (+)', COL.v12] }, { at:[650, 320, 'l', 'Trigger (+)', COL.v12] },
+            { at:[880, 185, 'r', 'NO', COL.v12] }, { at:[880, 395, 'r', 'GND', COL.pgnd] }, { at:[880, 425, 'r', 'GND_T', COL.pgnd] }] },
+    { id:'cv', x:940, y:130, w:170, h:240, title:'XY-3606T', sub:'converter 12 V → 5.2 V',
+      pins:[{ at:[940, 185, 'l', 'IN+', COL.v12] }, { at:[970, 370, 'b', 'IN−', COL.pgnd] },
+            { at:[1110, 200, 'r', 'USB 2', COL.v5] }, { at:[1110, 240, 'r', 'USB 3', COL.v5] }, { at:[1110, 280, 'r', 'USB 4 ✕', COL.off] }, { at:[1110, 320, 'r', 'USB 1', COL.v5] }] },
+    { id:'op', x:650, y:470, w:230, h:200, title:'PC817 optocoupler', sub:'channel 1', ty:100,
+      draw(g, p) {
+        el('text', { x:p.x + 14, y:p.y + 140, 'font-size':10.5, fill:'#666' }, g, 'Output VCC: not connected.');
+        el('text', { x:p.x + 14, y:p.y + 154, 'font-size':10.5, fill:'#666' }, g, '12 V side (left) never touches');
+        el('text', { x:p.x + 14, y:p.y + 168, 'font-size':10.5, fill:'#666' }, g, 'the Pi side (right).');
+      },
+      pins:[{ at:[650, 510, 'l', 'IN1 (+)', COL.v12] }, { at:[760, 670, 'b', 'G', COL.pgnd] }, { at:[880, 510, 'r', 'OUT1', COL.sig] }, { at:[880, 560, 'r', 'GND', COL.lgnd] }] },
+    { id:'wc', x:930, y:690, w:180, h:120, title:'Wago C', sub:'5-way · grounds', ty:70,
+      pins:[{ at:[970, 690, 'b', '', COL.pgnd] }, { at:[1010, 690, 'b', '', COL.pgnd] }, { at:[1050, 690, 'b', '', COL.pgnd] }, { at:[930, 750, 'l', '', COL.pgnd] },
+            { at:[1020, 810, 'b', 'out', COL.pgnd] }] },
+
+    { id:'scr', x:1240, y:60, w:330, h:150, title:'DFRobot 8.8″ screen', sub:'outside · Stage 2',
+      pins:[{ at:[1240, 140, 'l', 'power', COL.v5] }, { at:[1500, 210, 'b', 'DSI', COL.dsi] }] },
+    { id:'pi', x:1240, y:260, w:330, h:390, title:'Raspberry Pi 4', sub:'outside · in its fan case', fill:'#eef8f0',
+      pins:[{ at:[1240, 320, 'l', 'USB-C power', COL.v5] }, { at:[1240, 510, 'l', 'pin 5 · GPIO3', COL.sig] }, { at:[1240, 560, 'l', 'pin 9 · GND', COL.lgnd] },
+            { at:[1240, 610, 'l', 'USB 2', COL.usb] }, { at:[1500, 260, 't', 'DSI', COL.dsi] }, { at:[1330, 650, 'b', 'USB 3', COL.usb] }, { at:[1500, 650, 'b', 'GPIO', COL.gps] }] },
+    { id:'hub', x:1250, y:700, w:160, h:120, title:'USB hub', sub:'outside · Stage 3', ty:60,
+      pins:[{ at:[1250, 740, 'l', '', COL.v5] }, { at:[1330, 700, 't', 'in', COL.usb] }] },
+    { id:'gps', x:1430, y:700, w:160, h:120, title:'BN-880 GPS', sub:'outside · on the dash', ty:60, pins:[{ at:[1500, 700, 't', '', COL.gps] }] },
+    { id:'cb', x:40, y:560, w:290, h:170, title:'ESP32 + SN65HVD230', sub:'outside · own box by the OBD port',
+      pins:[{ at:[330, 690, 'r', 'USB-C', COL.usb] }, { at:[185, 730, 'b', 'CAN in', COL.canh] }] },
+    { id:'obd', x:40, y:800, w:290, h:200, title:'OBD2 port', sub:'outside · data only',
+      draw(g, p) { obdFace(g, p.x + 45, p.y + 90, { 5:COL.sgnd, 6:COL.canh, 14:COL.canl }); },
+      pins:[{ at:[185, 800, 't', '', COL.canh] }] },
+  ],
+  wires:[
+    { id:'aon', c:COL.v12, pts:[[290, 205], [430, 205]] },
+    { id:'aon2', c:COL.v12, pts:[[590, 185], [650, 185]] },
+    { id:'aon3', c:COL.v12, pts:[[590, 225], [650, 225]] },
+    { id:'acc', c:COL.v12, dash:'9 6', pts:[[290, 335], [430, 335]] },
+    { id:'acc2', c:COL.v12, dash:'9 6', pts:[[590, 320], [650, 320]] },
+    { id:'acc3', c:COL.v12, dash:'9 6', pts:[[590, 360], [620, 360], [620, 510], [650, 510]] },
+    { id:'sw', c:COL.v12, pts:[[880, 185], [940, 185]] },
+    { id:'g1', c:COL.pgnd, pts:[[970, 370], [970, 690]] },
+    { id:'g2', c:COL.pgnd, pts:[[880, 395], [1010, 395], [1010, 690]] },
+    { id:'g3', c:COL.pgnd, pts:[[880, 425], [1050, 425], [1050, 690]] },
+    { id:'g4', c:COL.pgnd, pts:[[760, 670], [760, 750], [930, 750]] },
+    { id:'gout', c:COL.pgnd, pts:[[1020, 810], [1020, 935]], gnd:[[1020, 935]] },
+    { id:'usb1', c:COL.v5, pts:[[1110, 320], [1240, 320]] },
+    { id:'usb2', c:COL.v5, pts:[[1110, 200], [1190, 200], [1190, 140], [1240, 140]] },
+    { id:'usb3', c:COL.v5, pts:[[1110, 240], [1210, 240], [1210, 740], [1250, 740]] },
+    { id:'sig', c:COL.sig, pts:[[880, 510], [1240, 510]] },
+    { id:'sgnd', c:COL.lgnd, pts:[[880, 560], [1240, 560]] },
+    { id:'dsi', c:COL.dsi, width:6, pts:[[1500, 260], [1500, 210]] },
+    { id:'hubd', c:COL.usb, pts:[[1330, 650], [1330, 700]] },
+    { id:'gpsw', c:COL.gps, width:5, pts:[[1500, 650], [1500, 700]] },
+    { id:'canusb', c:COL.usb, pts:[[330, 690], [350, 690], [350, 1020], [1225, 1020], [1225, 610], [1240, 610]], label:[790, 1020, 'USB data ~1.5 m (not through the box)'] },
+    { id:'can', c:COL.canh, width:5, pts:[[185, 800], [185, 730]], label:[185, 768, 'CAN-H · CAN-L · GND (6, 14, 5)'] },
+  ],
+  notes:[
+    { x:40, y:36, text:'Blue dashed outline = inside the power box. Grey circles = holes with grommets (H1–H5). Everything else stays outside.', size:13, c:'#333', b:1 },
+    { x:1048, y:960, text:'chassis ground bolt', c:'#111', b:1 },
+    { x:1250, y:840, text:'→ 3 cameras', c:'#666' },
+    { x:1430, y:840, text:'6 wires to Pi pins 1, 6, 8, 10, 15, 16', c:'#666' },
+  ],
+};
+
+// ---------- drawing 2: top view to scale (5 px per mm) ----------
+const OX = 80, OY = 90, OW = 740, OH = 480, WALL = 12;
+const L = {
+  w:930, h:640, stages:[1], noBadges:true, tips:T,
+  parts:[
+    { id:'pbox', x:OX, y:OY, w:OW, h:OH, fill:'#adb5bd', title:'Box X5, top view (lid off)', sub:'outside 148 × 96 mm · inside ≈ 143 × 91 mm', ty:-30,
+      draw(g) {
+        el('rect', { x:OX + WALL, y:OY + WALL, width:OW - 2 * WALL, height:OH - 2 * WALL, rx:4, fill:'#fff', stroke:'#868e96' }, g);
+        for (const [cx, cy] of [[OX + 24, OY + 24], [OX + OW - 24, OY + 24], [OX + 24, OY + OH - 24], [OX + OW - 24, OY + OH - 24]])
+          el('circle', { cx, cy, r:9, fill:'#ced4da', stroke:'#868e96' }, g);
+        for (const [n, x, y] of [['H3', OX + 6, 250], ['H1', OX + 6, 388], ['H2', OX + 6, 496], ['H4', OX + OW - 6, 217], ['H5', OX + OW - 6, 440]])
+          grommet(g, x, y, n, x < 400 ? x - 30 : x + 32, y - 14);
+        el('text', { x:OX + OW / 2, y:OY + OH + 30, 'text-anchor':'middle', 'font-size':12, fill:'#555' }, g, '← 148 mm →');
+        el('text', { x:OX + OW / 2, y:OY + OH + 48, 'text-anchor':'middle', 'font-size':11.5, fill:'#666' }, g, 'corner circles = lid screw posts: keep parts clear of them');
+      } },
+    { id:'cv', x:107, y:117, w:350, h:200, title:'XY-3606T converter', sub:'70 × 40 × 30 mm · USB end →' },
+    { id:'plugs', x:462, y:137, w:170, h:160, title:'USB plugs', sub:'≈ 35 mm, keep clear' },
+    { id:'wc', x:300, y:208, w:150, h:101, title:'Wago C', sub:'5-way, on the converter' },
+    { id:'wa', x:107, y:342, w:101, h:93, title:'Wago A', sub:'3-way' },
+    { id:'wb', x:107, y:450, w:101, h:93, title:'Wago B', sub:'3-way' },
+    { id:'rl', x:223, y:342, w:310, h:190, title:'Delay-off relay', sub:'62 × 38 × 17 mm · display up' },
+    { id:'op', x:548, y:362, w:250, h:150, title:'PC817 board', sub:'≈ 50 × 30 mm (measure)' },
+  ],
+  wires:[
+    { id:'gout', c:COL.pgnd, pts:[[300, 250], [40, 250]], label:[52, 236, 'ground out'] },
+    { id:'aon', c:COL.v12, pts:[[20, 388], [107, 388]], label:[52, 374, 'always-on'] },
+    { id:'acc', c:COL.v12, dash:'9 6', pts:[[20, 496], [107, 496]], label:[52, 482, 'ACC'] },
+    { id:'usbs', c:COL.v5, width:6, pts:[[632, 217], [910, 217]], label:[868, 203, '3 × USB'] },
+    { id:'sigpair', c:COL.sig, pts:[[798, 440], [910, 440]], label:[868, 426, 'to Pi 5, 9'] },
+  ],
+  notes:[
+    { x:OX + OW + 14, y:OY + OH / 2, text:'96 mm', c:'#555' },
+  ],
+};
+
+// ---------- tables ----------
+const IN = [
+  ['XY-3606T converter', '70 × 40 × 30', '12 V → 5.2 V; USB to Pi, screen, hub', 'VHB tape; USB end towards H4'],
+  ['Delay-off relay', '62 × 38 × 17', 'Lets power through only with the key on, plus 90 s', 'Plastic standoffs or foam tape; display up'],
+  ['PC817 optocoupler board', '≈ 50 × 30', 'Tells the Pi the key went off', 'Foam tape; OUT1 / GND side towards H5'],
+  ['Wago A (221-413, 3-way)', '20 × 19 × 8', 'Always-on → relay COM + DC+', 'Foam tape next to the relay'],
+  ['Wago B (221-413, 3-way)', '20 × 19 × 8', 'ACC → relay Trigger + opto IN1', 'Foam tape next to the relay'],
+  ['Wago C (221-415, 5-way) <b>new item</b>', '20 × 30 × 8', '4 grounds → 1 wire to the bolt', 'VHB on top of the converter'],
+];
+const OUT = [
+  ['Fuse box + add-a-fuses', 'Driver side, under the dash', 'Part of the car', 'H1 always-on, H2 ACC'],
+  ['Chassis ground bolt', 'Bare metal near the box', 'Car body', 'H3, one ring terminal'],
+  ['Raspberry Pi 4', 'Near the box; Stage 2: on the back of the screen', 'Gets hot, needs its fan case and air; doesn’t fit with the converter', 'H4 USB power, H5 shutdown pair'],
+  ['DFRobot screen (Stage 2)', 'Dash', 'It’s the display', 'H4 USB power'],
+  ['Powered USB hub (Stage 3)', 'Near the Pi', 'Space and heat', 'H4 USB power'],
+  ['BN-880 GPS + compass', 'Top of the dash, own small box', 'Needs the sky; 12 V wires disturb the compass', '<i>Not connected to the box</i> (6 wires to the Pi)'],
+  ['ESP32 + SN65HVD230', 'Own small box, next to the OBD port', 'Keeps the CAN wires short', '<i>Not connected to the box</i> (USB to the Pi)'],
+  ['OBD2 port', 'Under the dash', 'Part of the car', '<i>Not connected to the box</i> (CAN wires only)'],
+];
+const HOLESTAB = [
+  ['H1', 'left', 'Always-on 12 V in, 18 AWG red', '6 mm'],
+  ['H2', 'left', 'ACC 12 V in, thin red', '6 mm'],
+  ['H3', 'left', 'Ground out, 18 AWG black', '6 mm (or one 10 mm hole for H1–H3)'],
+  ['H4', 'right', 'Up to 3 USB cables (Pi, screen, hub)', '≈ 16 mm: pass the USB-C ends through first'],
+  ['H5', 'right', 'OUT1 + GND to Pi pins 5 and 9 (2 thin wires)', '5 mm'],
+];
+const CLOSE = [
+  'Relay set at home: mode <b>P-4</b>, <b>OP = 090</b>, sleep mode on.',
+  'Every screw terminal tight and tug-tested; every Wago lever closed, no bare copper showing.',
+  'Checks <b>10</b> (relay timing), <b>11</b> (converter 5.1–5.3 V) and <b>12a–b</b> (opto isolation and switching) passed.',
+  'A zip tie on each wire just inside its hole (strain relief).',
+  '4–6 small vent holes (about 4 mm) in the side walls, not in the lid.',
+  'Nothing touches the corner screw posts; the lid closes without pressing on a part or wire.',
+  'Label the lid: “12 V · fuses #13 (5 A) and #5”.',
+  'Mount it behind or below the glovebox with VHB tape or zip ties: not in the upper dash (passenger airbag), not where the glovebox moves.',
+];
+const row = r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`;
+document.getElementById('tin').innerHTML = '<tr><th>Part</th><th>Size (mm)</th><th>Job</th><th>Fixed how</th></tr>' + IN.map(row).join('');
+document.getElementById('tout').innerHTML = '<tr><th>Part</th><th>Where</th><th>Why not in the box</th><th>Link to the box</th></tr>' + OUT.map(row).join('');
+document.getElementById('tholes').innerHTML = '<tr><th>Hole</th><th>Wall</th><th>What passes</th><th>Size</th></tr>' + HOLESTAB.map(row).join('');
+document.getElementById('close').innerHTML = CLOSE.map(x => `<li>${x}</li>`).join('');
+
+function render() {
+  document.getElementById('legend').innerHTML = legendHTML();
+  drawDiagram(document.getElementById('dia'), D, 1);
+  drawDiagram(document.getElementById('lay'), L, 1);
+}
+setupTheme(render);
+render();
+</script>
+</body>
+</html>

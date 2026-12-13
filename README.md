@@ -254,8 +254,8 @@ first closes the current clip and unmounts the SSD, then shuts down, all within 
 ---
 
 **Visual layout:** open `docs/wiring-layout.html` in a browser to see where every part goes on the
-Xpander's dashboard (permanent install and capture session). It needs the dashboard photo saved
-as `docs/xpander-dash.png` (kept out of git; it's a CarGuide.ph photo).
+Xpander's dashboard (permanent install and capture session). The page includes a schematic
+dashboard illustration; component locations are approximate.
 
 **Wiring diagrams** (open in a browser; hover over any wire or part for a detailed explanation; each has a full pin-to-pin connection table, fuses and checks):
 - `docs/capture-diagram.html`: the temporary capture rig, with a desk-test / in-the-car toggle (Phases 2, 3, 5).

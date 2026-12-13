@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="682" viewBox="0 0 1024 682">
+  <defs>
+    <linearGradient id="glass" x2="0" y2="1">
+      <stop stop-color="#8198a5"/>
+      <stop offset="1" stop-color="#b9c5c6"/>
+    </linearGradient>
+    <linearGradient id="dash" x2="0" y2="1">
+      <stop stop-color="#464b4c"/>
+      <stop offset="1" stop-color="#171b1e"/>
+    </linearGradient>
+    <linearGradient id="seat" x2="1" y2="1">
+      <stop stop-color="#30383b"/>
+      <stop offset="1" stop-color="#111619"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="682" fill="#14191c"/>
+  <path d="M66 74Q512 26 958 74L1000 330Q760 354 512 350Q264 354 24 330Z" fill="url(#glass)"/>
+  <path d="M65 74L24 330 78 342 133 69ZM959 74L1000 330 946 342 891 69Z" fill="#252c30"/>
+  <path d="M80 302Q280 274 512 286Q746 274 944 302L1000 358Q766 385 512 375Q258 385 24 358Z" fill="#33393b" stroke="#151a1d" stroke-width="8"/>
+  <path d="M24 358Q251 385 512 375Q779 385 1000 358L1024 551Q770 592 512 578Q246 592 0 551Z" fill="url(#dash)" stroke="#111619" stroke-width="8"/>
+
+  <g fill="#202629" stroke="#0d1113" stroke-width="8">
+    <path d="M118 394Q181 367 252 386L269 474Q195 490 119 465Z"/>
+    <path d="M738 383Q835 364 918 397L907 470Q825 490 744 466Z"/>
+    <path d="M411 386Q512 370 613 386L625 481Q516 497 399 481Z"/>
+  </g>
+  <g fill="#697174" opacity=".8">
+    <path d="M145 409Q191 392 236 404L242 416Q193 405 146 422Z"/>
+    <path d="M767 404Q821 388 884 410L880 423Q820 404 765 419Z"/>
+    <rect x="432" y="397" width="160" height="8" rx="4"/>
+  </g>
+
+  <path d="M303 382Q356 368 403 385L394 465Q349 480 302 461Z" fill="#101518" stroke="#747b7c" stroke-width="5"/>
+  <g fill="#495256" stroke="#899194" stroke-width="3">
+    <path d="M317 397Q347 386 376 397L372 433Q345 443 316 432Z"/>
+    <path d="M325 441L366 441 374 455 321 455Z"/>
+  </g>
+  <circle cx="348" cy="416" r="13" fill="#151a1c" stroke="#a5acad" stroke-width="3"/>
+
+  <rect x="438" y="411" width="140" height="73" rx="7" fill="#161c20" stroke="#7d8587" stroke-width="4"/>
+  <rect x="450" y="422" width="116" height="49" rx="3" fill="#28343a"/>
+  <circle cx="446" cy="493" r="8" fill="#899092"/>
+  <circle cx="570" cy="493" r="8" fill="#899092"/>
+  <path d="M457 505H559M471 516H545" stroke="#747b7d" stroke-width="5" stroke-linecap="round"/>
+
+  <path d="M33 463Q169 485 296 470L286 541Q160 556 26 534ZM729 470Q868 484 993 463L998 534Q866 556 738 541Z" fill="#252b2e" stroke="#101518" stroke-width="5"/>
+  <path d="M55 486L272 490M754 490L970 486" stroke="#646b6d" stroke-width="3" opacity=".8"/>
+  <path d="M0 548Q236 582 512 571Q788 582 1024 548L1024 682H0Z" fill="url(#seat)"/>
+  <path d="M398 494Q512 510 628 494L687 682H335Z" fill="#202628" stroke="#0e1214" stroke-width="8"/>
+  <path d="M430 526H592L615 583H408Z" fill="#363d40" stroke="#101416" stroke-width="5"/>
+  <path d="M459 540H563M451 553H571" stroke="#858b8c" stroke-width="4" stroke-linecap="round"/>
+  <path d="M76 622Q203 574 326 622L347 682H34ZM948 622Q821 574 698 622L677 682H990Z" fill="#1a2023"/>
+
+  <g fill="none" stroke="#858d8f" stroke-width="5" opacity=".75">
+    <path d="M55 355Q512 389 969 355"/>
+    <path d="M72 571Q512 603 952 571"/>
+  </g>
+  <text x="512" y="654" fill="#aeb7b9" font-family="system-ui,sans-serif" font-size="16" text-anchor="middle" opacity=".8">SCHEMATIC DASHBOARD VIEW · NOT TO SCALE</text>
+</svg>

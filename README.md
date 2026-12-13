@@ -30,7 +30,8 @@ Tick them off in the [Order checklist](#order-checklist).
 
 ### Phase 2: Prepare at home (about 1–2 hours, no car)
 1. **Solder the module:** the 6 header pins on the SN65HVD230, plus the **3V3–CTX bridge** on the
-   back. Multimeter: 3V3 to CTX beeps; CANH to CANL reads about 120 Ω (that's R2).
+   back, and **remove R2** ([Termination](#termination-the-modules-r2)). Multimeter: 3V3 to CTX
+   beeps; CANH to CANL reads about 120 Ω before removing R2 and no longer 120 Ω after.
    New to the multimeter? See the [Multimeter guide](#multimeter-guide) (checks 1–2).
 2. **Flash the ESP32** from the PC with Arduino IDE ([Setup 1](#1-flash-the-esp32-once-from-the-pc)).
    The Serial Monitor shows `ready` and a status line every second.
@@ -87,7 +88,7 @@ wire) and shown in place on `docs/wiring-layout.html` (where everything goes):
 | **Stage 2** | DFRobot 8.8″ screen + the dashboard | Step 3 below |
 | **Stage 3** | Dashcam: SSD, powered hub, 3 cameras | [Dashcam](#stage-3-dashcam-front-rear-cabin-much-later) |
 
-1. **Remove R2** from the module ([Termination](#termination-the-modules-r2)), now that it stays connected.
+1. **R2 stays off** the module ([Termination](#termination-the-modules-r2)): removed in Phase 2.
 2. **ESP32 firmware:** reads only the door, lock and lamp bits and sends them to the Pi over USB.
 3. **Dashboard on the Pi** (Stage 2): shows those states (each door, turn signals, headlights, high
    beam) on the 8.8″ screen.
@@ -163,7 +164,12 @@ moving (above about 5–10 km/h). The BN-880's compass chip knows it even when p
 or crawling in traffic, so the HUD's arrow is right as soon as the car starts.
 - **Why pins 15 / 16, not the usual I²C pins 3 / 5:** pin 5 (GPIO3) is the shutdown signal from the
   optocoupler, and it has to stay there: it's the only pin that can wake a halted Pi. The Pi 4 has
-  spare I²C buses; bus 6 uses pins 15 and 16. No resistors needed (the BN-880 has its own pull-ups).
+  spare I²C buses; bus 6 uses pins 15 and 16.
+- **Pull-ups:** pins 15 / 16 have no pull-up resistors on the Pi, so they must come from the
+  BN-880 (most compass boards have them). Check: BN-880 powered from pins 1 and 6, SDA / SCL not
+  yet on the Pi, meter on DC V: SDA and SCL to GND read about **3.3 V** → pull-ups present. If they
+  read 0 V, add a **4.7 kΩ** resistor from each to pin 1 (3.3 V). Nothing can exceed 3.3 V either
+  way, because the BN-880 runs on 3.3 V.
 - **Pi setup:** add `dtoverlay=i2c6` to `/boot/firmware/config.txt`, then `i2cdetect -y 6` shows
   **0x0D** (QMC5883L chip, newer boards) or **0x1E** (HMC5883L, older boards): that picks the driver.
 - **Accuracy in a car:** the steel body and wiring bend the magnetic field, so a raw reading can be
@@ -457,12 +463,11 @@ pins. It's marked **"121"**, the resistor code for 12 × 10¹ = **120 Ω**, and 
 - Plugged into the car, R2 becomes a **third** terminator and the bus drops to about **40 Ω**. The
   signal gets a little weaker and every module in the car works slightly harder to drive it.
 
-**OK now, remove it later**
-- **Capture session** (about 30 minutes, listen-only, right at the OBD port): the bus usually copes
-  fine with the extra load and the ESP32 sends nothing. Low risk; if anything misbehaves, unplug.
-- **Permanent install** (connected every drive, for years): don't leave a permanent extra load on the
-  car's network. Rarely it can cause communication errors, which may show up as warning lights.
-  **Remove R2** then.
+**Remove it before the module goes near the car** (capture and permanent install)
+- 40 Ω is below the load CAN transceivers are designed to drive. A short listen-only capture often
+  copes, but it can cause communication errors, which may show up as warning lights or stored fault
+  codes. Since protecting the car comes first, R2 comes off in Phase 2, before the first capture.
+- The ESP32 never needs it: it only listens, and the car's two terminators are all the bus needs.
 
 **Checking and removing it**
 - **Check R2:** nothing connected, multimeter on Ω, measure the module's CANH to CANL. About
@@ -565,7 +570,7 @@ Wiring (as in the relay's own "sharing one power supply" diagram):
 Always-on slot ─ add-a-fuse #1 ─┬─> relay DC+ 
                                 └─> relay COM ── relay NO ──> XY-3606T VIN+
 ACC slot ─ add-a-fuse #2 ───────┬─> relay trigger (+)
-                                └─> optocoupler IN1 ──> Pi GPIO (gpio-shutdown overlay)
+                                └─> optocoupler IN1 ──> OUT1 ──> Pi pin 5 (GPIO3), GND ──> pin 9
 Chassis ground ──> relay GND, GND_T, optocoupler G, XY-3606T VIN−
 ```
 
@@ -573,8 +578,20 @@ Chassis ground ──> relay GND, GND_T, optocoupler G, XY-3606T VIN−
 - **Ignition off:** the optocoupler tells the Pi, the Pi shuts down cleanly (and, with the
   dashcam, closes the current clip first); 90 s later the relay cuts the power.
 - **Settings:** mode **P-4**, **OP = 090** (seconds), sleep mode on. Ignore its Micro USB port.
-- **Optocoupler output** side is powered from the Pi's **3.3 V**, so the Pi pin never sees more.
-  Check the jumper settings on the board before connecting it to the Pi.
+- **Optocoupler output:** OUT1 → Pi **pin 5** (GPIO3), output GND → Pi **pin 9**. The output side's
+  **VCC is not connected**: OUT1 is a transistor that can only connect pin 5 to ground, and the
+  Pi's own built-in 1.8 kΩ pull-up on GPIO3 supplies the HIGH. No wire from this board carries any
+  voltage to the Pi.
+  - **Key on** → LED lit → OUT1 pulls pin 5 **LOW**. **Key off** → pin 5 goes **HIGH**.
+  - **Shutdown:** a small script shuts the Pi down once pin 5 has stayed HIGH for **10 s**. Not the
+    instant `gpio-shutdown` overlay: on many cars ACC drops for a moment while the engine cranks.
+  - **Wake:** a halted Pi 4 wakes when GPIO3 is pulled LOW, so turning the key back on during the
+    90 s countdown starts it again. That's why the signal is LOW for "key on".
+  - **Input side:** terminal names differ between boards. *IN1 + G*: ACC → IN1, chassis → G.
+    *VCC + GND + IN1*: ACC → VCC, IN1 → chassis ground. Either way channel 1's LED lights with the key on.
+  - **Isolation check before it touches the Pi** (meter on beep): input-side ground to output-side
+    ground must **not** beep. With 12 V on the input, OUT1 to output GND beeps; without, silent.
+  - Don't enable "I2C" in `raspi-config`: that's bus 1, which uses pin 5. The compass uses bus 6.
 - **Standby drain:** about 20 mA (≈0.5 Ah/day): fine for normal use; matters only if the car sits
   for more than ~2 weeks.
 - Mount the relay with a little airflow (its onboard 5 V regulator gets warm).
@@ -608,8 +625,10 @@ Chassis ground ──> relay GND, GND_T, optocoupler G, XY-3606T VIN−
 **1. CTX bridge** (after soldering), on **beep**:
 - Touch the module's **3V3** pin and **CTX** pin. ✅ **Beeps.**
 
-**2. R2** (optional), on **Ω**:
-- Touch **CANH** and **CANL**. ✅ About **120 Ω** (115–125 is fine).
+**2. R2**, on **Ω**:
+- Touch **CANH** and **CANL**. Before removing R2: about **120 Ω** (115–125). ✅ **After removing
+  it: no longer 120 Ω** (very high, or tens of kΩ through the chip). That's the state it must be in
+  before it goes near the car.
 
 **3. Identify the OBD cable wires**, on **beep**:
 - One probe on a **metal pin inside the OBD plug**, the other on the **bare end of a wire**. When it

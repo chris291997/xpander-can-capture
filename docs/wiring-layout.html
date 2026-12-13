@@ -80,7 +80,7 @@
         <!-- 12 V: always-on add-a-fuse (power) and ACC add-a-fuse (key-on signal) -> across under dash -> relay + opto behind glovebox -->
         <path class="wire hidden" stroke="var(--v12)" d="M150 500 C 190 540, 250 560, 330 565 L 470 568 C 560 570, 600 545, 650 500 L 690 478"/>
         <path class="wire hidden" stroke="var(--v12)" stroke-width="2" d="M160 512 C 200 552, 260 574, 330 577 L 470 580 C 565 582, 612 556, 662 510 L 700 488"/>
-        <!-- shutdown signal: opto -> Pi pins 17, 5, 9 -->
+        <!-- shutdown signal: opto -> Pi pins 5, 9 -->
         <path class="wire hidden" stroke="var(--sig)" stroke-width="3" d="M690 452 L 682 434"/>
         <!-- ground: converter -> chassis bolt -->
         <path class="wire hidden" stroke="var(--gnd)" d="M760 478 L 800 500"/>
@@ -169,7 +169,7 @@
       <ol>
         <li><b>DFRobot 8.8″ bar screen</b><span>On the brown passenger-side dash panel, right of the head unit: visible to the driver, doesn't block the windscreen. About 22 × 6 cm.</span></li>
         <li><b>Raspberry Pi 4B, bolted to the back of the screen</b><span>So the flat DSI ribbon stays a few cm long and hidden. Needs ventilation (the dash gets hot).</span></li>
-        <li><b>XY-3606T converter + delay-off relay + PC817 optocoupler</b><span>Together behind the glovebox, close to the Pi, so the 5 V runs are short. The relay switches the converter's 12 V and keeps it on 90 s after the key goes off; the opto sends the key-off signal to the Pi (pins 17, 5, 9). Give the relay a little airflow.</span></li>
+        <li><b>XY-3606T converter + delay-off relay + PC817 optocoupler</b><span>Together behind the glovebox, close to the Pi, so the 5 V runs are short. The relay switches the converter's 12 V and keeps it on 90 s after the key goes off; the opto sends the key-off signal to the Pi (pins 5, 9). Give the relay a little airflow.</span></li>
         <li><b>Interior fuse box: two add-a-fuses</b><span>Driver side, lower dash panel (check the owner's manual for the exact spot). Always-on slot, 5 A: the power, through the relay. ACC slot, 2 A: only the key-on signal to the relay and the opto.</span></li>
         <li><b>OBD port</b><span>Under the dash, driver side. Only CAN-H, CAN-L and ground are used. No power is taken from it in this setup.</span></li>
         <li><b>ESP32 + SN65HVD230</b><span>Next to the OBD port, in a small box, zip-tied. R2 removed. Its USB cable goes to the Pi.</span></li>
@@ -208,7 +208,7 @@
       <svg viewBox="0 0 36 10"><line x1="2" y1="5" x2="34" y2="5" stroke="var(--usb)" stroke-width="4"/></svg><span>USB data (ESP32 → Pi)</span>
       <svg viewBox="0 0 36 10"><line x1="2" y1="5" x2="34" y2="5" stroke="var(--can)" stroke-width="4"/></svg><span>CAN-H / CAN-L (short)</span>
       <svg viewBox="0 0 36 10"><line x1="2" y1="5" x2="34" y2="5" stroke="var(--gps)" stroke-width="4"/></svg><span>GPS + compass (6 wires to the Pi's pins)</span>
-      <svg viewBox="0 0 36 10"><line x1="2" y1="5" x2="34" y2="5" stroke="var(--sig)" stroke-width="4"/></svg><span>Shutdown signal (opto → Pi pins 17, 5, 9)</span>
+      <svg viewBox="0 0 36 10"><line x1="2" y1="5" x2="34" y2="5" stroke="var(--sig)" stroke-width="4"/></svg><span>Shutdown signal (opto → Pi pins 5, 9)</span>
       <svg viewBox="0 0 36 10"><line x1="2" y1="5" x2="34" y2="5" stroke="#ddd" stroke-width="4" stroke-dasharray="7 5"/></svg><span>Dashed = hidden behind trim</span>
     </div>
     <p class="note">Positions of the fuse box and OBD port are approximate: confirm them in the owner's manual or by looking under the dash. Photo: CarGuide.ph, for personal reference only.</p>
@@ -219,7 +219,7 @@
   const TAGS = {
     permanent: [
       ['12 V · always-on 5 A (power) + ACC 2 A (key-on signal) → relay + opto', '--v12', 300, 496, 380, 566],
-      ['Shutdown signal · opto → Pi pins 17, 5, 9', '--sig', 540, 340, 686, 443],
+      ['Shutdown signal · opto → Pi pins 5, 9', '--sig', 540, 340, 686, 443],
       ['USB cable · ESP32 → Pi (about 1.5 m)', '--usb', 520, 630, 520, 586],
       ['Ground · converter IN− → chassis bolt', '--gnd', 872, 560, 792, 496],
       ['5 V USB-C → Pi', '--v5', 560, 478, 702, 440],

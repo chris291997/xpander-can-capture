@@ -3,7 +3,7 @@
 const NS = 'http://www.w3.org/2000/svg';
 const COL = {
   v12:'#d62828', pgnd:'#e07b00', v5:'#8e44ad', canh:'#2a9d48', canl:'#2a9d48', sgnd:'#3a9ad9',
-  v33:'#d6336c', lgnd:'#6c757d', sig:'#c99000', usb:'#1f6feb', gps:'#0a9396', dsi:'#343a40', off:'#adb5bd',
+  v33:'#d6336c', lgnd:'#6c757d', sig:'#c99000', usb:'#1f6feb', gps:'#0a9396', i2c:'#8d6e63', dsi:'#343a40', off:'#adb5bd',
 };
 const FUSECOL = { '2 A':'#9aa3ad', '3 A':'#8e44ad', '5 A':'#d2b48c' };
 
@@ -13,7 +13,7 @@ const DARK = {
   '#fff':'#161b22', '#111':'#e6edf3', '#222':'#8b949e', '#333':'#c9d1d9', '#555':'#9da7b3', '#666':'#9da7b3',
   '#888':'#7d8590', '#868e96':'#7d8590', '#999':'#7d8590', '#495057':'#8b949e', '#adb5bd':'#6e7681', '#ced4da':'#3d444d',
   '#f1f3f5':'#21262d', '#1e1e1e':'#010409', '#eef8f0':'#132a1b', '#f3f8ff':'#131d2b', '#fff3e0':'#2d2214',
-  '#343a40':'#9198a1', '#6c757d':'#a2abb5', '#1f6feb':'#4493f8', '#d62828':'#f0524f', '#8e44ad':'#b07fd6', '#0a9396':'#21b8bb',
+  '#343a40':'#9198a1', '#6c757d':'#a2abb5', '#1f6feb':'#4493f8', '#d62828':'#f0524f', '#8e44ad':'#b07fd6', '#0a9396':'#21b8bb', '#8d6e63':'#c4a597',
 };
 const isDark = () => document.documentElement.dataset.theme === 'dark';
 const themed = v => (isDark() && DARK[v]) || v;
@@ -218,7 +218,7 @@ function drawDiagram(svg, M, stage) {
 function legendHTML() {
   const L = [['+12 V (always-on / switched)', COL.v12], ['ACC 12 V (on with the key)', COL.v12, '9 6'], ['Chassis ground', COL.pgnd],
              ['5 V USB power', COL.v5], ['CAN-H', COL.canh], ['CAN-L', COL.canl, '7 5'], ['Signal ground (OBD pin 5)', COL.sgnd],
-             ['3.3 V', COL.v33], ['Logic ground', COL.lgnd], ['Data / signal', COL.sig], ['USB data', COL.usb], ['GPS serial', COL.gps], ['DSI ribbon', COL.dsi]];
+             ['3.3 V', COL.v33], ['Logic ground', COL.lgnd], ['Data / signal', COL.sig], ['USB data', COL.usb], ['GPS serial', COL.gps], ['Compass I²C', COL.i2c], ['DSI ribbon', COL.dsi]];
   return L.map(([t, c, d]) => `<span><svg width="34" height="10"><line x1="2" y1="5" x2="32" y2="5" stroke="${themed(c)}" stroke-width="4" ${d ? `stroke-dasharray="${d}"` : ''}/></svg>${t}</span>`).join('')
     + `<span><svg width="22" height="22"><line x1="11" y1="2" x2="11" y2="9" stroke="${COL.pgnd}" stroke-width="3"/><line x1="3" y1="10" x2="19" y2="10" stroke="${COL.pgnd}" stroke-width="3"/><line x1="6" y1="15" x2="16" y2="15" stroke="${COL.pgnd}" stroke-width="3"/><line x1="9" y1="20" x2="13" y2="20" stroke="${COL.pgnd}" stroke-width="3"/></svg>Chassis ground: every one goes to the same bolt</span>`
     + `<span><svg width="30" height="16"><path d="M1 12 L9 12 A6 6 0 0 1 21 12 L29 12" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>Wires cross, not connected</span>`

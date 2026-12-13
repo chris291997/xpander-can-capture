@@ -48,7 +48,7 @@
 <script>
 const S123 = [1, 2, 3], S23 = [2, 3], S3 = [3], S12 = [1, 2];
 const STAGES = [
-  { n:1, name:'Stage 1 · Pi + CAN reader + GPS + safe shutdown' },
+  { n:1, name:'Stage 1 · Pi + CAN reader + GPS / compass + safe shutdown' },
   { n:2, name:'Stage 2 · + DFRobot screen' },
   { n:3, name:'Stage 3 · complete (dashcam)' },
 ];
@@ -103,9 +103,9 @@ const M = {
 
     { id:'pi', st:S123, x:880, y:420, w:340, h:520, title:'Raspberry Pi 4B', sub:'SD card read-only (overlay file system)', ty:52, fill:'#eef8f0',
       draw(g, p, s) {
-        const used = { 1:COL.v33, 5:COL.sig, 6:COL.lgnd, 8:COL.gps, 9:COL.lgnd, 10:COL.gps, 17:COL.v33 };
+        const used = { 1:COL.v33, 5:COL.sig, 6:COL.lgnd, 8:COL.gps, 9:COL.lgnd, 10:COL.gps, 15:COL.i2c, 16:COL.i2c, 17:COL.v33 };
         piHeader(g, HX, HY, used);
-        el('text', { x:HX + 15, y:HY + 10 * 26 + 6, 'text-anchor':'middle', 'font-size':10.5, fill:'#555' }, g, 'GPIO header, pins 1–20');
+        el('text', { x:HX + 15, y:HY + 10 * 26 + 25, 'text-anchor':'middle', 'font-size':10.5, fill:'#555' }, g, 'GPIO header, pins 1–20');
       },
       pins:[{ at:[940, 420, 't', 'USB-C power', COL.v5] }, { st:S23, at:[1160, 420, 't', 'DSI', COL.dsi] },
             { st:S3, at:[1220, 880, 'r', 'USB 3 (blue)', COL.usb] },
@@ -116,9 +116,8 @@ const M = {
                    el('text', { x:p.x + 218, y:p.y + 116, 'text-anchor':'middle', 'font-size':12, 'font-weight':700, fill:'#4fa3ff' }, g, '1920 × 480'); },
       pins:[{ at:[1300, 110, 'l', 'power (USB-C)', COL.v5] }, { at:[1300, 170, 'l', 'DSI', COL.dsi] }] },
 
-    { id:'gps', st:S123, x:1330, y:600, w:210, h:200, title:'BN-880 GPS', sub:'dash top, sticker up', ty:48,
-      draw(g, p) { el('text', { x:p.x + 14, y:p.y + 184, 'font-size':10.5, fill:'#666' }, g, 'SDA, SCL (compass): taped off'); },
-      pins:[{ at:[1330, 620, 'l', 'VCC', COL.v33] }, { at:[1330, 702, 'l', 'GND', COL.lgnd] },
+    { id:'gps', st:S123, x:1330, y:600, w:210, h:215, title:'BN-880 GPS', sub:'+ compass · flat, arrow forward', ty:48,
+      pins:[{ at:[1330, 776, 'l', 'SDA', COL.i2c] }, { at:[1330, 796, 'l', 'SCL', COL.i2c] }, { at:[1330, 620, 'l', 'VCC', COL.v33] }, { at:[1330, 702, 'l', 'GND', COL.lgnd] },
             { at:[1330, 728, 'l', 'RX', COL.gps] }, { at:[1330, 754, 'l', 'TX', COL.gps] }] },
 
     { id:'ssd', st:S3, x:1330, y:840, w:210, h:80, title:'SSD', sub:'ext4 · 1–3 min clips', pins:[{ at:[1330, 880, 'l', '', COL.usb] }] },
@@ -181,6 +180,9 @@ const M = {
     { st:S123, c:COL.lgnd, pts:[[640, 1080], [720, 1080]] },
     { st:S123, c:COL.sig, pts:[[640, 1120], [720, 1120]] },
     { st:S123, c:COL.v33, pts:[[640, 1160], [665, 1160], [665, 1040]], label:[700, 1166, 'bridge'] },
+    // compass (I²C bus 6) to header pins 15 and 16
+    { st:S123, c:COL.i2c, pts:[[1330, 776], [1300, 776], [1300, 906], [1000, 906], [1000, pinXY(15)[1]], [pinXY(15)[0] - 10, pinXY(15)[1]]] },
+    { st:S123, c:COL.i2c, pts:[[1330, 796], [1285, 796], [1285, pinXY(16)[1]], [pinXY(16)[0] + 10, pinXY(16)[1]]] },
   ],
   notes:[
     { st:S123, x:pinXY(1)[0] - 16, y:pinXY(1)[1] + 4, a:'end', text:'pin 1 · 3V3', b:1, c:'#111' },
@@ -189,7 +191,9 @@ const M = {
     { st:S123, x:pinXY(10)[0] + 16, y:754 - 6, text:'10 · RXD', b:1, c:'#111' },
     { st:S123, x:pinXY(5)[0] - 16, y:702 - 6, a:'end', text:'pin 5 · GPIO3', b:1, c:'#111' },
     { st:S123, x:pinXY(9)[0] - 16, y:754 - 6, a:'end', text:'pin 9 · GND', b:1, c:'#111' },
-    { st:S123, x:pinXY(17)[0] - 16, y:858 - 6, a:'end', text:'pin 17 · 3V3', b:1, c:'#111' },
+    { st:S123, x:pinXY(17)[0] - 40, y:858 - 6, a:'end', text:'pin 17 · 3V3', b:1, c:'#111' },
+    { st:S123, x:pinXY(15)[0] - 40, y:pinXY(15)[1] - 6, a:'end', text:'pin 15 · SDA (GPIO22)', b:1, c:'#111' },
+    { st:S123, x:pinXY(16)[0] + 16, y:pinXY(16)[1] - 6, text:'16 · SCL (GPIO23)', b:1, c:'#111' },
     { st:[1], x:1012, y:140, text:'USB 2: screen, from Stage 2', c:'#999' },
     { x:40, y:36, text:'Every orange ground symbol is the same chassis ground bolt (ring terminal on bare metal behind the dash).', size:12.5, c:'#333', b:1 },
   ],
@@ -198,7 +202,7 @@ const M = {
 // ---------- hover explanations ----------
 const WIRE_IDS = ['aon', 'aon', 'sw12', 'accsig', 'accsig', 'gcv', 'grl', 'grl', 'gop', 'p5pi', 'p5scr', 'p5hub', 'dsi',
   'gpsv', 'gpsg', 'gpstx', 'gpsrx', 'opout', 'opgnd', 'opvcc', 'usbesp', 'usbssd', 'usbhub', 'cam1', 'cam2', 'cam3',
-  'canh', 'canl', 'sgnd', 'v33', 'lgnd', 'crx', 'ctx'];
+  'canh', 'canl', 'sgnd', 'v33', 'lgnd', 'crx', 'ctx', 'cmpsda', 'cmpscl'];
 if (WIRE_IDS.length !== M.wires.length) console.error('WIRE_IDS does not match the wire list', WIRE_IDS.length, M.wires.length);
 M.wires.forEach((w, i) => { w.id = WIRE_IDS[i]; });
 
@@ -228,15 +232,15 @@ M.tips = {
     h:'<p>The Pi needs to know when the key turns off, but its GPIO pins only accept 3.3 V; 12 V would destroy them instantly.</p><p>Inside the PC817 is a tiny LED and a light sensor with <b>no electrical connection between them</b>. The car’s 12 V lights the LED; the sensor switches the Pi’s own 3.3 V signal. The car side and the Pi side never touch, so spikes on the car’s wiring can’t reach the Pi.</p><p>When the key goes off, OUT1 changes state and the Pi starts its shutdown.</p>',
     warn:'Before connecting it to the Pi: check the board’s jumpers and measure OUT1. It must never exceed 3.3 V.' },
   pi: s => ({ k:'Part · the computer', t:'Raspberry Pi 4B',
-    facts:[['Power', 'USB-C from converter USB 1'], ['Inputs', 'CAN data (ESP32 on USB 2), GPS (pins 8 / 10), key-off signal (pin 5)'], ['Outputs', (s >= 2 ? 'screen (DSI)' : 'nothing yet: set up over SSH') + (s === 3 ? ', video to the SSD' : '')]],
+    facts:[['Power', 'USB-C from converter USB 1'], ['Inputs', 'CAN data (ESP32 on USB 2), GPS (pins 8 / 10), compass (pins 15 / 16), key-off signal (pin 5)'], ['Outputs', (s >= 2 ? 'screen (DSI)' : 'nothing yet: set up over SSH') + (s === 3 ? ', video to the SSD' : '')]],
     h:'<p>The brain of the HUD. It reads the car’s CAN data (doors, locks, lamps) from the ESP32, its position from the GPS, and draws the dashboard on the screen.</p><p>The <b>GPIO header</b> (the black block with numbered pins) is where small signal wires connect. Coloured pins are used; grey ones are free.</p><p>It always gets to shut down cleanly thanks to the relay, and the SD card also runs <b>read-only</b> (overlay file system) as a second safety net in case power is ever cut unexpectedly.</p>' }),
   scr: { k:'Part · display (Stage 2)', t:'DFRobot 8.8″ bar screen (1920 × 480)',
     facts:[['Video', 'DSI flat ribbon from the Pi'], ['Power', 'USB-C from converter USB 2'], ['Mounting', 'Pi bolted to its back']],
     h:'<p>The wide, short screen that shows the HUD on the dashboard. The Pi sends the picture over the DSI ribbon (the same kind of connector the official Pi touchscreen uses), and the screen gets its power separately from the converter so it doesn’t load the Pi.</p>',
     warn:'Check whether the screen also uses any GPIO header pins for power or touch. The GPS uses pins 1, 6, 8 and 10, and must not clash.' },
   gps: { k:'Part · position (Stage 1)', t:'BN-880 GPS module',
-    facts:[['Where', 'on the dash top, white sticker facing up'], ['Wires', 'VCC, GND, TX, RX to Pi pins 1, 6, 10, 8'], ['Not used', 'SDA, SCL (compass): tape them off']],
-    h:'<p>Receives GPS, GLONASS and BeiDou satellites and tells the Pi where the car is, about 2–5 m accurate. It sends a stream of text lines (NMEA) over a serial link at 9600 baud; <code>gpsd</code> on the Pi reads them.</p><p>Its built-in compass is unreliable in a car (all that metal) so those two wires are left unconnected.</p>',
+    facts:[['Where', 'on the dash top, flat, sticker up, printed arrow pointing forward'], ['GPS wires', 'VCC, GND, TX, RX to Pi pins 1, 6, 10, 8'], ['Compass wires', 'SDA, SCL to Pi pins 15, 16 (I²C bus 6)']],
+    h:'<p>Receives GPS, GLONASS and BeiDou satellites and tells the Pi where the car is, about 2–5 m accurate. It sends a stream of text lines (NMEA) over a serial link at 9600 baud; <code>gpsd</code> on the Pi reads them.</p><p>It also has a <b>compass</b> chip (QMC5883L or HMC5883L) on its SDA / SCL wires. GPS only knows which way the car faces while it’s moving; the compass knows it even when parked or crawling. See the SDA and SCL wires for how it’s used.</p>',
     warn:'Metal blocks GPS. Keep it on top of the dash or under the plastic dash cover; never inside a metal box or the glovebox.' },
   ssd: { k:'Part · storage (Stage 3)', t:'SSD for dashcam video',
     facts:[['Port', 'Pi’s blue USB 3 port (fastest)'], ['Format', 'ext4, clips of 1–3 minutes, .ts files']],
@@ -333,6 +337,15 @@ M.tips = {
     h:'<p>CTX is the transceiver’s “transmit” input. Holding it permanently at 3.3 V means the chip can only ever be silent on the bus: it physically cannot send anything to the car, whatever the software does.</p><p>A short wire or solder bridge on the module from CTX to its own 3V3 pin.</p>' },
 };
 
+Object.assign(M.tips, {
+  cmpsda: { k:'Wire · compass data (I²C)', t:'GPS SDA → Pi pin 15 (GPIO22)',
+    facts:[['Bus', 'I²C bus 6: <code>dtoverlay=i2c6</code>'], ['Carries', 'compass readings (the magnetic field in 3 axes)'], ['Chip', 'QMC5883L (address 0x0D) or HMC5883L (0x1E)']],
+    h:'<p>SDA is the <b>data</b> line of the I²C bus. The Pi asks the compass chip for a reading and the answer comes back on this wire, many times a second.</p><p><b>Why the compass:</b> GPS only knows the direction the car faces while it’s moving (above about 5–10 km/h). The compass knows it even when parked, starting off or crawling in traffic.</p><p><b>Why pins 15 / 16 and not the usual I²C pins 3 / 5:</b> pin 5 (GPIO3) is the shutdown signal, and it must stay there because it’s the only pin that can wake a halted Pi. The Pi 4 has spare I²C buses; bus 6 uses pins 15 and 16.</p><p>No resistors needed: the BN-880 has its own pull-ups.</p>' },
+  cmpscl: { k:'Wire · compass clock (I²C)', t:'GPS SCL → Pi pin 16 (GPIO23)',
+    facts:[['Bus', 'I²C bus 6'], ['Carries', 'the clock: the Pi sets the pace of every exchange']],
+    h:'<p>SCL is the <b>clock</b> line of the I²C bus: the Pi ticks it, and the compass sends or receives one bit per tick on SDA.</p><p><b>Accuracy in a car:</b> the steel body and the wiring bend the magnetic field, so the raw compass can be 10–30° off. Fixes:</p><ul><li><b>Mount it</b> flat and fixed, printed arrow forward, away from speakers and 12 V wires.</li><li><b>Calibrate once</b>: drive slowly in a full circle.</li><li><b>GPS keeps it honest</b>: while driving straight above about 20 km/h the software compares it with the GPS heading and corrects it. The HUD uses the GPS heading when moving, the corrected compass when slow or stopped (about ±5–10°).</li></ul>' },
+});
+
 // ---------- connection table, fuses, notes ----------
 const R = (st, grp, from, to, c, cable, dash) => ({ st, grp, from, to, c, cable, dash });
 const CONN = [
@@ -352,6 +365,8 @@ const CONN = [
   R(S123, 'GPS', 'Pi <b>pin 6</b> (GND)', 'GPS <b>GND</b>', COL.lgnd, ''),
   R(S123, 'GPS', 'Pi <b>pin 8</b> (TXD)', 'GPS <b>RX</b>', COL.gps, 'TX ↔ RX cross over'),
   R(S123, 'GPS', 'Pi <b>pin 10</b> (RXD)', 'GPS <b>TX</b>', COL.gps, ''),
+  R(S123, 'GPS', 'Pi <b>pin 15</b> (GPIO22, I²C-6 SDA)', 'GPS <b>SDA</b> (compass)', COL.i2c, 'same JST → Dupont cable'),
+  R(S123, 'GPS', 'Pi <b>pin 16</b> (GPIO23, I²C-6 SCL)', 'GPS <b>SCL</b> (compass)', COL.i2c, ''),
   R(S123, 'CAN reader', 'OBD <b>pin 6</b> (CAN-H)', 'SN65HVD230 <b>CANH</b>', COL.canh, 'twisted pair with pin 14'),
   R(S123, 'CAN reader', 'OBD <b>pin 14</b> (CAN-L)', 'SN65HVD230 <b>CANL</b>', COL.canl, '', '7 5'),
   R(S123, 'CAN reader', 'OBD <b>pin 5</b> (signal GND)', 'SN65HVD230 <b>GND</b>', COL.sgnd, ''),
@@ -378,10 +393,11 @@ const NOTES = {
      'No screen yet: set up and test over SSH or with a temporary HDMI monitor.',
      '<code>vcgencmd get_throttled</code> → <code>0x0</code> means power is fine.',
      'GPS: <code>raspi-config</code> serial hardware on, login console off; <code>dtoverlay=disable-bt</code>; gpsd at 9600 baud.',
+     'Compass: <code>dtoverlay=i2c6</code>, then <code>i2cdetect -y 6</code> shows 0x0D (QMC5883L) or 0x1E (HMC5883L). Mount flat, arrow forward; calibrate with one slow full circle.',
      'SN65HVD230: R2 removed. OBD pins 4 and 16 are not connected.',
      'Standby drain from the relay: about 20 mA (≈0.5 Ah per day).'],
   2:['Pi bolted to the back of the screen; the DSI ribbon stays short and flat.',
-     'Before wiring, check the screen doesn’t also need GPIO header pins already in use (1, 5, 6, 8, 9, 10, 17).',
+     'Before wiring, check the screen doesn’t also need GPIO header pins already in use (1, 5, 6, 8, 9, 10, 15, 16, 17).',
      'Shutdown works the same: key off → clean shutdown → power cut 90 s later.'],
   3:['On key off the Pi now also closes the current clip and unmounts the SSD before shutting down.',
      'SSD: ext4, 1–3 minute .ts clips, fsck at boot.',

@@ -132,14 +132,14 @@ and can be reused):
 |---|---|---|---|
 | Chip | u-blox M8 | u-blox M8 | u-blox M8 (same) |
 | Antenna | ~18 mm | ~25 mm | **~28 mm, best reception** |
-| Extra | — | — | compass (not used: unreliable in a car) |
+| Extra | — | — | **compass** (used: heading when parked or slow, see below) |
 
 Avoid "NEO-6M" (old, GPS only, often counterfeit) and listings named "NEO-8M" (not a real u-blox
 part name; often relabelled older chips). A genuine NEO-M8N with an external roof antenna is the
 upgrade path if the BN-880 on the dash isn't good enough.
 
 **Wiring to the Pi's pins** (check the labels printed next to the BN-880's connector; cable colours
-vary). Use 4 of its 6 wires:
+vary). All 6 wires are used:
 
 | BN-880 | Raspberry Pi |
 |---|---|
@@ -147,7 +147,8 @@ vary). Use 4 of its 6 wires:
 | GND | Pin 6 (GND) |
 | TX | **Pin 10** (GPIO 15, RX) |
 | RX | **Pin 8** (GPIO 14, TX) |
-| SDA, SCL (compass) | Not connected, tape the ends |
+| SDA (compass) | **Pin 15** (GPIO 22, I²C bus 6 SDA) |
+| SCL (compass) | **Pin 16** (GPIO 23, I²C bus 6 SCL) |
 
 Its cable has small 1.25 mm 6-pin plugs on both ends. Either buy a `1.25mm 6 pin to dupont female`
 cable, or cut one plug off and join the wires to female Dupont jumpers (solder + heat-shrink).
@@ -156,6 +157,23 @@ cable, or cut one plug off and join the wires to female Dupont jumpers (solder +
 login console; add `dtoverlay=disable-bt` to the boot config (on the Pi 4, Bluetooth normally uses
 the good serial port). Then `gpsd` reads it at the default 9600 baud. Later we can raise it to
 10 updates per second for smoother movement.
+
+**Compass (heading when parked or slow).** GPS only knows which way the car faces while it's
+moving (above about 5–10 km/h). The BN-880's compass chip knows it even when parked, starting off
+or crawling in traffic, so the HUD's arrow is right as soon as the car starts.
+- **Why pins 15 / 16, not the usual I²C pins 3 / 5:** pin 5 (GPIO3) is the shutdown signal from the
+  optocoupler, and it has to stay there: it's the only pin that can wake a halted Pi. The Pi 4 has
+  spare I²C buses; bus 6 uses pins 15 and 16. No resistors needed (the BN-880 has its own pull-ups).
+- **Pi setup:** add `dtoverlay=i2c6` to `/boot/firmware/config.txt`, then `i2cdetect -y 6` shows
+  **0x0D** (QMC5883L chip, newer boards) or **0x1E** (HMC5883L, older boards): that picks the driver.
+- **Accuracy in a car:** the steel body and wiring bend the magnetic field, so a raw reading can be
+  10–30° off. Three fixes:
+  1. **Mount it** flat and fixed, printed arrow pointing straight ahead, away from speakers and
+     the 12 V wires.
+  2. **Calibrate once:** drive slowly in a full circle.
+  3. **Let the GPS correct it:** while driving straight above about 20 km/h the GPS heading is very
+     accurate, and the software keeps adjusting the compass against it. The HUD uses the GPS heading
+     above about 10 km/h and the corrected compass below that: about ±5–10° when stopped.
 
 **What to expect:** the **TX** LED blinks when it sends data; **PPS** blinks once a second when it
 has a fix. The first fix takes 30 s–2 min, then a few seconds (backup battery). About 2–5 m

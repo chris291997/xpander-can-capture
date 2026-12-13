@@ -292,6 +292,7 @@ Only the first group is needed now; the rest depend on the capture working.
 **Later: Stage 1 · Pi + CAN reader + GPS + safe shutdown (Phase 6)**
 - [x] XY-3606T converter (9–36 V in, 5.2 V 6 A, 4 USB-A)
 - [x] 2 × short, thick USB-A → USB-C cables (converter → Pi, converter → screen)
+- [ ] USB voltage tester (`USB voltage current tester`, about ₱100): converter output check ([check 11](#permanent-install-checks-stage-1-later)); also handy for the HW-688
 - [x] 2 × add-a-fuse (match the fuse type in the fuse box): one always-on slot, one ACC slot
 - [x] Fuses for them: **5 A** (always-on) and **2 A** (ACC)
 - [x] Delay-off relay, DC 6–30 V, with mode P-4 (relay, not MOSFET; Type-C or Micro USB both fine)

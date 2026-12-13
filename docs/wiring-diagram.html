@@ -62,10 +62,10 @@ const HX = 1030, HY = 650, pinXY = (n) => [HX + ((n - 1) % 2) * 30, HY + Math.fl
 const M = {
   w:1640, h:1290, stages:[1, 2, 3],
   parts:[
-    { id:'fb', st:S123, x:40, y:60, w:300, h:330, title:'Interior fuse box', sub:'one add-a-fuse per slot used',
+    { id:'fb', st:S123, x:40, y:60, w:300, h:330, title:'Interior fuse box', sub:'driver side · add-a-fuse in 2 slots',
       draw(g, p, s) {
-        const rows = [{ y:170, name:'ALWAYS-ON slot (12 V even when parked)', r:'5 A', st:S123, c:COL.v12 },
-                      { y:290, name:'ACC slot (12 V only with the key)', r:'2 A', st:S123, c:COL.v12, dash:'9 6' }];
+        const rows = [{ y:170, name:'SLOT #13 · room lamp · ALWAYS-ON', r:'5 A', st:S123, c:COL.v12, car:"car's 15 A stays in (lower)" },
+                      { y:290, name:'SLOT #5 · USB, empty · ACC (or #2)', r:'2 A', st:S123, c:COL.v12, dash:'9 6', car:'lower: empty in #5' }];
         for (const row of rows) {
           if (!row.st.includes(s)) continue;
           el('text', { x:p.x + 14, y:row.y - 34, 'font-size':12, 'font-weight':800, fill:'#111' }, g, row.name);
@@ -74,8 +74,8 @@ const M = {
           el('line', { x1:p.x + 70, y1:row.y, x2:p.x + p.w, y2:row.y, stroke:row.c, 'stroke-width':3.5, 'stroke-dasharray':row.dash }, g);
           fuseSym(g, p.x + 130, row.y, row.r);
           fuseSym(g, p.x + 130, row.y + 26, 'car', true);
-          el('text', { x:p.x + 162, y:row.y - 8, 'font-size':11.5, 'font-weight':700, fill:'#111' }, g, 'our fuse ' + row.r);
-          el('text', { x:p.x + 154, y:row.y + 30, 'font-size':10.5, fill:'#666' }, g, "car's own fuse stays in");
+          el('text', { x:p.x + 162, y:row.y - 8, 'font-size':11.5, 'font-weight':700, fill:'#111' }, g, 'our fuse ' + row.r + (row.r === '2 A' ? ' (or 3 A)' : ''));
+          el('text', { x:p.x + 154, y:row.y + 30, 'font-size':10.5, fill:'#666' }, g, row.car);
         }
         el('text', { x:p.x + 14, y:p.y + p.h - 12, 'font-size':10.5, fill:'#666' }, g, 'Add-a-fuse: our fuse on top, the car’s fuse below.');
       },
@@ -216,11 +216,17 @@ const GROUND_TIP = (what) => ({ k:'Wire · chassis ground', t:what + ' → chass
 M.tips = {
   // ---- parts ----
   fb: { k:'Part · car fuse box', t:'Interior fuse box + two add-a-fuses',
-    facts:[['Where', 'under the dash, driver’s side (behind the small cover)'], ['Uses', 'one always-on slot (5 A) + one ACC slot (2 A)']],
+    facts:[['Where', 'under the dash, driver’s side (behind the small cover)'], ['Uses', 'slot #13 always-on (our 5 A) + slot #5 ACC (our 2 A or 3 A; #2 as backup)'], ['Fuse type', 'mini family (11 mm wide). Use the “Mini” add-a-fuse; it must push in fully and feel snug']],
     h:'<p>This is where the whole system gets its 12 V. Instead of cutting any factory wire, an <b>add-a-fuse</b> plugs into an existing fuse slot. It holds two fuses: the car’s original fuse (lower slot, so that circuit keeps working and stays protected) and <b>our own fuse</b> (upper slot) that feeds our wire.</p>'
       + '<ul><li><b>Always-on slot, 5 A</b>: has 12 V even when parked (e.g. the dome light fuse). This is the real power feed, but it only reaches the converter through the delay relay, so nothing runs while parked.</li>'
-      + '<li><b>ACC slot, 2 A</b>: only has 12 V while the key is on (e.g. the accessory socket fuse). It powers nothing; it just tells the relay and the Pi “the key is on”.</li></ul>',
-    warn:'Orientation matters. With the slot’s fuse removed, find the live side with the multimeter; the add-a-fuse must take its power from that side (check its instructions), or the car’s own fuse stops protecting its circuit.' },
+      + '<li><b>ACC slot, 2 A</b>: only has 12 V while the key is on (e.g. the accessory socket fuse). It powers nothing; it just tells the relay and the Pi “the key is on”.</li></ul>'
+      + '<p><b>Your box</b> (numbers from the lid):</p><ul>'
+      + '<li><b>#13</b> room lamp, 15 A (3rd row, 4th from left): <b>always-on</b>. Car’s 15 A goes in the add-a-fuse’s lower position, our 5 A on top.</li>'
+      + '<li><b>#5</b> USB, 7.5 A, <b>empty</b> (2nd row, 2nd from left): first choice for <b>ACC</b> if check 8 finds 12 V on one contact only with the key on. Lower position stays empty.</li>'
+      + '<li><b>#2</b> accessory socket, 15 A (top row, middle): ACC backup if #5 isn’t wired.</li>'
+      + '<li><b>Leave alone:</b> engine #3, #4, #9 · meter #15 · door locks #12 · ignition feeds #6, #10, #16, #18 · the big green 30 A fuses, the yellow holder and the relays.</li></ul>'
+      + '<p>Our 2 A ACC fuse can be <b>3 A</b> instead (the fuse set has no 2 A); still safe for this wire.</p>',
+    warn:'Orientation matters: test each add-a-fuse after fitting it (check 9). And the large bolt at the bottom of the fuse box is likely the main +12 V feed: never use it as ground, never touch it with a tool or probe.' },
   cv: s => ({ k:'Part · power converter', t:'XY-3606T buck converter (12 V → 5.2 V)',
     facts:[['Input', '9–36 V on the IN+ / IN− screw terminals'], ['Output', '5.2 V, 6 A total, shared by 4 USB-A ports'], ['Fed from', 'relay NO (always-on 12 V, switched by the relay)']],
     h:'<p>The Pi, screen and USB devices all need a steady 5 V. The car gives 12–14.4 V with spikes when the engine starts, so this converter steps it down efficiently and keeps it stable.</p><ul><li><b>USB 1</b> → Pi (needs up to 3 A)</li><li><b>USB 2</b> → DFRobot screen (Stage 2+)</li><li><b>USB 3</b> → powered USB hub for the cameras (Stage 3)</li><li><b>USB 4</b> → spare</li></ul><p>It outputs 5.2 V rather than 5.0 V so that, after the small drop along the USB cable, the Pi still sees about 5 V.</p>',
@@ -266,14 +272,14 @@ M.tips = {
 
   // ---- wires ----
   aon: { k:'Wire · 12 V power', t:'Always-on 12 V → relay COM and relay DC 6–30 V (+)',
-    facts:[['From', 'always-on add-a-fuse (our 5 A fuse)'], ['To', 'relay COM (the switched path) and relay DC+ (the relay’s own power)'], ['Cable', '18 AWG red'], ['Live', 'always, even when parked']],
+    facts:[['From', 'add-a-fuse in slot #13, room lamp (our 5 A fuse)'], ['To', 'relay COM (the switched path) and relay DC+ (the relay’s own power)'], ['Cable', '18 AWG red'], ['Live', 'always, even when parked']],
     h:'<p>The main power feed. It comes from an always-on slot so the system can keep running for 90 s after the key goes off and shut down cleanly. The dot is a junction: one feed splits to two relay terminals.</p><ul><li><b>COM</b>: the 12 V that the relay switches through to the converter.</li><li><b>DC 6–30 V (+)</b>: powers the relay’s timer chip itself.</li></ul><p>The 5 A fuse protects the wire: the system draws about 3 A at most, and if the wire ever shorts to the car body the fuse blows before the wire can overheat.</p>',
     warn:'Route it away from the CAN wires and the pedals, and use grommets where it passes through metal.' },
   sw12: { k:'Wire · switched 12 V', t:'Relay NO → converter IN+',
     facts:[['From', 'relay NO (normally open)'], ['To', 'XY-3606T IN+'], ['Cable', '18 AWG red'], ['Live', 'key on, plus 90 s after key off']],
     h:'<p>“Normally open” means this wire carries nothing until the relay switches on. So the converter, and everything after it, only gets power while the key is on or during the 90-second shutdown window. Nothing can drain the battery while parked.</p>' },
   accsig: { k:'Wire · key-on signal', t:'ACC 12 V → relay trigger and optocoupler IN1',
-    facts:[['From', 'ACC add-a-fuse (our 2 A fuse)'], ['To', 'relay Trigger 3–24 V (+) and opto IN1 (+)'], ['Carries', 'a few milliamps: a signal, not power']],
+    facts:[['From', 'add-a-fuse in slot #5, empty USB slot, or #2 (our 2 A or 3 A fuse)'], ['To', 'relay Trigger 3–24 V (+) and opto IN1 (+)'], ['Carries', 'a few milliamps: a signal, not power']],
     h:'<p>The ACC slot doesn’t power anything. It just reports “the key is on” to two places:</p><ul><li><b>Relay trigger</b>: keeps the relay on; when it drops, the 90-second countdown starts.</li><li><b>Optocoupler IN1</b>: tells the Pi the key went off, so it can shut down.</li></ul><p>Because the current is tiny, a 2 A fuse is plenty.</p>' },
   gcv: GROUND_TIP('Converter IN−'),
   grl: GROUND_TIP('Relay GND and GND_T'),
@@ -350,9 +356,9 @@ Object.assign(M.tips, {
 // ---------- connection table, fuses, notes ----------
 const R = (st, grp, from, to, c, cable, dash) => ({ st, grp, from, to, c, cable, dash });
 const CONN = [
-  R(S123, 'Power', 'Fuse box <b>always-on slot</b> → add-a-fuse <b>5 A</b>', 'Relay <b>DC 6–30 V (+)</b> and relay <b>COM</b>', COL.v12, '18 AWG red'),
+  R(S123, 'Power', 'Fuse box <b>slot #13</b> (room lamp, always-on) → add-a-fuse <b>5 A</b>', 'Relay <b>DC 6–30 V (+)</b> and relay <b>COM</b>', COL.v12, '18 AWG red'),
   R(S123, 'Power', 'Relay <b>NO</b>', 'Converter <b>IN+</b>', COL.v12, '18 AWG red'),
-  R(S123, 'Power', 'Fuse box <b>ACC slot</b> → add-a-fuse <b>2 A</b>', 'Relay <b>trigger (+)</b> and opto <b>IN1 (+)</b>', COL.v12, 'thin signal wire', '9 6'),
+  R(S123, 'Power', 'Fuse box <b>slot #5</b> (USB, empty; or #2) ACC → add-a-fuse <b>2 A</b> (or 3 A)', 'Relay <b>trigger (+)</b> and opto <b>IN1 (+)</b>', COL.v12, 'thin signal wire', '9 6'),
   R(S123, 'Power', 'Converter <b>IN−</b>', 'chassis ground bolt', COL.pgnd, '18 AWG black, ring terminal'),
   R(S123, 'Power', 'Relay <b>GND</b>, <b>GND_T</b>; opto <b>G</b>', 'chassis ground bolt', COL.pgnd, 'black'),
   R(S123, 'Power', 'Converter <b>USB 1</b>', 'Pi <b>USB-C power</b>', COL.v5, 'short thick USB-A → USB-C (3 A)'),
@@ -382,9 +388,9 @@ const CONN = [
 const fz = r => `<span class="fz" style="background:${FUSECOL[r]}"></span>`;
 const FUSES = {};
 for (const n of [1, 2, 3]) FUSES[n] = [
-  `${fz('5 A')}<b>Always-on add-a-fuse: 5 A</b> (tan). Feeds the relay → converter → ${['Pi, ESP32, GPS', 'Pi, screen, ESP32, GPS', 'everything, about 3 A at full load'][n - 1]}.`,
-  `${fz('2 A')}<b>ACC add-a-fuse: 2 A</b> (grey). Carries only the “key on” signal to the relay trigger and the optocoupler (a few mA).`];
-const COMMON_FUSE = 'Each add-a-fuse keeps the car’s own fuse in its lower slot. Match the fuse type in your box (mini or low-profile mini).';
+  `${fz('5 A')}<b>Slot #13 (room lamp, always-on) add-a-fuse: 5 A</b> (tan). Feeds the relay → converter → ${['Pi, ESP32, GPS', 'Pi, screen, ESP32, GPS', 'everything, about 3 A at full load'][n - 1]}.`,
+  `${fz('2 A')}<b>Slot #5 (empty USB slot; or #2) ACC add-a-fuse: 2 A</b> (grey), or <b>3 A</b> (violet) from your fuse set. Carries only the “key on” signal to the relay trigger and the optocoupler (a few mA).`];
+const COMMON_FUSE = 'Add-a-fuse in #13: the car’s 15 A in the lower position, our fuse on top. In #5 the lower position stays empty (no car fuse there). Use the “Mini” add-a-fuse; it must sit fully in and feel snug.';
 const NOTES = {
   1:['Key on: relay closes, everything boots. Key off: opto tells the Pi → Pi shuts down cleanly → 90 s later the relay cuts the power.',
      'Shutdown signal: key on = pin 5 LOW, key off = HIGH. A script shuts down after 10 s of key off (not the instant <code>gpio-shutdown</code> overlay: ACC can drop while cranking). A halted Pi 4 wakes when pin 5 goes LOW, so the key coming back within the 90 s starts it again.',

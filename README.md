@@ -692,9 +692,11 @@ must pass before the next part gets connected.
   counts down), then **0 V**.
 
 **11. Converter output**, on **DC voltage (20 V)**, Pi and screen **not** connected yet:
-- On one USB-A port, the two **outer** contacts: red probe on the one next to the **edge with the
-  USB symbol's top side** (pin 1, +5 V), black on the other outer one (pin 4, GND). Easier and
-  safer: a cheap **USB voltage tester** plugged into the port.
+- Easiest and safest: a cheap **USB voltage tester** (`USB voltage current tester`, about ₱100)
+  plugged into each port you'll use.
+- With the multimeter instead: probes on the two **outer** contacts inside one USB-A port (the
+  +5 V and GND contacts). A minus sign just means the probes are swapped. Take care the probe
+  tips don't touch the middle contacts or each other.
 - ✅ **5.1–5.3 V** (it's set to 5.2 V). ❌ Over **5.35 V** or under **4.9 V**: don't connect the Pi.
 
 **12. Optocoupler board, before it touches the Pi**:

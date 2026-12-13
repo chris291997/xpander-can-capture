@@ -168,7 +168,7 @@ or crawling in traffic, so the HUD's arrow is right as soon as the car starts.
 - **Pull-ups:** pins 15 / 16 have no pull-up resistors on the Pi, so they must come from the
   BN-880 (most compass boards have them). Check: BN-880 powered from pins 1 and 6, SDA / SCL not
   yet on the Pi, meter on DC V: SDA and SCL to GND read about **3.3 V** → pull-ups present. If they
-  read 0 V, add a **4.7 kΩ** resistor from each to pin 1 (3.3 V). Nothing can exceed 3.3 V either
+  read 0 V, add a **4.7 kΩ** resistor from each to pin 1 (3.3 V). Step by step: [check 13](#permanent-install-checks-stage-1-later). Nothing can exceed 3.3 V either
   way, because the BN-880 runs on 3.3 V.
 - **Pi setup:** add `dtoverlay=i2c6` to `/boot/firmware/config.txt`, then `i2cdetect -y 6` shows
   **0x0D** (QMC5883L chip, newer boards) or **0x1E** (HMC5883L, older boards): that picks the driver.
@@ -500,11 +500,12 @@ ignition too.
 - **Choose the slot** from the fuse box diagram (on the lid or in the owner's manual): an accessory
   circuit such as the **12 V socket / cigarette lighter** or **radio ACC**.
 - **Confirm it** with the multimeter (DC 20 V, black probe on ground): ignition **OFF → 0 V**,
-  ignition **ON/ACC → about 12 V**.
+  ignition **ON/ACC → about 12 V**. Step by step: [Multimeter guide](#multimeter-guide) checks 8–9.
 - **The second slot is always-on**, such as the **dome light** or **hazard** fuse: about 12 V with the
   ignition both off and on. This one carries the real power (5 A fuse); the ACC one only the signal (2 A fuse).
-- **Orientation:** with the slot's fuse removed, find the live side with the multimeter; the add-a-fuse
-  must take its power from that side (see its instructions).
+- **Orientation:** the add-a-fuse must take its power from the slot's live side. Easiest test after
+  fitting it: pull the car's original (lower) fuse; the lead must still read 12 V
+  ([check 9](#permanent-install-checks-stage-1-later)).
 
 **Ground: a chassis bolt near the converter**
 
@@ -526,6 +527,7 @@ run the other end to the converter's **IN−**.
 
 **Check** (multimeter on DC 20 V): red probe on each add-a-fuse output, black probe on the ground bolt.
 ACC: ignition **ON → 12–14 V** ✅, **OFF → 0 V** ✅. Always-on: **12–14 V** both ways ✅.
+Then the relay, converter, optocoupler and compass checks: [checks 10–13](#permanent-install-checks-stage-1-later).
 
 **Wire:** **18 AWG** (about 0.75–1 mm²) for both the 12 V and the ground. The Pi plus the screen
 draw only about **2 A at 12 V**. Keep the ground wire short.
@@ -590,8 +592,7 @@ Chassis ground ──> relay GND, GND_T, optocoupler G, XY-3606T VIN−
     90 s countdown starts it again. That's why the signal is LOW for "key on".
   - **Input side:** terminal names differ between boards. *IN1 + G*: ACC → IN1, chassis → G.
     *VCC + GND + IN1*: ACC → VCC, IN1 → chassis ground. Either way channel 1's LED lights with the key on.
-  - **Isolation check before it touches the Pi** (meter on beep): input-side ground to output-side
-    ground must **not** beep. With 12 V on the input, OUT1 to output GND beeps; without, silent.
+  - **Isolation check before it touches the Pi:** [check 12](#permanent-install-checks-stage-1-later).
   - Don't enable "I2C" in `raspi-config`: that's bus 1, which uses pin 5. The compass uses bus 6.
 - **Standby drain:** about 20 mA (≈0.5 Ah/day): fine for normal use; matters only if the car sits
   for more than ~2 weeks.
@@ -664,6 +665,58 @@ Chassis ground ──> relay GND, GND_T, optocoupler G, XY-3606T VIN−
 - Probes on the car's OBD port **pins 6 and 14**. These are holes in the socket: use thin probe
   tips and don't touch two holes at once.
 - ✅ About **60 Ω**. A curiosity check only; you can skip it.
+
+### Permanent install checks (Stage 1, later)
+
+Same meter and same two rules. Do these in order while building the permanent install; each one
+must pass before the next part gets connected.
+
+**8. Find the two fuse slots**, on **DC voltage (20 V)**:
+- **Black probe** on bare metal (the ground bolt you'll use), **red probe** on the two tiny metal
+  test points on top of a fuse (each blade fuse has them, one per side).
+- **ACC slot** (e.g. 12 V socket, radio): ✅ **0 V** with the key **off**, **about 12 V** with the key
+  **on**.
+- **Always-on slot** (e.g. dome light, hazard): ✅ **about 12 V** with the key off **and** on.
+- Skip anything labelled airbag / SRS, ABS, engine / ECU.
+
+**9. Add-a-fuse the right way round** (each one, after fitting it), on **DC voltage (20 V)**:
+- Red probe on the add-a-fuse's **wire lead**, black on ground. ✅ About **12 V** (ACC: key on).
+- Now **pull out the car's original fuse** (the lower one) and measure again.
+  ✅ **Still about 12 V** → correct way round.
+  ❌ **0 V** → it's reversed: turn the add-a-fuse around in the slot and repeat.
+- Put the original fuse back.
+
+**10. Relay output**, on **DC voltage (20 V)**, converter **not** connected yet:
+- Red probe on the relay's **NO** screw, black on ground.
+- ✅ Key **on**: about **12 V**. Key **off**: still about **12 V** for about **90 s** (the display
+  counts down), then **0 V**.
+
+**11. Converter output**, on **DC voltage (20 V)**, Pi and screen **not** connected yet:
+- On one USB-A port, the two **outer** contacts: red probe on the one next to the **edge with the
+  USB symbol's top side** (pin 1, +5 V), black on the other outer one (pin 4, GND). Easier and
+  safer: a cheap **USB voltage tester** plugged into the port.
+- ✅ **5.1–5.3 V** (it's set to 5.2 V). ❌ Over **5.35 V** or under **4.9 V**: don't connect the Pi.
+
+**12. Optocoupler board, before it touches the Pi**:
+- **a. Isolation**, on **beep**, nothing connected to the board: one probe on the **input-side
+  ground** (G / GND by the IN terminals), the other on the **output-side GND**.
+  ✅ **No beep.** ❌ Beeps: the two sides are linked (a jumper or the wrong board); don't use it.
+- **b. Switching**, on **beep**: input side wired to ACC and ground, **output side still not
+  connected to anything**. Probes on **OUT1** and the **output-side GND** (if it doesn't beep with
+  the key on, swap the probes once).
+  ✅ Key **on**: channel 1's LED lights and it **beeps**. Key **off**: LED off, **silent**.
+  (The beep mode is fine here: the output side has no power, the car side is separate.)
+- **c. After wiring OUT1 → pin 5 and GND → pin 9**, Pi on, on **DC voltage (20 V)**, black probe on
+  pin 9, red probe on pin 5. ✅ Key **on**: below **0.4 V**. Key **off**: about **3.3 V**.
+  ❌ Anything above **3.4 V**: disconnect immediately.
+
+**13. Compass pull-ups**, on **DC voltage (20 V)**:
+- GPS wired to pins 1, 6, 8, 10 only; **SDA and SCL not yet on the Pi**, their ends apart. Pi on.
+- Black probe on pin 6 (GND), red probe on the BN-880's **SDA** wire, then on its **SCL** wire.
+- ✅ About **3.3 V** on both → it has its own pull-ups. Connect SDA → pin 15, SCL → pin 16.
+- About **0 V** → Pi off, add a **4.7 kΩ** resistor from SDA to pin 1 and one from SCL to pin 1,
+  then connect SDA → pin 15, SCL → pin 16.
+- Then on the Pi: `i2cdetect -y 6` shows **0d** or **1e** → the compass answers.
 
 ---
 

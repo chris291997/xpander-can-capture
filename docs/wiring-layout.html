@@ -6,7 +6,7 @@
 <style>
   :root {
     --bg: #11151a; --panel: #1a2027; --ink: #e8edf2; --muted: #9aa6b2; --line: #2c353f;
-    --v12: #ff4d4d; --gnd: #ff9f2e; --v5: #c77dff; --usb: #4fa3ff; --can: #3ddc84; --gps: #2ee6d6; --hid: 0.9;
+    --v12: #ff4d4d; --gnd: #ff9f2e; --v5: #c77dff; --usb: #4fa3ff; --can: #3ddc84; --gps: #2ee6d6; --sig: #ffd43b; --hid: 0.9;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
@@ -63,7 +63,7 @@
   <p>Front view of the 2025 Xpander. Solid lines are visible; dashed lines and dashed boxes are hidden behind trim panels. Pin-by-pin wiring: <a href="wiring-diagram.html" style="color:#4fa3ff">wiring-diagram.html</a>.</p>
 </header>
 <div class="tabs">
-  <button id="b-permanent" class="on" onclick="mode('permanent')">Permanent install (Pi + DFRobot 8.8″ screen)</button>
+  <button id="b-permanent" class="on" onclick="mode('permanent')">Permanent install (all stages)</button>
   <button id="b-capture" onclick="mode('capture')">Capture session (temporary, Phase 3)</button>
 </div>
 <main>
@@ -77,8 +77,11 @@
       <!-- ============ PERMANENT ============ -->
       <g data-mode="permanent" filter="url(#glow)">
         <!-- wires (draw first, under boxes) -->
-        <!-- 12 V: ACC add-a-fuse in fuse box -> across under dash -> converter behind glovebox -->
+        <!-- 12 V: always-on add-a-fuse (power) and ACC add-a-fuse (key-on signal) -> across under dash -> relay + opto behind glovebox -->
         <path class="wire hidden" stroke="var(--v12)" d="M150 500 C 190 540, 250 560, 330 565 L 470 568 C 560 570, 600 545, 650 500 L 690 478"/>
+        <path class="wire hidden" stroke="var(--v12)" stroke-width="2" d="M160 512 C 200 552, 260 574, 330 577 L 470 580 C 565 582, 612 556, 662 510 L 700 488"/>
+        <!-- shutdown signal: opto -> Pi pins 17, 5, 9 -->
+        <path class="wire hidden" stroke="var(--sig)" stroke-width="3" d="M690 452 L 682 434"/>
         <!-- ground: converter -> chassis bolt -->
         <path class="wire hidden" stroke="var(--gnd)" d="M760 478 L 800 500"/>
         <!-- USB data: ESP32 near OBD -> Pi behind screen -->
@@ -99,7 +102,7 @@
         <text class="sub" x="718" y="406" text-anchor="middle">1920×480 touch</text>
         <!-- 2 Pi behind screen -->
         <rect class="box behind" x="648" y="392" width="62" height="42" rx="4" fill="#3ddc84" stroke="#3ddc84"/>
-        <!-- 3 converter + shutdown board behind glovebox -->
+        <!-- 3 converter + delay relay + optocoupler behind glovebox -->
         <rect class="box behind" x="682" y="452" width="86" height="38" rx="4" fill="#c77dff" stroke="#c77dff"/>
         <text class="sub" x="725" y="508" text-anchor="middle">behind the glovebox</text>
         <!-- 6 chassis ground -->
@@ -166,8 +169,8 @@
       <ol>
         <li><b>DFRobot 8.8″ bar screen</b><span>On the brown passenger-side dash panel, right of the head unit: visible to the driver, doesn't block the windscreen. About 22 × 6 cm.</span></li>
         <li><b>Raspberry Pi 4B, bolted to the back of the screen</b><span>So the flat DSI ribbon stays a few cm long and hidden. Needs ventilation (the dash gets hot).</span></li>
-        <li><b>12 V → 5 V converter (5 A+) with shutdown control</b><span>Behind the glovebox, close to the Pi, so the 5 V runs are short. Two USB-C outputs: Pi and screen.</span></li>
-        <li><b>Interior fuse box: ACC add-a-fuse</b><span>Driver side, lower dash panel (check the owner's manual for the exact spot). Gives 12 V only while the ignition is on.</span></li>
+        <li><b>XY-3606T converter + delay-off relay + PC817 optocoupler</b><span>Together behind the glovebox, close to the Pi, so the 5 V runs are short. The relay switches the converter's 12 V and keeps it on 90 s after the key goes off; the opto sends the key-off signal to the Pi (pins 17, 5, 9). Give the relay a little airflow.</span></li>
+        <li><b>Interior fuse box: two add-a-fuses</b><span>Driver side, lower dash panel (check the owner's manual for the exact spot). Always-on slot, 5 A: the power, through the relay. ACC slot, 2 A: only the key-on signal to the relay and the opto.</span></li>
         <li><b>OBD port</b><span>Under the dash, driver side. Only CAN-H, CAN-L and ground are used. No power is taken from it in this setup.</span></li>
         <li><b>ESP32 + SN65HVD230</b><span>Next to the OBD port, in a small box, zip-tied. R2 removed. Its USB cable goes to the Pi.</span></li>
         <li><b>Chassis ground bolt</b><span>A bare-metal bolt close to the converter: ideally a factory ground point (black wires with ring terminals) or the metal dash cross-beam behind the glovebox. Not near airbags, not painted.</span></li>
@@ -175,7 +178,7 @@
       </ol>
       <div class="warn" style="margin-top:12px; background:#13263a; border-color:#2f5d8a">
         <b>Power here comes from the fuse box, not the OBD port.</b><br>
-        12 V: add-a-fuse on an <b>ignition-switched (ACC)</b> fuse, so everything turns off with the key.<br>
+12 V: an <b>always-on</b> add-a-fuse (5 A) through the <b>delay relay</b>, plus an <b>ACC</b> add-a-fuse (2 A) as the key-on signal. Everything comes on with the key and turns off 90 s after it, once the Pi has shut down cleanly.<br>
         Ground: a <b>chassis bolt</b> near the converter (factory ground point or dash cross-beam).<br>
         The OBD port only gives the CAN data wires (pins 6, 14, 5).
       </div>
@@ -205,6 +208,7 @@
       <svg viewBox="0 0 36 10"><line x1="2" y1="5" x2="34" y2="5" stroke="var(--usb)" stroke-width="4"/></svg><span>USB data (ESP32 → Pi)</span>
       <svg viewBox="0 0 36 10"><line x1="2" y1="5" x2="34" y2="5" stroke="var(--can)" stroke-width="4"/></svg><span>CAN-H / CAN-L (short)</span>
       <svg viewBox="0 0 36 10"><line x1="2" y1="5" x2="34" y2="5" stroke="var(--gps)" stroke-width="4"/></svg><span>GPS (4 wires to the Pi's pins)</span>
+      <svg viewBox="0 0 36 10"><line x1="2" y1="5" x2="34" y2="5" stroke="var(--sig)" stroke-width="4"/></svg><span>Shutdown signal (opto → Pi pins 17, 5, 9)</span>
       <svg viewBox="0 0 36 10"><line x1="2" y1="5" x2="34" y2="5" stroke="#ddd" stroke-width="4" stroke-dasharray="7 5"/></svg><span>Dashed = hidden behind trim</span>
     </div>
     <p class="note">Positions of the fuse box and OBD port are approximate: confirm them in the owner's manual or by looking under the dash. Photo: CarGuide.ph, for personal reference only.</p>
@@ -214,7 +218,8 @@
   // Wire labels: [text, colour, label x, label y, wire x, wire y]
   const TAGS = {
     permanent: [
-      ['12 V · fuse box ACC slot (add-a-fuse) → converter IN+', '--v12', 300, 496, 380, 566],
+      ['12 V · always-on 5 A (power) + ACC 2 A (key-on signal) → relay + opto', '--v12', 300, 496, 380, 566],
+      ['Shutdown signal · opto → Pi pins 17, 5, 9', '--sig', 540, 340, 686, 443],
       ['USB cable · ESP32 → Pi (about 1.5 m)', '--usb', 520, 630, 520, 586],
       ['Ground · converter IN− → chassis bolt', '--gnd', 872, 560, 792, 496],
       ['5 V USB-C → Pi', '--v5', 560, 478, 702, 440],

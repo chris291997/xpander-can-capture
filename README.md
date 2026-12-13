@@ -78,19 +78,26 @@ make sure they're right.
 
 ### Phase 6: Build the real thing (later)
 Planned setup: a **Raspberry Pi 4B driving a DFRobot 8.8″ bar screen** on the dash, without Android
-Auto. See `docs/wiring-layout.html` for where everything goes and `docs/wiring-diagram.html` for
-every wire (stages 1 and 2).
+Auto. Built in three stages, the same three as the buttons on `docs/wiring-diagram.html` (every
+wire) and shown in place on `docs/wiring-layout.html` (where everything goes):
+
+| Stage | Adds | Details |
+|---|---|---|
+| **Stage 1** | Pi + CAN reader + GPS + safe shutdown (delay relay, optocoupler), permanent power. No screen yet: set up over SSH. | Steps 1, 2 and 4 below, [GPS](#stage-1-gps-bn-880), [Permanent install power](#permanent-install-power-later) |
+| **Stage 2** | DFRobot 8.8″ screen + the dashboard | Step 3 below |
+| **Stage 3** | Dashcam: SSD, powered hub, 3 cameras | [Dashcam](#stage-3-dashcam-front-rear-cabin-much-later) |
+
 1. **Remove R2** from the module ([Termination](#termination-the-modules-r2)), now that it stays connected.
 2. **ESP32 firmware:** reads only the door, lock and lamp bits and sends them to the Pi over USB.
-3. **Dashboard on the Pi:** shows those states (each door, turn signals, headlights, high beam) on
-   the 8.8″ screen.
+3. **Dashboard on the Pi** (Stage 2): shows those states (each door, turn signals, headlights, high
+   beam) on the 8.8″ screen.
 4. **Permanent power:** 12 V from the **fuse box** and ground from the **chassis**, not from the
    OBD port, with the **delay relay + optocoupler** so the Pi always gets to shut down cleanly when
    the key goes off. See [Permanent install power](#permanent-install-power-later).
 
 (Alternative kept open: ESP32 → Bluetooth → the Xpander HUD phone app on Android Auto.)
 
-### Phase 6b: GPS (with the HUD, before the dashcam)
+### Stage 1: GPS (BN-880)
 The Pi has no GPS of its own, so add a small receiver.
 
 **Accuracy** of a modern receiver: about **2–3 m** on open road, **3–10 m** in towns, near buildings
@@ -172,8 +179,8 @@ accuracy while driving.
 **Bonus:** the Pi has no clock that keeps time while powered off, so GPS also sets the **correct
 time** every drive, which the dashcam clips will need.
 
-### Phase 7: Dashcam: front, rear, cabin (much later)
-Only after Phases 6 and 6b are done: the DFRobot screen installed, the HUD working well, GPS in.
+### Stage 3: Dashcam: front, rear, cabin (much later)
+Only after Stages 1 and 2 are done: the DFRobot screen installed, the HUD working well, GPS in.
 
 **Cameras:** USB cameras **with built-in H.264** (e.g. ELP "H.264 USB camera"). They compress the
 video themselves, so the Pi only saves the stream. Its own encoder is limited to about one
@@ -202,7 +209,7 @@ video themselves, so the Pi only saves the stream. Its own encoder is limited to
 - Write each finished clip to disk immediately; run `fsck` on the SSD at every boot.
 - **SSD, not HDD:** spinning disks dislike vibration, heat and sudden power loss.
 
-**Shutdown:** already handled by the delay relay from Phase 6 (see
+**Shutdown:** already handled by the delay relay from Stage 1 (see
 [Delayed shutdown](#delayed-shutdown-delay-relay--optocoupler)). With the dashcam, on key off the Pi
 first closes the current clip and unmounts the SSD, then shuts down, all within the relay's 90 s.
 
@@ -240,43 +247,43 @@ Mark an item as ordered by changing `[ ]` to `[x]` (edit this file on GitHub or 
 Only the first group is needed now; the rest depend on the capture working.
 
 **Now: capture session (Phases 1–3)**
-- [ ] ESP32 38-pin Type-C, CP2102 (ESP-WROOM-32)
-- [ ] SN65HVD230 CAN transceiver module
-- [ ] OBD2 16-pin cable, **male** to bare wires
-- [ ] Jumper wires, female-to-female (Dupont, 20 cm)
-- [ ] Wago 221 lever connectors (3-way) or a small screw terminal block
-- [ ] USB-C **data** cable (ESP32 → Pi)
-- [ ] Inline blade fuse holder + 3 A blade fuses
-- [ ] Short, thick USB-A → USB-C cable, 50 cm or less (HW-688 → Pi)
-- [ ] microSD 16 GB+ (only if the Pi doesn't have one)
+- [x] ESP32 38-pin Type-C, CP2102 (ESP-WROOM-32)
+- [x] SN65HVD230 CAN transceiver module
+- [x] OBD2 16-pin cable, **male** to bare wires
+- [x] Jumper wires, female-to-female (Dupont, 20 cm)
+- [x] Wago 221 lever connectors (3-way) or a small screw terminal block
+- [x] USB-C **data** cable (ESP32 → Pi)
+- [x] Inline blade fuse holder + 3 A blade fuses
+- [x] Short, thick USB-A → USB-C cable, 50 cm or less (HW-688 → Pi)
+- [x] microSD 16 GB+ (only if the Pi doesn't have one)
 - [x] Raspberry Pi 4 Model B (already have)
 - [x] HW-688 12 V → 5 V converter (already have)
 
 **Tools**
-- [ ] Multimeter
-- [ ] Soldering iron + solder
-- [ ] Wire stripper
-- [ ] Electrical tape or heat-shrink
+- [x] Multimeter
+- [x] Soldering iron + solder
+- [x] Wire stripper
+- [x] Electrical tape or heat-shrink
 
-**Later: Pi + screen HUD (Phase 6)**
-- [ ] DFRobot 8.8″ screen
-- [ ] XY-3606T converter (9–36 V in, 5.2 V 6 A, 4 USB-A)
-- [ ] 2 × short, thick USB-A → USB-C cables (converter → Pi, converter → screen)
-- [ ] 2 × add-a-fuse (match the fuse type in the fuse box): one always-on slot, one ACC slot
-- [ ] Fuses for them: **5 A** (always-on) and **2 A** (ACC)
-- [ ] Delay-off relay, DC 6–30 V, with mode P-4 (relay, not MOSFET; Type-C or Micro USB both fine)
-- [ ] 4-channel PC817 optocoupler isolation board (3.6–30 V)
-- [ ] 18 AWG wire, red + black, a few metres
-- [ ] Ring terminal + crimp tool (chassis ground)
+**Later: Stage 1 · Pi + CAN reader + GPS + safe shutdown (Phase 6)**
+- [x] XY-3606T converter (9–36 V in, 5.2 V 6 A, 4 USB-A)
+- [x] 2 × short, thick USB-A → USB-C cables (converter → Pi, converter → screen)
+- [x] 2 × add-a-fuse (match the fuse type in the fuse box): one always-on slot, one ACC slot
+- [x] Fuses for them: **5 A** (always-on) and **2 A** (ACC)
+- [x] Delay-off relay, DC 6–30 V, with mode P-4 (relay, not MOSFET; Type-C or Micro USB both fine)
+- [x] 4-channel PC817 optocoupler isolation board (3.6–30 V)
+- [x] 18 AWG wire, red + black, a few metres
+- [x] Ring terminal + crimp tool (chassis ground)
 - [ ] Pi case with fan, or heatsink
 - [ ] High-endurance microSD (optional)
-
-**Later: GPS (Phase 6b)**
-- [ ] BN-880 GPS module
-- [ ] JST 1.25 mm 6-pin to Dupont cable
+- [x] BN-880 GPS module
+- [x] JST 1.25 mm 6-pin to Dupont cable
 - [ ] Small plastic box (ABS/PETG, not PLA) + 3M VHB tape
 
-**Much later: dashcam (Phase 7)**
+**Later: Stage 2 · screen**
+- [ ] DFRobot 8.8″ screen
+
+**Much later: Stage 3 · dashcam**
 - [ ] SSD + USB 3 enclosure (or a USB SSD)
 - [ ] 3 × H.264 USB cameras (front, rear, cabin with infrared)
 - [ ] Powered USB hub

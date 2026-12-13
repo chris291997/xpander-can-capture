@@ -303,6 +303,7 @@ Only the first group is needed now; the rest depend on the capture working.
 - [x] BN-880 GPS module
 - [x] JST 1.25 mm 6-pin to Dupont cable
 - [ ] Small plastic box (ABS/PETG, not PLA) + 3M VHB tape
+- [ ] 2 × 4.7 kΩ resistors (¼ W), **only if** the compass [pull-up check](#stage-1-gps-bn-880) reads 0 V on SDA / SCL. Cheap: fine to order a small pack anyway
 
 **Later: Stage 2 · screen**
 - [ ] DFRobot 8.8″ screen

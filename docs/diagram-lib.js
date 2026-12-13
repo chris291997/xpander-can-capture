@@ -147,7 +147,7 @@ function drawDiagram(svg, M, stage) {
 
   for (const p of M.parts) {
     if (!shown(p, stage)) continue;
-    const g = el('g', {}, gP);
+    const g = el('g', { 'data-pid':p.id || '' }, gP);
     bindTip(g, tipFor(M, p.id, stage), '#495057',
             () => g.firstChild.setAttribute('stroke-width', 4), () => g.firstChild.setAttribute('stroke-width', isNew ? 3 : 1.6));
     const isNew = !M.noBadges && p.st && p.st[0] === stage && stage !== M.stages[0];
@@ -201,6 +201,7 @@ function drawDiagram(svg, M, stage) {
     }, () => {
       for (const o of gW.children) { o.style.opacity = 1; if (o.children[1]) o.children[1].setAttribute('stroke-width', o === gw ? sw : o.children[1].getAttribute('stroke-width')); }
       for (const o of gW.children) if (o.getAttribute('data-wid') === w.id) o.children[1].setAttribute('stroke-width', sw);
+      if (window.__reapplyHL) window.__reapplyHL();
     });
     for (const [x, y] of (w.dots || [])) el('circle', { cx:x, cy:y, r:5.5, fill:w.c, stroke:'#fff', 'stroke-width':1.5 }, gD);
     for (const gd of (w.gnd || [])) groundSym(gw, gd[0], gd[1]);
@@ -223,4 +224,26 @@ function legendHTML() {
     + `<span><svg width="22" height="22"><line x1="11" y1="2" x2="11" y2="9" stroke="${COL.pgnd}" stroke-width="3"/><line x1="3" y1="10" x2="19" y2="10" stroke="${COL.pgnd}" stroke-width="3"/><line x1="6" y1="15" x2="16" y2="15" stroke="${COL.pgnd}" stroke-width="3"/><line x1="9" y1="20" x2="13" y2="20" stroke="${COL.pgnd}" stroke-width="3"/></svg>Chassis ground: every one goes to the same bolt</span>`
     + `<span><svg width="30" height="16"><path d="M1 12 L9 12 A6 6 0 0 1 21 12 L29 12" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>Wires cross, not connected</span>`
     + `<span><svg width="16" height="16"><circle cx="8" cy="8" r="5.5" fill="currentColor"/></svg>Junction: connected</span>`;
+}
+
+// Highlight a set of wires (by id) and parts (by id); everything else fades. Empty lists = reset.
+function hlDiagram(svg, wids, pids) {
+  const on = (wids && wids.length) || (pids && pids.length);
+  for (const g of svg.querySelectorAll('[data-wid]')) {
+    const hit = on && wids && wids.includes(g.getAttribute('data-wid'));
+    g.style.opacity = !on || hit ? 1 : 0.12;
+    const v = g.children[1];
+    if (v) {
+      if (!v.dataset.sw) v.dataset.sw = v.getAttribute('stroke-width');
+      v.setAttribute('stroke-width', hit ? +v.dataset.sw + 2.5 : v.dataset.sw);
+    }
+  }
+  for (const g of svg.querySelectorAll('[data-pid]')) {
+    const r = g.firstChild; if (!r) continue;
+    if (!r.dataset.stroke) { r.dataset.stroke = r.getAttribute('stroke'); r.dataset.sw = r.getAttribute('stroke-width'); }
+    const hit = on && pids && pids.includes(g.getAttribute('data-pid'));
+    r.setAttribute('stroke', hit ? '#1f6feb' : r.dataset.stroke);
+    r.setAttribute('stroke-width', hit ? 4.5 : r.dataset.sw);
+    g.style.opacity = !on || hit || !(pids && pids.length) ? 1 : 0.55;
+  }
 }

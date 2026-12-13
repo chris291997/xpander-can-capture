@@ -1,0 +1,223 @@
+// Step-by-step wiring and testing guide for wiring-diagram.html, per stage.
+// Each step: t = title, h = HTML body, w = wire ids to highlight, p = part ids to highlight,
+// test = the test that must pass before the next step, where = 'home' | 'car'.
+// Check numbers (check 8 …) refer to the README's Multimeter guide.
+
+const GUIDE = {
+  1: {
+    intro: 'Build order for Stage 1. Each step lists the test that must pass before the next one. Bench steps are at home; car steps with the <b>key out</b> unless a step says otherwise.',
+    safety: ['Key out (or push-start off and the fob away) while connecting anything in the car.',
+             'Never work near <b>yellow</b> connectors or wiring: that’s the airbag system.',
+             'Fit fuses last on each wire, after its far end is connected and insulated.',
+             'Pull trim with plastic trim tools, not a screwdriver.'],
+    wiring: [
+      { where:'home', t:'Prepare the CAN module', p:['sn'],
+        h:'Solder the header pins on the SN65HVD230, bridge <b>CTX to 3V3</b> on the back, and <b>remove R2</b>.', test:'T1' },
+      { where:'home', t:'Wire the ESP32 to the module', p:['sn', 'esp'], w:['v33', 'lgnd', 'crx', 'ctx'],
+        h:'3V3 → 3V3, GND → GND, CRX → <b>G4</b>. Nothing on G21. Flash the listen-only firmware.', test:'T1' },
+      { where:'home', t:'Set up the Pi', p:['pi'],
+        h:'Raspberry Pi OS, SSH, phone hotspot Wi-Fi. <code>raspi-config</code>: serial hardware on, login console off; add <code>dtoverlay=disable-bt</code> and <code>dtoverlay=i2c6</code>. Do <b>not</b> enable “I2C” (bus 1 uses pin 5).' },
+      { where:'home', t:'GPS: 4 wires first', p:['gps', 'pi'], w:['gpsv', 'gpsg', 'gpstx', 'gpsrx'],
+        h:'Pi off. VCC → <b>pin 1</b>, GND → <b>pin 6</b>, GPS TX → <b>pin 10</b>, GPS RX → <b>pin 8</b>. Leave SDA and SCL unconnected, ends apart.', test:'T2' },
+      { where:'home', t:'Compass: SDA and SCL', p:['gps', 'pi'], w:['cmpsda', 'cmpscl'],
+        h:'Only after the pull-up check. SDA → <b>pin 15</b>, SCL → <b>pin 16</b> (plus the two 4.7 kΩ resistors to pin 1 if the check said so).', test:'T3' },
+      { where:'home', t:'Set the delay relay', p:['rl'],
+        h:'Power it from a phone charger on its USB port (the only time it’s used). Mode <b>P-4</b>, <b>OP = 090</b>, sleep mode on. Unplug.' },
+      { where:'car', t:'Find the two fuse slots', p:['fb'],
+        h:'Fuse box lid / owner’s manual. One <b>ACC</b> slot (12 V socket, radio), one <b>always-on</b> slot (dome light, hazard). No airbag / SRS, ABS or engine fuses.', test:'T4' },
+      { where:'car', t:'Ground point and ground wires', w:['gcv', 'grl', 'gop'],
+        h:'Ring terminal under a bare-metal bolt behind the glovebox (factory ground point or dash cross-beam). Run short black 18 AWG leads from it to where the relay, opto and converter will sit.' },
+      { where:'car', t:'Mount the relay, opto board and converter', p:['rl', 'op', 'cv'],
+        h:'Behind the glovebox, on a non-metal surface or in a box, with a little airflow for the relay. Connect their grounds: relay <b>GND</b> and <b>GND_T</b>, opto <b>G</b>, converter <b>IN−</b>.' },
+      { where:'car', t:'Fit the add-a-fuses and run the 12 V wires', p:['fb', 'rl'], w:['aon', 'accsig'],
+        h:'Car’s original fuse in the lower slot, ours on top: <b>5 A</b> in the always-on one, <b>2 A</b> in the ACC one. Always-on → relay <b>DC 6–30 V (+)</b> and <b>COM</b>. ACC → relay <b>Trigger (+)</b>. Leave the converter disconnected.', test:'T5' },
+      { where:'car', t:'Test the relay on its own', p:['rl'],
+        h:'Converter still disconnected. Turn the key on and off and watch the NO terminal.', test:'T6' },
+      { where:'car', t:'Relay → converter', p:['rl', 'cv'], w:['sw12', 'gcv'],
+        h:'Relay <b>NO</b> → converter <b>IN+</b>. (IN− is already on ground.) Nothing on the USB ports yet.', test:'T7' },
+      { where:'car', t:'Opto input', p:['op'], w:['accsig', 'gop'],
+        h:'ACC wire also to opto <b>IN1 (+)</b>, opto <b>G</b> to ground. If your board’s input side is <i>VCC + GND + IN1</i> instead: ACC → VCC, IN1 → ground. Its output side stays unconnected for now.', test:'T8' },
+      { where:'car', t:'CAN reader at the OBD port', p:['obd', 'sn', 'esp'], w:['canh', 'canl', 'sgnd'],
+        h:'OBD <b>pin 6</b> → CANH, <b>pin 14</b> → CANL, <b>pin 5</b> → GND. Pins 4 and 16 not used: tape them off. ESP32 + module in a small plastic box, zip-tied next to the port.' },
+      { where:'car', t:'Mount the Pi and the GPS', p:['pi', 'gps'],
+        h:'Pi where the screen will go (or behind the glovebox for now), in its case. GPS flat on the dash top, arrow forward, cable tucked down to the Pi.' },
+      { where:'car', t:'ESP32 → Pi', p:['esp', 'pi'], w:['usbesp'],
+        h:'Round USB data cable (~1.5 m) from the ESP32 to a Pi <b>USB 2</b> port, routed along the existing harness.' },
+      { where:'car', t:'Opto output → Pi', p:['op', 'pi'], w:['opout', 'opgnd'],
+        h:'Opto <b>OUT1</b> → Pi <b>pin 5</b>, opto output <b>GND</b> → Pi <b>pin 9</b>. Opto output <b>VCC: not connected</b>.' },
+      { where:'car', t:'Power the Pi', p:['cv', 'pi'], w:['p5pi'],
+        h:'Converter <b>USB 1</b> → Pi USB-C with the short, thick cable. Key on: the Pi boots.', test:'T9' },
+      { where:'car', t:'Whole-system test, then tidy up', p:[],
+        h:'Run the full test. Then zip-tie and tape every wire to existing harnesses, nothing near the pedals, steering column or airbags, and refit the panels.', test:'T10' },
+    ],
+    tests: [
+      { id:'T1', where:'home', t:'CAN module (checks 1–2)', p:['sn'],
+        h:'Meter on beep: <b>3V3 to CTX beeps</b>. Meter on Ω: <b>CANH to CANL is not 120 Ω</b> (R2 removed). Then ESP32 into the Pi: <code>capture.py --check</code> finds it (“no CAN frames” is expected at home).' },
+      { id:'T2', where:'home', t:'GPS fix', p:['gps'], w:['gpsv', 'gpsg', 'gpstx', 'gpsrx'],
+        h:'Pi by a window or outside. <code>cgps</code> (or <code>gpsmon</code>) shows a fix within 1–2 minutes; the PPS LED blinks once a second.' },
+      { id:'T3', where:'home', t:'Compass pull-ups and address (check 13)', p:['gps'], w:['cmpsda', 'cmpscl'],
+        h:'<b>Before</b> connecting SDA / SCL: Pi on, DC V, black on pin 6, red on SDA then SCL. <b>~3.3 V</b>: no resistors needed. <b>0 V</b>: add 4.7 kΩ from each to pin 1. After connecting: <code>i2cdetect -y 6</code> shows <b>0d</b> or <b>1e</b>.' },
+      { id:'T4', where:'car', t:'Fuse slots (check 8)', p:['fb'],
+        h:'DC V, black on bare metal, red on the fuse’s test points. ACC slot: <b>0 V key off, ~12 V key on</b>. Always-on slot: <b>~12 V both ways</b>.' },
+      { id:'T5', where:'car', t:'Add-a-fuse orientation (check 9)', p:['fb'], w:['aon', 'accsig'],
+        h:'Measure each add-a-fuse lead (~12 V; ACC with the key on). Pull the car’s original fuse: the lead must <b>still read ~12 V</b>. 0 V: turn the add-a-fuse around. Put the original fuse back.' },
+      { id:'T6', where:'car', t:'Relay timing (check 10)', p:['rl'], w:['aon', 'accsig'],
+        h:'DC V on the <b>NO</b> terminal. Key on: <b>~12 V</b>. Key off: stays ~12 V while the display counts down <b>90 s</b>, then <b>0 V</b>. Key back on during the countdown: the countdown stops, 12 V stays.' },
+      { id:'T7', where:'car', t:'Converter output (check 11)', p:['cv'], w:['sw12'],
+        h:'Key on. USB tester in <b>USB 1</b>: <b>5.1–5.3 V</b>. Over 5.35 V or under 4.9 V: don’t connect the Pi.' },
+      { id:'T8', where:'car', t:'Opto isolation and switching (check 12a–b)', p:['op'], w:['accsig', 'gop'],
+        h:'<b>a.</b> Before wiring, beep: input-side ground to output-side GND <b>must not beep</b>. <b>b.</b> Wired to ACC, output side free, beep on OUT1 ↔ output GND: <b>key on: LED on and beeps; key off: silent</b>.' },
+      { id:'T9', where:'car', t:'Shutdown signal at the Pi (check 12c)', p:['pi', 'op'], w:['opout', 'opgnd'],
+        h:'Pi on. DC V, black on pin 9, red on pin 5. Key on: <b>below 0.4 V</b>. Key off: <b>~3.3 V</b>. Above 3.4 V: disconnect at once.' },
+      { id:'T10', where:'car', t:'Whole system', p:['pi', 'rl', 'esp', 'gps'],
+        h:'<ul><li>Key on: the Pi boots; <code>vcgencmd get_throttled</code> → <b>0x0</b>.</li><li>CAN frames arrive from the ESP32; GPS has a fix; <code>i2cdetect -y 6</code> sees the compass.</li><li><b>Start the engine</b>: the Pi keeps running (the 10 s rule ignores the blip while cranking).</li><li>Key off: after ~10 s the Pi shuts down (green LED stops); the relay cuts power at 90 s.</li><li>Key off, wait for the Pi to halt, key back on <b>within the 90 s</b>: the Pi wakes and boots.</li><li>After a drive: <b>no new warning lights</b> on the dash.</li></ul>' },
+    ],
+  },
+  2: {
+    intro: 'Stage 1 is installed and its tests pass. This stage adds the screen.',
+    safety: ['Pi off and the relay timed out (or converter USB 1 unplugged) before touching the ribbon.',
+             'The DSI ribbon is fragile: no sharp folds, contacts the right way round.'],
+    wiring: [
+      { where:'home', t:'Check what the screen needs', p:['scr'],
+        h:'From its manual: DSI ribbon and M2.5 standoffs included? Does it use <b>any GPIO pins</b>? Pins 1, 5, 6, 8, 9, 10, 15 and 16 are taken. Tell me before wiring if it needs one of them.' },
+      { where:'home', t:'Bolt the Pi to the screen', p:['scr', 'pi'],
+        h:'Standoffs on the screen’s back, Pi on top, case or heatsink still able to breathe.' },
+      { where:'home', t:'DSI ribbon', p:['scr', 'pi'], w:['dsi'],
+        h:'Lift each connector’s latch, slide the ribbon in with the contacts facing the way the screen manual shows, press the latch down. Keep it short and flat.' },
+      { where:'car', t:'Screen power', p:['cv', 'scr'], w:['p5scr'],
+        h:'Converter <b>USB 2</b> → screen power (USB-C), with the second short, thick cable.', test:'T1' },
+      { where:'car', t:'Mount the screen', p:['scr'],
+        h:'On the passenger-side dash panel, not blocking the windscreen, vents or the airbag area. Route its cables behind the trim.', test:'T2' },
+    ],
+    tests: [
+      { id:'T1', where:'car', t:'USB 2 output (check 11)', p:['cv'], w:['p5scr'],
+        h:'Before plugging in the screen, key on, USB tester in <b>USB 2</b>: <b>5.1–5.3 V</b>.' },
+      { id:'T2', where:'car', t:'Screen and power under load', p:['scr', 'pi', 'cv'], w:['p5scr', 'p5pi', 'dsi'],
+        h:'<ul><li>Key on: the screen shows the boot, then the dashboard; touch responds.</li><li>Screen at full brightness: <code>vcgencmd get_throttled</code> → <b>0x0</b>.</li><li>Readable in daylight, not dazzling at night.</li><li>Key off: the screen goes dark after the Pi halts; power cuts at 90 s.</li></ul>' },
+    ],
+  },
+  3: {
+    intro: 'Stages 1 and 2 are installed and their tests pass. This stage adds the dashcam.',
+    safety: ['Curtain airbags run along the roof edges and A-pillars: tuck the rear camera cable behind the headliner edge <b>without crossing in front of them</b>, and never across an airbag seam.',
+             'Keep the rear cable clear of the tailgate hinge and seals, so it can’t be pinched.'],
+    wiring: [
+      { where:'home', t:'Prepare the SSD', p:['ssd'],
+        h:'Format it <b>ext4</b>; set up the recorder for 1–3 minute <code>.ts</code> clips and an <code>fsck</code> at boot.' },
+      { where:'car', t:'SSD → Pi', p:['ssd', 'pi'], w:['usbssd'],
+        h:'Pi <b>USB 3</b> (the blue port).' },
+      { where:'car', t:'Powered hub', p:['hub', 'cv', 'pi'], w:['p5hub', 'usbhub'],
+        h:'Converter <b>USB 3</b> → hub 5 V in; Pi <b>USB 2</b> → hub USB in.', test:'T1' },
+      { where:'car', t:'Front and cabin cameras', p:['c1', 'c3', 'hub'], w:['cam1', 'cam3'],
+        h:'Front camera behind the mirror, outside the driver’s view; cabin camera where it sees the seats. Both to the hub.' },
+      { where:'car', t:'Rear camera', p:['c2', 'hub'], w:['cam2'],
+        h:'Through the 5 m active USB extension, routed along the headliner edge and down the rear trim (see safety). To the hub.', test:'T2' },
+    ],
+    tests: [
+      { id:'T1', where:'car', t:'USB 3 output (check 11)', p:['cv'], w:['p5hub'],
+        h:'Before plugging in the hub, key on, USB tester in <b>USB 3</b>: <b>5.1–5.3 V</b>.' },
+      { id:'T2', where:'car', t:'Recording and shutdown', p:['pi', 'ssd', 'hub', 'c1', 'c2', 'c3'], w:['usbssd', 'usbhub', 'cam1', 'cam2', 'cam3'],
+        h:'<ul><li><code>lsusb</code> shows the 3 cameras and the SSD; all three record.</li><li>All recording: <code>vcgencmd get_throttled</code> → <b>0x0</b> (the converter is near its 6 A).</li><li>Key off: the current clip closes, the SSD unmounts, the Pi halts within the 90 s. The last clip plays.</li><li>Open and close the tailgate a few times: the rear cable isn’t pinched or pulled.</li></ul>' },
+    ],
+  },
+};
+
+// ---------- panel ----------
+let GTAB = 'wiring', GPIN = null;
+const gKey = (stage, tab, i) => `guide.s${stage}.${tab}.${i}`;
+const gDone = (stage, tab, i) => { try { return localStorage.getItem(gKey(stage, tab, i)) === '1'; } catch (e) { return false; } };
+
+function renderGuide(stage) {
+  const G = GUIDE[stage], box = document.getElementById('guide');
+  const list = GTAB === 'wiring' ? G.wiring : G.tests;
+  const done = list.filter((_, i) => gDone(stage, GTAB, i)).length;
+  GPIN = null; window.__reapplyHL = null;
+  box.innerHTML = `
+    <div class="gtabs">
+      <button data-t="wiring" class="${GTAB === 'wiring' ? 'on' : ''}">Wiring steps</button>
+      <button data-t="tests" class="${GTAB === 'tests' ? 'on' : ''}">Testing steps</button>
+    </div>
+    <div class="gbody">
+      <p class="gintro">${G.intro} <span class="gprog">${done} / ${list.length} done</span></p>
+      ${GTAB === 'wiring' ? `<div class="gsafe"><b>Safety</b><ul>${G.safety.map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}
+      <ol class="gsteps">${list.map((st, i) => `
+        <li class="gstep${gDone(stage, GTAB, i) ? ' done' : ''}" data-i="${i}">
+          <label class="gchk" title="Mark done"><input type="checkbox" ${gDone(stage, GTAB, i) ? 'checked' : ''}></label>
+          <div class="gmain">
+            <div class="gt"><span class="gn">${st.id || i + 1}</span><span>${st.t}</span>
+              <span class="gwhere ${st.where}">${st.where === 'home' ? 'at home' : 'in the car'}</span></div>
+            <div class="gh">${st.h}</div>
+            ${st.test ? `<div class="gtest">Then test <b>${st.test}</b> (Testing steps) before the next step.</div>` : ''}
+          </div>
+        </li>`).join('')}
+      </ol>
+      <p class="ghint">Hover or tap a step to light up its wires and parts in the diagram; tap again to clear. Ticks are saved in this browser.</p>
+      <button class="greset">Clear ticks for this list</button>
+    </div>`;
+  const svg = document.getElementById('dia');
+  const light = i => hlDiagram(svg, i == null ? [] : list[i].w || [], i == null ? [] : list[i].p || []);
+  box.querySelectorAll('.gtabs button').forEach(b => b.onclick = () => { GTAB = b.dataset.t; renderGuide(stage); light(null); });
+  box.querySelectorAll('.gstep').forEach(li => {
+    const i = +li.dataset.i;
+    li.addEventListener('mouseenter', () => { if (GPIN == null) light(i); });
+    li.addEventListener('mouseleave', () => { if (GPIN == null) light(null); });
+    li.querySelector('.gmain').addEventListener('click', () => {
+      GPIN = GPIN === i ? null : i;
+      box.querySelectorAll('.gstep').forEach(x => x.classList.toggle('pinned', +x.dataset.i === GPIN));
+      light(GPIN);
+      window.__reapplyHL = GPIN == null ? null : () => light(GPIN);
+    });
+    li.querySelector('input').addEventListener('change', e => {
+      try { localStorage.setItem(gKey(stage, GTAB, i), e.target.checked ? '1' : '0'); } catch (err) {}
+      li.classList.toggle('done', e.target.checked);
+      box.querySelector('.gprog').textContent = `${list.filter((_, k) => gDone(stage, GTAB, k)).length} / ${list.length} done`;
+    });
+  });
+  box.querySelector('.greset').onclick = () => {
+    list.forEach((_, i) => { try { localStorage.removeItem(gKey(stage, GTAB, i)); } catch (e) {} });
+    renderGuide(stage);
+  };
+}
+
+(function guideCSS() {
+  const c = document.createElement('style');
+  c.textContent = `
+  .work { display:grid; grid-template-columns:minmax(0, 1fr) 440px; gap:16px; align-items:start; }
+  .guide { position:sticky; top:10px; max-height:calc(100vh - 20px); overflow:auto; background:#fff; border:1px solid #ced4da; border-radius:10px; }
+  .gtabs { position:sticky; top:0; display:flex; gap:6px; padding:10px 12px; background:inherit; border-bottom:1px solid #e9ecef; z-index:1; }
+  .gtabs button { flex:1; background:#f1f3f5; color:#111; border:2px solid #ced4da; border-radius:8px; padding:7px 10px; font:inherit; font-weight:700; cursor:pointer; }
+  .gtabs button.on { background:#1f6feb; border-color:#1f6feb; color:#fff; }
+  .gbody { padding:10px 14px 14px; }
+  .gintro { margin:0 0 10px; font-size:13.5px; color:#444; }
+  .gprog { display:inline-block; margin-left:4px; font-weight:800; color:#2a9d48; }
+  .gsafe { background:#fff1f0; border:1px solid #f1aeb5; border-radius:8px; padding:8px 12px; font-size:13px; margin-bottom:10px; }
+  .gsafe ul { margin:4px 0 0; padding-left:18px; } .gsafe li { margin:2px 0; }
+  .gsteps { list-style:none; margin:0; padding:0; }
+  .gstep { display:flex; gap:8px; padding:9px 8px; border:1px solid #e9ecef; border-radius:8px; margin-bottom:7px; font-size:13.5px; }
+  .gstep:hover { border-color:#1f6feb; }
+  .gstep.pinned { border-color:#1f6feb; box-shadow:0 0 0 2px #1f6feb inset; }
+  .gstep.done { opacity:.55; } .gstep.done .gt { text-decoration:line-through; }
+  .gchk input { width:18px; height:18px; margin:2px 0 0; cursor:pointer; }
+  .gmain { flex:1; cursor:pointer; }
+  .gt { display:flex; align-items:flex-start; gap:6px; font-weight:800; margin-bottom:3px; }
+  .gn { flex:none; display:inline-block; min-width:22px; padding:0 5px; border-radius:11px; background:#1f6feb; color:#fff; text-align:center; font-size:12px; line-height:20px; }
+  .gwhere { flex:none; margin-left:auto; white-space:nowrap; font-size:11px; font-weight:700; border-radius:4px; padding:1px 6px; }
+  .gwhere.home { background:#e7f5ff; color:#1864ab; } .gwhere.car { background:#fff4e6; color:#a64d00; }
+  .gh ul { margin:4px 0 0; padding-left:18px; } .gh li { margin:2px 0; }
+  .gtest { margin-top:5px; font-size:12.5px; color:#2a9d48; font-weight:600; }
+  .ghint { font-size:12px; color:#777; margin:10px 0 8px; }
+  .greset { background:none; border:1px solid #ced4da; border-radius:6px; padding:4px 10px; font:inherit; font-size:12.5px; cursor:pointer; color:#555; }
+  @media (max-width: 1280px) { .work { grid-template-columns:1fr; } .guide { position:static; max-height:none; } }
+  html[data-theme=dark] .guide { background:#161b22; border-color:#30363d; }
+  html[data-theme=dark] .gtabs { border-color:#30363d; }
+  html[data-theme=dark] .gtabs button { background:#21262d; color:#e6edf3; border-color:#30363d; }
+  html[data-theme=dark] .gtabs button.on { background:#1f6feb; border-color:#1f6feb; color:#fff; }
+  html[data-theme=dark] .gintro { color:#9da7b3; }
+  html[data-theme=dark] .gsafe { background:#2a1517; border-color:#7d2a33; }
+  html[data-theme=dark] .gstep { border-color:#30363d; }
+  html[data-theme=dark] .gstep:hover, html[data-theme=dark] .gstep.pinned { border-color:#58a6ff; }
+  html[data-theme=dark] .gwhere.home { background:#13263a; color:#79c0ff; } html[data-theme=dark] .gwhere.car { background:#2d2214; color:#f0b35a; }
+  html[data-theme=dark] .gtest, html[data-theme=dark] .gprog { color:#56d364; }
+  html[data-theme=dark] .ghint { color:#8b949e; }
+  html[data-theme=dark] .greset { border-color:#30363d; color:#9da7b3; }`;
+  document.head.appendChild(c);
+})();

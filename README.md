@@ -265,6 +265,10 @@ as `docs/xpander-dash.png` (kept out of git; it's a CarGuide.ph photo).
   2. + DFRobot screen
   3. complete (SSD, hub, cameras)
 
+  The panel on its right has a **step-by-step wiring guide and testing guide** for the selected
+  stage: build order with the test to pass after each step, safety notes, and tick boxes that the
+  browser remembers. Hover or tap a step to light up its wires and parts in the diagram.
+
 ## Order checklist
 
 Mark an item as ordered by changing `[ ]` to `[x]` (edit this file on GitHub or in any editor).

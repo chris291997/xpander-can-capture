@@ -5,7 +5,7 @@
 <title>Xpander HUD: installed system wiring</title>
 <style>
   body { margin:0; background:#f4f5f7; color:#111; font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width:1640px; margin:0 auto; padding:20px 24px 40px; }
+  main { max-width:2000px; margin:0 auto; padding:20px 24px 40px; }
   h1 { font-size:22px; margin:0 0 4px; }
   .lead { color:#555; margin:0 0 12px; }
   .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
@@ -32,10 +32,12 @@
 <body>
 <main>
   <h1>Xpander HUD: installed system wiring</h1>
-  <p class="lead">One diagram for the permanent install. Pick a stage: parts that aren't part of that stage are hidden, and nothing moves. <b>Hover over any wire or part</b> for what it does and why. The capture rig is in <a href="capture-diagram.html">capture-diagram.html</a>; where each part sits in the car is in <a href="wiring-layout.html">wiring-layout.html</a>.</p>
+  <p class="lead">One diagram for the permanent install. Pick a stage: parts that aren't part of that stage are hidden, and nothing moves. <b>Hover over any wire or part</b> for what it does and why. The panel on the right has the <b>step-by-step wiring and testing guide</b> for the selected stage. The capture rig is in <a href="capture-diagram.html">capture-diagram.html</a>; where each part sits in the car is in <a href="wiring-layout.html">wiring-layout.html</a>.</p>
   <div class="bar" id="bar"></div>
-  <svg id="dia"></svg>
-  <div class="legend" id="legend"></div>
+  <div class="work">
+    <div><svg id="dia"></svg><div class="legend" id="legend"></div></div>
+    <aside class="guide" id="guide"></aside>
+  </div>
   <div class="cols">
     <div class="box"><h3>Every connection in this stage</h3><table id="conn"></table></div>
     <div style="display:flex;flex-direction:column;gap:16px">
@@ -45,6 +47,7 @@
   </div>
 </main>
 <script src="diagram-lib.js"></script>
+<script src="wiring-guide.js"></script>
 <script>
 const S123 = [1, 2, 3], S23 = [2, 3], S3 = [3], S12 = [1, 2];
 const STAGES = [
@@ -419,6 +422,7 @@ function show(stage) {
   document.getElementById('conn').innerHTML = html;
   document.getElementById('fuses').innerHTML = FUSES[stage].concat(COMMON_FUSE).map(x => `<li>${x}</li>`).join('');
   document.getElementById('notes').innerHTML = NOTES[stage].map(x => `<li>${x}</li>`).join('');
+  renderGuide(stage);
   history.replaceState(null, '', '#s' + stage);
 }
 const bar = document.getElementById('bar');

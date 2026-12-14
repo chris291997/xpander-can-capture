@@ -257,6 +257,9 @@ first closes the current clip and unmounts the SSD, then shuts down, all within 
 
 ---
 
+**Multimeter:** `docs/multimeter.html`: how to use the ANENG SZ304, a home test of the HW-688, and
+the dial setting for every check.
+
 **Power box:** `docs/power-box.html`: what goes inside the box (Box X5, 148 × 96 × 52 mm) and what
 stays outside, with every wire, a top view to scale, the holes (H1–H5) and a checklist before closing the lid.
 
@@ -725,7 +728,14 @@ Chassis ground ──> relay GND, GND_T, optocoupler G, XY-3606T VIN−
 
 ### The basics
 
-**Probes:** **black** → the socket marked **COM**; **red** → the socket marked **VΩmA** (or V/Ω).
+**Interactive guide for your ANENG SZ304:** [`docs/multimeter.html`](docs/multimeter.html) shows the dial
+setting, sockets and expected reading for every check below, plus a step-by-step test of the HW-688 at home
+with a 12 V wall adapter.
+
+**Probes:** **black** → the socket marked **COM**; **red** → the socket marked **VΩHz** (on other meters
+VΩmA or V/Ω). On the SZ304 the dial positions are **20V** (press **SEL** until the display says **DC**),
+**200Ω**, and the orange **▶| )))** beep position (press **SEL** until **)))** shows). Don't use **12V BAT**
+for 12 V checks: it's a battery tester that loads the circuit.
 **Never use the 10A socket** for any of these checks.
 
 **The three dial settings:**

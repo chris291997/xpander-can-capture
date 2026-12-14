@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xpander HUD: using the multimeter (ANENG SZ304)</title>
+<style>
+  :root { --bg:#f4f5f7; --fg:#111; --muted:#555; --card:#fff; --line:#ced4da; --soft:#f1f3f5; --acc:#1f6feb;
+          --ok:#0d7a3e; --okbg:#e6f6ec; --bad:#c92a2a; --badbg:#fdecec; --warnbg:#fff8ec; --warnline:#f0b35a; }
+  html[data-theme=dark] { --bg:#0d1117; --fg:#e6edf3; --muted:#9da7b3; --card:#161b22; --line:#30363d; --soft:#21262d; --acc:#58a6ff;
+          --ok:#3fb950; --okbg:#12261a; --bad:#ff7b72; --badbg:#2d1414; --warnbg:#231c10; --warnline:#9a6b1f; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:1500px; margin:0 auto; padding:20px 24px 40px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .lead { color:var(--muted); margin:0 0 12px; }
+  a { color:var(--acc); }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+  .bar button { background:var(--card); color:var(--fg); border:2px solid var(--line); border-radius:8px; padding:8px 14px; font:inherit; font-weight:600; cursor:pointer; }
+  .bar button.on { background:var(--acc); border-color:var(--acc); color:#fff; }
+  .bar .theme { margin-left:auto; }
+  .grid { display:grid; grid-template-columns:minmax(360px, 540px) 1fr; gap:22px; align-items:start; }
+  .meterCol { position:sticky; top:12px; }
+  svg#meter { width:100%; height:auto; display:block; max-height:calc(100vh - 380px); }
+  svg#probe { max-height:170px; }
+  html[data-theme=dark] #mbody { stroke:#495057; }
+  .probeBox { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 10px 6px; margin-top:10px; }
+  .probeBox .cap { font-size:13px; color:var(--muted); margin:0 0 2px; font-weight:600; }
+  svg#probe { width:100%; height:auto; display:block; }
+  .pt { fill:var(--fg); font:600 13px system-ui, sans-serif; }
+  .pts { fill:var(--muted); font:12px system-ui, sans-serif; }
+  .nav { display:flex; gap:8px; margin-bottom:10px; align-items:center; }
+  .nav button { background:var(--card); color:var(--fg); border:2px solid var(--line); border-radius:8px; padding:6px 12px; font:inherit; font-weight:600; cursor:pointer; }
+  .nav span { color:var(--muted); font-size:13px; }
+  .steps { display:flex; flex-direction:column; gap:8px; }
+  .step { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 14px; cursor:pointer; }
+  .step.on { border:2px solid var(--acc); padding:9px 13px; cursor:default; box-shadow:0 6px 20px rgba(31,111,235,.15); }
+  .step h3 { margin:0; font-size:15.5px; display:flex; gap:10px; align-items:center; }
+  .num { flex:none; width:26px; height:26px; border-radius:50%; background:var(--soft); color:var(--fg); display:inline-flex; align-items:center; justify-content:center; font-size:13px; font-weight:800; }
+  .step.on .num { background:var(--acc); color:#fff; }
+  .step .mini { margin-left:auto; font-size:12px; font-weight:700; color:#111; background:#f4a62a; border-radius:10px; padding:1px 8px; white-space:nowrap; }
+  .step .body { display:none; margin-top:10px; }
+  .step.on .body { display:block; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; }
+  .chip { font-size:13px; font-weight:700; border-radius:8px; padding:3px 10px; border:1px solid var(--line); background:var(--soft); }
+  .chip.dial { background:#f4a62a; border-color:#d48806; color:#111; }
+  .chip.exp { background:var(--okbg); border-color:var(--ok); color:var(--ok); }
+  .body ul, .body ol { margin:6px 0; padding-left:22px; } .body li { margin:3px 0; }
+  .body p { margin:6px 0; }
+  .ok { color:var(--ok); font-weight:700; } .bad { color:var(--bad); font-weight:700; }
+  .note { background:var(--warnbg); border:1px solid var(--warnline); border-radius:8px; padding:8px 12px; margin:8px 0; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; margin:6px 0; }
+  th, td { text-align:left; padding:5px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:var(--soft); font-size:12.5px; color:var(--muted); }
+  code { background:var(--soft); padding:1px 5px; border-radius:5px; font-size:13px; }
+  .rules { background:var(--badbg); border:1px solid var(--bad); border-radius:10px; padding:10px 16px; margin-top:16px; }
+  .rules h3 { margin:0 0 4px; font-size:15px; color:var(--bad); }
+  .rules ol { margin:0; padding-left:22px; } .rules li { margin:3px 0; }
+  #knob { transform-origin:300px 480px; transition:transform .7s cubic-bezier(.3,1.3,.5,1); }
+  #selSec { animation:pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.45; } }
+  @media (max-width: 1000px) { .grid { grid-template-columns:1fr; } .meterCol { position:static; } svg#meter { max-height:none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Using the multimeter (ANENG SZ304)</h1>
+  <p class="lead">Pick a step on the right: the meter drawing turns the <b>dial</b> to the right setting, lights up the two <b>sockets</b> the leads go in,
+    and shows the <b>reading you should expect</b>. The panel under the meter shows <b>where the probe tips go</b>.
+    Use the ← → keys or the Prev/Next buttons to walk through. Written checks: <a href="https://github.com/chris291997/xpander-can-capture#multimeter-guide">README, Multimeter guide</a>.</p>
+  <div class="bar" id="bar"></div>
+  <div class="grid">
+    <div class="meterCol">
+      <svg id="meter" viewBox="0 0 600 960" role="img" aria-label="ANENG SZ304 multimeter"></svg>
+      <div class="probeBox"><p class="cap" id="probeCap">Where the probes go</p><svg id="probe" viewBox="0 0 460 210"></svg></div>
+    </div>
+    <div>
+      <div class="nav"><button id="prev">← Prev</button><button id="next">Next →</button><span id="pos"></span></div>
+      <div class="steps" id="steps"></div>
+      <div class="rules">
+        <h3>5 rules that keep you, the meter and the car safe</h3>
+        <ol>
+          <li>Leads <b>always</b> in <b>COM</b> (black) and <b>VΩHz</b> (red). Never use the <b>10A</b> or <b>BAT/mA</b> sockets in this project: touching a voltage with the red lead there is a short circuit through the meter.</li>
+          <li><b>Voltage:</b> dial on <b>20V</b> with <b>DC</b> on the display. Not <b>12V BAT</b>: that's a battery tester that puts a load on what it measures.</li>
+          <li><b>Beep and Ω only on things with no power</b> (adapter unplugged, cable out of the car).</li>
+          <li>Turn the dial only with the probes <b>off</b> the circuit.</li>
+          <li>Never let one probe tip touch <b>two</b> pins or screws at once.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+// ---------- theme (shared with the other pages) ----------
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+(function(){ let t=null; try { t=localStorage.getItem('diagramTheme'); } catch(e){}
+  document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); })();
+
+// ---------- the meter drawing ----------
+const NS = 'http://www.w3.org/2000/svg';
+const CX = 300, CY = 480, STEP = 11.25;
+const pol = (r, deg) => { const a = deg * Math.PI / 180; return [CX + r * Math.sin(a), CY - r * Math.cos(a)]; };
+function sector(r1, r2, a1, a2) {
+  const [x1,y1]=pol(r2,a1), [x2,y2]=pol(r2,a2), [x3,y3]=pol(r1,a2), [x4,y4]=pol(r1,a1), L=(a2-a1)>180?1:0;
+  return `M${x1},${y1} A${r2},${r2} 0 ${L} 1 ${x2},${y2} L${x3},${y3} A${r1},${r1} 0 ${L} 0 ${x4},${y4} Z`;
+}
+// dial positions, clockwise from the top (as on the SZ304)
+const POS = [
+  ['off','OFF'], ['200mV','200mV'], ['2V','2V'], ['20V','20V'], ['200V','200V'], ['1000V','1000V|750V~'],
+  ['hfe','HFE'], ['b1.5','1.5V|BAT'], ['b3','3V|BAT'], ['b9','9V|BAT'], ['b12','12V|BAT'],
+  ['200Hz','200Hz'], ['2kHz','2kHz'],
+  ['10A','10A'], ['200mA','200m'], ['20mA','20m'], ['2mA','2m'], ['200uA','200µ'],
+  ['20nF','20nF'], ['200nF','200nF'], ['2uF','2µF'], ['20uF','20µF'], ['200uF','200µF'], ['20mF','20mF'],
+  ['beep','▶| •)))'],
+  ['200R','200Ω'], ['2k','2kΩ'], ['20k','20kΩ'], ['200k','200kΩ'], ['2M','2MΩ'], ['20M','20MΩ'], ['200M','200MΩ'],
+];
+const ORANGE = [[0,0],[6,10],[13,17],[24,24]];
+const isOrange = i => ORANGE.some(([a,b]) => i >= a && i <= b);
+const idx = k => POS.findIndex(p => p[0] === k);
+const JACKS = { a10:{x:95,y:770,t:'10A'}, ma:{x:215,y:812,t:'BAT/mA'}, com:{x:385,y:812,t:'COM'}, v:{x:505,y:770,t:'VΩHz'} };
+
+function buildMeter() {
+  let s = '';
+  s += `<defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+  s += `<rect id="mbody" x="15" y="10" width="570" height="855" rx="42" fill="#1c1e21" stroke="#0b0c0d" stroke-width="6"/>`;
+  s += `<rect x="30" y="24" width="540" height="826" rx="34" fill="none" stroke="#2e3136" stroke-width="2"/>`;
+  s += `<text x="100" y="38" fill="#e9ecef" font-size="15" font-weight="800" font-family="system-ui">ANENG</text>`;
+  s += `<text x="500" y="38" fill="#e9ecef" font-size="15" font-weight="800" text-anchor="end" font-family="system-ui">SZ304</text>`;
+  // LCD
+  s += `<rect x="95" y="48" width="410" height="148" rx="8" fill="#0b0c0d"/>`;
+  s += `<rect x="103" y="56" width="394" height="132" rx="5" fill="#b8c3a2"/>`;
+  s += `<text id="lcdF" x="116" y="84" fill="#1d2416" font-size="19" font-weight="800" font-family="system-ui"></text>`;
+  s += `<text id="lcdV" x="440" y="170" fill="#1d2416" font-size="84" font-weight="700" text-anchor="end" font-family="Consolas, Menlo, monospace"></text>`;
+  s += `<text id="lcdU" x="448" y="170" fill="#1d2416" font-size="26" font-weight="800" font-family="system-ui"></text>`;
+  // buttons
+  s += `<text x="170" y="222" fill="#fff" font-size="17" font-weight="800" text-anchor="middle" font-family="system-ui">SEL</text>`;
+  s += `<rect x="122" y="230" width="96" height="44" rx="9" fill="#f4b400" stroke="#b78700" stroke-width="2"/>`;
+  s += `<text x="300" y="222" fill="#fff" font-size="17" font-weight="800" text-anchor="middle" font-family="system-ui">HOLD</text>`;
+  s += `<rect x="250" y="230" width="100" height="44" rx="9" fill="#f4b400" stroke="#b78700" stroke-width="2"/>`;
+  s += `<rect x="395" y="232" width="86" height="40" rx="6" fill="#111" stroke="#555"/>`;
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) s += `<circle cx="${409+c*19}" cy="${245+r*14}" r="3" fill="#444"/>`;
+  s += `<text x="438" y="226" fill="#ccc" font-size="10" text-anchor="middle" font-family="system-ui">E B C E (transistor)</text>`;
+  // dial ring: orange sectors, selection, ticks, labels
+  for (const [a,b] of ORANGE) s += `<path d="${sector(170, 210, (a-.5)*STEP, (b+.5)*STEP)}" fill="#f4a62a"/>`;
+  s += `<path id="selSec" d="" fill="rgba(56,189,248,.35)" stroke="#38bdf8" stroke-width="3"/>`;
+  s += `<circle cx="${CX}" cy="${CY}" r="168" fill="none" stroke="#e9ecef" stroke-width="2"/>`;
+  POS.forEach((p, i) => {
+    const [x, y] = pol(158, i*STEP); s += `<circle cx="${x}" cy="${y}" r="2.6" fill="#e9ecef"/>`;
+    const [lx, ly] = pol(p[0]==='off'?189:192, i*STEP), col = isOrange(i) ? '#111' : '#f1f3f5';
+    const parts = p[1].split('|');
+    if (parts.length === 2 && parts[1] === 'BAT')
+      s += `<text x="${lx}" y="${ly}" fill="${col}" font-size="11" font-weight="800" text-anchor="middle" dominant-baseline="middle" font-family="system-ui">${parts[0]}<tspan font-size="7.5">BAT</tspan></text>`;
+    else if (parts.length === 2)
+      s += `<text x="${lx}" y="${ly-7}" fill="${col}" font-size="10.5" font-weight="700" text-anchor="middle" font-family="system-ui"><tspan x="${lx}">${parts[0]}</tspan><tspan x="${lx}" dy="12">${parts[1]}</tspan></text>`;
+    else
+      s += `<text x="${lx}" y="${ly}" fill="${col}" font-size="${p[0]==='off'?13:(p[1].length>4?11:12.5)}" font-weight="800" text-anchor="middle" dominant-baseline="middle" font-family="system-ui">${parts[0]}</text>`;
+  });
+  // group labels
+  const g = (x,y,t,sz=34) => `<text x="${x}" y="${y}" fill="#fff" font-size="${sz}" font-weight="800" text-anchor="middle" font-family="system-ui">${t}</text>`;
+  s += g(68, 318, 'Ω') + g(530, 318, 'V≅') + g(548, 690, 'Hz', 28) + g(60, 655, '⊣⊢', 26) + g(300, 724, 'A≅', 26);
+  // knob
+  s += `<g id="knob"><circle cx="${CX}" cy="${CY}" r="140" fill="#26282c" stroke="#0b0c0d" stroke-width="4"/>`;
+  for (let k = 0; k < 6; k++) s += `<rect x="${CX-120}" y="${CY+40+k*14}" width="240" height="5" rx="2" fill="#1d1f22" transform="rotate(0)"/>`;
+  s += `<rect x="${CX-24}" y="${CY-136}" width="48" height="272" rx="24" fill="#16171a" stroke="#3a3d42" stroke-width="2"/>`;
+  s += `<polygon points="${CX},${CY-124} ${CX-10},${CY-104} ${CX+10},${CY-104}" fill="#f8f9fa"/></g>`;
+  // jacks
+  for (const [k, j] of Object.entries(JACKS)) {
+    s += `<g id="jack-${k}"><text x="${j.x}" y="${j.y-40}" fill="${k==='a10'||k==='ma'?'#f4a62a':'#fff'}" font-size="16" font-weight="800" text-anchor="middle" font-family="system-ui">${j.t}</text>`;
+    s += `<circle class="ring" cx="${j.x}" cy="${j.y}" r="27" fill="#0a0a0a" stroke="#f4a62a" stroke-width="4"/>`;
+    s += `<circle cx="${j.x}" cy="${j.y}" r="11" fill="#000" stroke="#444" stroke-width="2"/>`;
+    s += `<g class="x" style="display:none"><line x1="${j.x-20}" y1="${j.y-20}" x2="${j.x+20}" y2="${j.y+20}" stroke="#ff4d4d" stroke-width="6" stroke-linecap="round"/><line x1="${j.x+20}" y1="${j.y-20}" x2="${j.x-20}" y2="${j.y+20}" stroke="#ff4d4d" stroke-width="6" stroke-linecap="round"/></g></g>`;
+  }
+  s += `<text x="155" y="858" fill="#adb5bd" font-size="11" text-anchor="middle" font-family="system-ui">current only, never for this project</text>`;
+  // leads
+  s += `<g id="leads">`;
+  s += `<path d="M385,812 C385,880 360,915 345,960" fill="none" stroke="#868e96" stroke-width="16" stroke-linecap="round"/>`;
+  s += `<path d="M385,812 C385,880 360,915 345,960" fill="none" stroke="#111" stroke-width="11" stroke-linecap="round"/>`;
+  s += `<circle cx="385" cy="812" r="19" fill="#111" stroke="#f8f9fa" stroke-width="4" filter="url(#glow)"/>`;
+  s += `<path d="M505,770 C505,860 530,905 540,960" fill="none" stroke="#d62828" stroke-width="12" stroke-linecap="round"/>`;
+  s += `<circle cx="505" cy="770" r="19" fill="#d62828" stroke="#ff8787" stroke-width="4" filter="url(#glow)"/>`;
+  s += `<text x="335" y="948" text-anchor="end" font-size="15" font-weight="800" font-family="system-ui" class="pt">black lead → COM</text>`;
+  s += `<text x="520" y="948" text-anchor="end" font-size="15" font-weight="800" font-family="system-ui" fill="#d62828">red → VΩHz</text>`;
+  s += `</g>`;
+  document.getElementById('meter').innerHTML = s;
+}
+
+let knobDeg = 0;
+function setMeter(st) {
+  const i = idx(st.dial), target = i * STEP;
+  let d = ((target - knobDeg) % 360 + 540) % 360 - 180; knobDeg += d;
+  document.getElementById('knob').style.transform = `rotate(${knobDeg}deg)`;
+  document.getElementById('selSec').setAttribute('d', sector(170, 210, target - STEP/2, target + STEP/2));
+  const l = st.lcd || {};
+  const off = st.dial === 'off';
+  document.getElementById('lcdV').textContent = off ? '' : (l.v ?? '');
+  document.getElementById('lcdU').textContent = off ? '' : (l.u ?? '');
+  document.getElementById('lcdF').textContent = off ? '' : (l.f ?? '');
+  const showLeads = st.leads !== false;
+  document.getElementById('leads').style.display = showLeads ? '' : 'none';
+  for (const k of Object.keys(JACKS)) {
+    const g = document.getElementById('jack-' + k), ring = g.querySelector('.ring'), x = g.querySelector('.x');
+    ring.setAttribute('stroke', '#f4a62a'); ring.setAttribute('stroke-width', 4); ring.removeAttribute('filter');
+    x.style.display = (showLeads && (k === 'a10' || k === 'ma')) ? '' : 'none';
+    g.style.opacity = (showLeads && (k === 'a10' || k === 'ma')) ? .7 : 1;
+  }
+}
+
+// ---------- probe-placement drawings ----------
+function probe(tx, ty, fx, fy, col) {
+  const dx = tx-fx, dy = ty-fy, L = Math.hypot(dx, dy), ux = dx/L, uy = dy/L, bx = tx-ux*26, by = ty-uy*26;
+  const under = col === '#111' ? `<line x1="${fx}" y1="${fy}" x2="${bx}" y2="${by}" stroke="#868e96" stroke-width="17" stroke-linecap="round"/>` : '';
+  return under + `<line x1="${fx}" y1="${fy}" x2="${bx}" y2="${by}" stroke="${col}" stroke-width="13" stroke-linecap="round"/>
+    <line x1="${bx}" y1="${by}" x2="${tx}" y2="${ty}" stroke="#adb5bd" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="${tx}" cy="${ty}" r="7" fill="none" stroke="#fab005" stroke-width="2.5"/>`;
+}
+const RED = '#d62828', BLK = '#111';
+const txt = (x, y, t, cls='pt', anchor='middle') => `<text x="${x}" y="${y}" class="${cls}" text-anchor="${anchor}">${t}</text>`;
+const SCENES = {
+  none: () => txt(230, 110, 'No probes in this step', 'pts'),
+  tips: (o) => (o.touch
+      ? probe(228, 120, 80, 30, RED) + probe(232, 120, 380, 30, BLK) + txt(230, 160, 'tips touching → beep', 'pt')
+      : probe(190, 125, 60, 35, RED) + probe(270, 125, 400, 35, BLK) + txt(230, 170, 'tips apart → silent, display shows 1', 'pt')),
+  barrel: () => `<circle cx="230" cy="105" r="62" fill="#adb5bd" stroke="#495057" stroke-width="3"/>
+      <circle cx="230" cy="105" r="34" fill="#111"/><circle cx="230" cy="105" r="9" fill="#ced4da"/>`
+      + probe(230, 105, 90, 20, RED) + probe(288, 105, 420, 40, BLK)
+      + txt(95, 175, 'red: inside the hole', 'pt') + txt(95, 192, '(centre contact, normally +)', 'pts')
+      + txt(370, 175, 'black: outer metal', 'pt') + txt(370, 192, '(sleeve, normally −)', 'pts')
+      + txt(230, 205, 'looking at the end of the adapter plug', 'pts'),
+  term: (o) => {
+    const n = o.labels.length, w = 80*n + 20, x0 = 230 - w/2;
+    let s = `<rect x="${x0}" y="95" width="${w}" height="70" rx="6" fill="${o.fill||'#2f7d4f'}" stroke="#1b4d30" stroke-width="2"/>`;
+    o.labels.forEach((t, i) => {
+      const cx = x0 + 50 + i*80;
+      s += `<circle cx="${cx}" cy="125" r="19" fill="#dee2e6" stroke="#868e96" stroke-width="2"/><line x1="${cx-13}" y1="125" x2="${cx+13}" y2="125" stroke="#495057" stroke-width="4"/>`;
+      s += txt(cx, 192, t, 'pt');
+    });
+    const rx = x0 + 50 + o.red*80, bx = x0 + 50 + o.black*80;
+    s += probe(rx, 125, rx - 70, 20, RED) + probe(bx, 125, bx + 70, 20, BLK);
+    return s + txt(230, 82, o.title || '', 'pts');
+  },
+  usb: (o) => `<rect x="120" y="55" width="220" height="100" rx="6" fill="#adb5bd" stroke="#495057" stroke-width="3"/>
+      <rect x="132" y="66" width="196" height="78" fill="#111"/><rect x="142" y="74" width="176" height="34" rx="3" fill="#1c7ed6"/>
+      ${[0,1,2,3].map(i => `<rect x="${152+i*42}" y="108" width="28" height="8" fill="#fcc419"/>`).join('')}`
+      + probe(166, 112, 60, 20, RED) + probe(292, 112, 400, 20, BLK)
+      + txt(166, 176, '+5 V', 'pt') + txt(292, 176, 'GND', 'pt') + txt(166, 190, '(outer contact)', 'pts') + txt(292, 190, '(outer contact)', 'pts')
+      + txt(230, 207, (o && o.title) || 'never touch the two middle contacts', 'pts'),
+  two: (o) => `<circle cx="120" cy="120" r="16" fill="#fcc419" stroke="#e67700" stroke-width="3"/>
+      <circle cx="340" cy="120" r="16" fill="#ced4da" stroke="#495057" stroke-width="3"/>`
+      + probe(120, 120, 40, 25, RED) + probe(340, 120, 420, 25, BLK)
+      + txt(120, 162, o.a, 'pt') + txt(340, 162, o.b, 'pt')
+      + (o.a2 ? txt(120, 180, o.a2, 'pts') : '') + (o.b2 ? txt(340, 180, o.b2, 'pts') : '')
+      + txt(230, 205, o.note || '', 'pts'),
+  wire: () => `<path d="M80,108 C80,35 330,35 330,108" fill="none" stroke="${RED}" stroke-width="6"/>
+      <path d="M130,108 C130,195 390,195 390,108" fill="none" stroke="#111" stroke-width="6"/>
+      <path d="M40,108 L4,108" stroke="#495057" stroke-width="8"/>
+      <rect x="40" y="80" width="130" height="72" rx="6" fill="#343a40"/>
+      <rect x="290" y="80" width="140" height="72" rx="6" fill="#2f7d4f"/>
+      <circle cx="80" cy="108" r="14" fill="#dee2e6" stroke="${RED}" stroke-width="4"/><circle cx="130" cy="108" r="14" fill="#dee2e6" stroke="#111" stroke-width="4"/>
+      <circle cx="330" cy="108" r="14" fill="#dee2e6" stroke="${RED}" stroke-width="4"/><circle cx="390" cy="108" r="14" fill="#dee2e6" stroke="#111" stroke-width="4"/>
+      <text x="80" y="142" fill="#fff" font-size="13" font-weight="800" text-anchor="middle">+</text><text x="130" y="142" fill="#fff" font-size="13" font-weight="800" text-anchor="middle">−</text>
+      <text x="330" y="142" fill="#fff" font-size="13" font-weight="800" text-anchor="middle">VIN+</text><text x="390" y="142" fill="#fff" font-size="13" font-weight="800" text-anchor="middle">VIN−</text>
+      ${txt(105, 20, 'barrel-to-screw adapter', 'pt')}${txt(360, 20, 'HW-688 input', 'pt')}${txt(4, 172, 'from the adapter', 'pts', 'start')}
+      ${txt(230, 206, 'adapter UNPLUGGED from the wall while you wire', 'pt')}`,
+};
+function setProbe(st) {
+  const sc = st.scene || { k: 'none' };
+  document.getElementById('probe').innerHTML = SCENES[sc.k](sc);
+  document.getElementById('probeCap').textContent = st.cap || 'Where the probes go';
+}
+
+// ---------- steps ----------
+const DIALNAME = { off:'OFF (top)', '20V':'20V (V≅ side, upper right)', beep:'▶| ))) (orange, left, 9 o’clock)', '200R':'200Ω (left, just above the beep spot)' };
+const MODE = { DC:'Display: DC (press SEL if it says AC)', beep:'Display: ))) (press SEL if it shows ▶|)', ohm:'Display: Ω' };
+const LEADS = 'Black: COM · Red: VΩHz';
+const README = 'https://github.com/chris291997/xpander-can-capture#multimeter-guide';
+
+const TABS = [
+ { id:'meet', name:'1. Meet the meter', steps:[
+  { t:'The parts of your meter', dial:'off', leads:false, html:`
+    <ul>
+      <li><b>Display</b>: shows the reading.</li>
+      <li><b>Dial</b> (the big knob): picks <i>what</i> you measure and the <i>range</i>. The white ▲ on the knob points at the setting. <b>OFF at the top.</b></li>
+      <li><b>SEL</b>: some dial positions do two jobs. SEL switches between them: <b>DC / AC</b> on the V≅ side, and <b>▶| (diode) / ))) (beep)</b> on the orange beep position.</li>
+      <li><b>HOLD</b>: freezes the number. If the reading stops changing, you probably pressed HOLD: press it again.</li>
+      <li><b>4 sockets</b> at the bottom: 10A, BAT/mA, COM, VΩHz. This project only uses <b>COM</b> and <b>VΩHz</b>.</li>
+      <li><b>8-hole socket</b> (E B C E): tests transistors. Not used.</li>
+    </ul>
+    <p>Your meter is <b>manual-ranging</b>: you choose the range. Pick the first range <b>above</b> what you expect. For 12 V or 5 V that's <b>20V</b>.</p>` },
+  { t:'Plug in the test leads', dial:'off', html:`
+    <ul>
+      <li><b>Black lead → COM</b> (bottom middle).</li>
+      <li><b>Red lead → VΩHz</b> (right).</li>
+      <li>Push them in all the way. They stay in these two sockets for <b>everything</b> in this project.</li>
+    </ul>
+    <div class="note">❌ <b>Never 10A or BAT/mA</b> (crossed out in the drawing). They measure current: with the red lead there, touching a voltage is a short circuit through the meter. It blows the meter's fuse and can spark.</div>` },
+  { t:'Turn it on and test the beep', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'beep + about 000',
+    scene:{k:'tips', touch:true}, cap:'Touch the two metal tips together', html:`
+    <ol>
+      <li>Turn the dial to the <b>orange ▶| ))) position</b>, on the left at 9 o’clock.</li>
+      <li>Look at the display. If it shows the diode symbol <b>▶|</b>, press <b>SEL</b> once so <b>)))</b> shows.</li>
+      <li>Tips apart: the display shows <b>1</b> at the left. That means "not connected".</li>
+      <li>Touch the two metal tips together: <span class="ok">it beeps</span> and shows about <b>000</b>.</li>
+    </ol>
+    <p>That's the <b>"are these two points connected?"</b> test. Your meter works.</p>` },
+  { t:'Reading the display', dial:'20V', mode:'DC', lcd:{v:'-12.46', u:'V', f:'DC'}, scene:{k:'none'}, html:`
+    <table>
+      <tr><th>You see</th><th>It means</th></tr>
+      <tr><td><b>1</b> alone at the left</td><td><b>Over range</b>, or nothing connected. On volts: turn to the next bigger range. On beep or Ω: the two points aren't connected.</td></tr>
+      <tr><td><b>−</b> in front (like the drawing)</td><td>The probes are <b>swapped</b> (red on minus). Harmless for DC volts: the number is still right.</td></tr>
+      <tr><td><b>12.46</b> on 20V</td><td>12.46 volts. On <b>200Ω</b>, <b>119.8</b> means 119.8 ohms.</td></tr>
+      <tr><td><b>H</b></td><td>HOLD is on. Press HOLD again.</td></tr>
+      <tr><td>Battery symbol</td><td>The meter's own battery is low; readings can be wrong. Replace it.</td></tr>
+      <tr><td>Blank</td><td>It switched itself off (auto power off). Turn the dial to OFF and back.</td></tr>
+    </table>` },
+  { t:'The only 3 dial positions you need', dial:'20V', mode:'DC', lcd:{v:'0.00', u:'V', f:'DC'}, html:`
+    <table>
+      <tr><th>Dial</th><th>Where</th><th>Measures</th><th>Used for</th></tr>
+      <tr><td><b>20V</b> + DC</td><td>V≅ side, upper right (shown)</td><td>DC voltage</td><td>Car 12 V, adapter 12 V, converter 5 V, Pi pins</td></tr>
+      <tr><td><b>200Ω</b></td><td>Ω side, left, just above the beep spot</td><td>Resistance</td><td>The module's 120 Ω jumper, the car's 60 Ω CAN</td></tr>
+      <tr><td><b>▶| )))</b></td><td>Orange, left, 9 o’clock</td><td>Connected or not</td><td>Wires, shorts, solder joints</td></tr>
+    </table>
+    <p><b>Don't use the others</b> in this project:</p>
+    <ul>
+      <li><b>12V BAT</b> (and 1.5V/3V/9V BAT): a battery tester that <b>puts a load</b> on what it measures. For 12 V use <b>20V</b>.</li>
+      <li><b>10A, 200m … 200µ</b> (orange, bottom): current. Needs the other sockets.</li>
+      <li><b>200mV, 2V</b>: too small, shows <b>1</b>. <b>200V, 1000V</b>: work, but fewer decimals.</li>
+      <li>Hz, capacitance (⊣⊢), HFE: not needed.</li>
+    </ul>` },
+  { t:'Measuring a voltage, every time', dial:'20V', mode:'DC', lcd:{v:'5.12', u:'V', f:'DC'}, expect:'the voltage',
+    scene:{k:'two', a:'+ point', b:'− / ground point', note:'black first, then red. Remove red first.'}, html:`
+    <ol>
+      <li>Leads in <b>COM</b> (black) and <b>VΩHz</b> (red).</li>
+      <li>Dial to <b>20V</b>. The display should say <b>DC</b>; if it says AC, press <b>SEL</b>.</li>
+      <li><b>Black probe</b> on the minus / ground point <b>first</b>.</li>
+      <li><b>Red probe</b> on the plus point.</li>
+      <li>Hold steady and read.</li>
+      <li>Take the <b>red probe off first</b>.</li>
+    </ol>
+    <p>Hold the probes by the plastic grips, behind the finger guards. At 12 V and 5 V nothing can hurt you; the reason for care is to avoid slipping and touching two points at once.</p>` },
+  { t:'Beep and ohms: only with the power off', dial:'beep', mode:'beep', lcd:{v:'1', f:'•)))'}, expect:'beep = connected',
+    scene:{k:'two', a:'point A', b:'point B', note:'no power anywhere in what you are testing'}, html:`
+    <ul>
+      <li>Only on things with <b>no power</b>: adapter unplugged, cable out of the car, Pi off.</li>
+      <li><span class="ok">Continuous beep</span>: the two points are connected.</li>
+      <li><b>Silent and 1</b>: not connected.</li>
+      <li><b>A short chirp that stops</b>: a capacitor charging up from the meter. Normal across a converter's terminals; it means "not shorted".</li>
+      <li>For a number in ohms, use <b>200Ω</b> instead. Probes the same way.</li>
+    </ul>` },
+  { t:'Turning it off', dial:'off', html:`
+    <ul>
+      <li>Dial to <b>OFF</b> at the top.</li>
+      <li>The leads can stay plugged in.</li>
+      <li>If you forget, it turns itself off after a while (auto power off). Turn the dial to OFF and back to wake it.</li>
+    </ul>` },
+ ]},
+ { id:'hw688', name:'2. Test your HW-688 at home', steps:[
+  { t:'What you need', dial:'off', leads:false, html:`
+    <ul>
+      <li>The <b>HW-688</b>, the multimeter and a small screwdriver.</li>
+      <li>A <b>12 V DC wall adapter</b>: a spare router, modem, CCTV or LED-strip power supply. Its label must say <b>OUTPUT 12V</b> with the DC symbol (a solid line over a dashed line) and <b>1A or more</b>. Not "~" (AC), not 5 V or 9 V.</li>
+      <li>A <b>barrel-to-screw-terminal adapter</b> so you don't cut anything: search <code>DC female jack screw terminal 5.5x2.1</code> (about ₱20). Most router plugs are 5.5 × 2.1 mm.</li>
+      <li>Two short wires (any of your 18 AWG).</li>
+    </ul>
+    <p><b>No 12 V adapter?</b> Skip this tab: checks 5–6 in the car test the same things.</p>
+    <p><b>Why test at home:</b> a bad converter shows up on your desk, not under the dashboard, and the Pi never sees a wrong voltage.</p>` },
+  { t:'Measure the adapter first', dial:'20V', mode:'DC', lcd:{v:'12.31', u:'V', f:'DC'}, expect:'12.0–13.5 V',
+    scene:{k:'barrel'}, cap:'Adapter plugged into the wall, nothing connected to its plug', html:`
+    <ol>
+      <li>Plug the adapter into the wall. Nothing connected to its plug.</li>
+      <li><b>Black probe</b> on the <b>outer metal</b> of the plug.</li>
+      <li><b>Red probe</b> into the <b>hole</b>, touching the contact inside.</li>
+    </ol>
+    <p><span class="ok">✅ 12.0–13.5 V.</span> Cheap adapters read a bit high with nothing connected; that's normal.</p>
+    <p><b>Minus sign</b> (e.g. −12.3): this plug's centre is negative (rare). That's fine: step 5 finds the real + on the screw adapter.</p>
+    <p><b>Safe:</b> the plug only carries 12 V. The 230 V stays inside the adapter brick.</p>` },
+  { t:'Short check: converter input', dial:'beep', mode:'beep', lcd:{v:'1', f:'•)))'}, expect:'silent (or a short chirp)',
+    scene:{k:'term', labels:['VIN+','VIN−'], red:0, black:1, title:'HW-688 input screws, nothing connected'}, html:`
+    <ul>
+      <li>Adapter <b>unplugged</b> from the wall. Nothing connected to the HW-688.</li>
+      <li>Find <b>VIN+</b> and <b>VIN−</b> on the <b>back</b> of the board: the front terminal order is mirrored from the back labels.</li>
+      <li>Probes on the VIN+ and VIN− screws.</li>
+    </ul>
+    <p><span class="ok">✅ Silent and 1</span>, or a short chirp that stops (its capacitor charging).</p>
+    <p><span class="bad">❌ Continuous beep:</span> the input is shorted. Don't power it.</p>` },
+  { t:'Short check: converter output', dial:'beep', mode:'beep', lcd:{v:'1', f:'•)))'}, expect:'silent (or a short chirp)',
+    scene:{k:'term', labels:['5V','GND'], red:0, black:1, title:'HW-688 output screws (bottom terminal)'}, html:`
+    <ul><li>Same as the input: probes on the <b>5V</b> and <b>GND</b> screws.</li></ul>
+    <p><span class="ok">✅ Silent</span> or a short chirp. <span class="bad">❌ Continuous beep:</span> shorted, don't use it.</p>` },
+  { t:'Find the real + on the screw adapter', dial:'20V', mode:'DC', lcd:{v:'12.31', u:'V', f:'DC'}, expect:'12.0–13.5 V, no minus',
+    scene:{k:'term', labels:['+','−'], red:0, black:1, fill:'#343a40', title:'barrel-to-screw adapter, plugged into the adapter'}, html:`
+    <ol>
+      <li>Push the adapter's plug into the barrel-to-screw adapter. Adapter in the wall. Nothing else connected.</li>
+      <li>Red probe on the screw marked <b>+</b>, black on <b>−</b>.</li>
+    </ol>
+    <p><span class="ok">✅ 12.0–13.5 V, no minus sign:</span> the labels are right.</p>
+    <p><b>Minus sign:</b> the labels are reversed for your adapter: the screw marked − is really +. Mark the real + with tape.</p>
+    <p>This step makes sure the converter never gets 12 V the wrong way round.</p>` },
+  { t:'Wire the adapter to the converter', dial:'off', leads:false, scene:{k:'wire'}, cap:'Adapter unplugged while you wire', html:`
+    <ol>
+      <li><b>Unplug the adapter from the wall</b> first.</li>
+      <li>Short wire from the real <b>+</b> screw → <b>VIN+</b>.</li>
+      <li>Short wire from <b>−</b> → <b>VIN−</b>.</li>
+      <li>Tighten the screws and give each wire a firm tug.</li>
+      <li>Put the HW-688 on wood, cardboard or plastic, <b>not metal</b>: its underside has bare solder.</li>
+      <li>Nothing plugged into its USB socket yet.</li>
+    </ol>` },
+  { t:'Power on: measure the input', dial:'20V', mode:'DC', lcd:{v:'12.28', u:'V', f:'DC'}, expect:'12.0–13.5 V',
+    scene:{k:'term', labels:['VIN+','VIN−'], red:0, black:1, title:'HW-688 input screws, adapter plugged in'}, html:`
+    <ol><li>Plug the adapter into the wall.</li><li>Red on <b>VIN+</b>, black on <b>VIN−</b>.</li></ol>
+    <p><span class="ok">✅ About the same as step 2</span> (maybe 0.1 V lower). If the board has an LED, it lights.</p>
+    <p><b>0 V:</b> a loose wire, or the adapter isn't switched on at the wall. <b>Minus sign:</b> unplug at once and recheck the wiring against step 5.</p>` },
+  { t:'Measure the output (the important one)', dial:'20V', mode:'DC', lcd:{v:'5.14', u:'V', f:'DC'}, expect:'5.0–5.25 V',
+    scene:{k:'term', labels:['5V','GND'], red:0, black:1, title:'HW-688 output screws'}, html:`
+    <ul><li>Red on the <b>5V</b> screw, black on <b>GND</b>.</li></ul>
+    <p><span class="ok">✅ 5.0–5.25 V:</span> good converter. Write the number down.</p>
+    <p><span class="bad">❌ Over 5.3 V or under 4.9 V:</span> don't use it with the Pi.</p>` },
+  { t:'Optional: the USB socket', dial:'20V', mode:'DC', lcd:{v:'5.14', u:'V', f:'DC'}, expect:'same as step 8',
+    scene:{k:'usb'}, cap:'Looking into the USB-A socket', html:`
+    <ul>
+      <li>Probe tips on the two <b>outer</b> contacts inside the USB socket.</li>
+      <li>A <b>minus sign</b> just means the probes are swapped. Harmless.</li>
+      <li>Keep the tips off the two middle contacts and away from each other.</li>
+    </ul>
+    <p><span class="ok">✅ The same as step 8.</span> The screw terminal and the USB socket are the same 5 V.</p>` },
+  { t:'Optional: test it under load', dial:'20V', mode:'DC', lcd:{v:'5.06', u:'V', f:'DC'}, expect:'stays 4.9 V or more',
+    scene:{k:'term', labels:['5V','GND'], red:0, black:1, title:'output screws, while a phone charges from the USB socket'}, html:`
+    <ol>
+      <li>Plug your phone into the HW-688's USB socket with a cable; it starts charging.</li>
+      <li>Measure the <b>5V</b> and <b>GND</b> screws again while it charges.</li>
+    </ol>
+    <p><span class="ok">✅ Stays at 4.9 V or more.</span> A drop of 0.05–0.2 V is normal. A charging phone draws about what the Pi draws, so this is a good rehearsal.</p>
+    <p><span class="bad">❌ Below 4.9 V:</span> the converter is weak for the Pi.</p>` },
+  { t:'Finish', dial:'off', html:`
+    <ol><li>Unplug the adapter from the wall <b>first</b>.</li><li>Dial to <b>OFF</b>.</li></ol>
+    <p>Write down 4 numbers: adapter (step 2), input (step 7), output (step 8), output while charging (step 10). Send them to me if you want them checked.</p>` },
+ ]},
+ { id:'checks', name:'3. Project checks 1–13', steps:[
+  { t:'Check 1: module labels and the TX wire', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'beeps',
+    scene:{k:'two', a:'module TX pin', b:'chip leg 1 (dot)', note:'then RX pin ↔ chip leg 4; after soldering: 3.3V ↔ TX'}, html:`
+    <ul>
+      <li>Before soldering: <b>TX</b> pin ↔ the chip's <b>leg 1</b> (corner with the dot): <span class="ok">beeps</span>.</li>
+      <li><b>RX</b> pin ↔ chip <b>leg 4</b> (same row, other end): <span class="ok">beeps</span>.</li>
+      <li>After soldering the TX → 3.3V wire: <b>3.3V</b> ↔ <b>TX</b>: <span class="ok">beeps</span>.</li>
+    </ul>
+    <p>Doesn't beep as expected: stop and send me a photo of the board.</p>` },
+  { t:'Check 2: the 120 Ω jumper', dial:'200R', mode:'ohm', lcd:{v:'1', u:'Ω'}, expect:'jumper OFF: 1 (over range)',
+    scene:{k:'term', labels:['CANH','CANL'], red:0, black:1, fill:'#1864ab', title:'the module’s blue screw terminal'}, html:`
+    <ul>
+      <li>Probes on the <b>CANH</b> and <b>CANL</b> screws. Nothing connected to the module.</li>
+      <li>Jumper <b>on</b>: about <b>120</b> (115–125).</li>
+      <li><span class="ok">✅ Jumper off: shows 1</span> (over range) or a large number. That's the state it must be in for the car.</li>
+    </ul>
+    <p>Still about 120 with the jumper off: the resistor marked "121" is wired permanently. Tell me before going further.</p>` },
+  { t:'Check 3: identify the OBD cable wires', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'beeps on the matching wire',
+    scene:{k:'two', a:'metal pin in the OBD plug', b:'bare end of a wire'}, html:`
+    <ul>
+      <li>One probe on a pin inside the OBD plug, the other on a bare wire end. Beep = that's the wire for that pin.</li>
+      <li>Do pins <b>4, 5, 6, 14, 16</b>. Expected: 6 green, 14 green-white, 4 orange, 5 light blue, 16 red.</li>
+      <li><b>Write down what you actually find</b>, and label each wire with tape.</li>
+    </ul>` },
+  { t:'Check 4: short check (most important)', dial:'beep', mode:'beep', lcd:{v:'1', f:'•)))'}, expect:'silent every time',
+    scene:{k:'two', a:'red wire (pin 16)', b:'each other wire', note:'green, green-white, orange, light blue, one by one'}, html:`
+    <ul><li>Red wire against each of the others in turn.</li></ul>
+    <p><span class="ok">✅ None of them beeps.</span> <span class="bad">❌ One beeps:</span> the cable is faulty. Don't use it.</p>` },
+  { t:'Check 5: converter input (in the car)', dial:'20V', mode:'DC', lcd:{v:'12.48', u:'V', f:'DC'}, expect:'12–12.8 V (14.4 V engine on)',
+    scene:{k:'term', labels:['VIN+','VIN−'], red:0, black:1, title:'HW-688 input, cable in the OBD port, Pi not connected'}, html:`
+    <p><span class="ok">✅ 12–12.8 V</span> car off, up to 14.4 V with the engine running. <b>0 V:</b> check the fuse and connections. Minus sign: probes swapped.</p>` },
+  { t:'Check 6: converter output (in the car)', dial:'20V', mode:'DC', lcd:{v:'5.14', u:'V', f:'DC'}, expect:'5.0–5.25 V',
+    scene:{k:'term', labels:['5V','GND'], red:0, black:1, title:'HW-688 output screws'}, html:`
+    <p><span class="ok">✅ 5.0–5.25 V</span> → safe to plug in the Pi. <span class="bad">❌ Over 5.3 or under 4.9:</span> don't.</p>` },
+  { t:'Check 7 (optional): the car’s CAN termination', dial:'200R', mode:'ohm', lcd:{v:'60.2', u:'Ω'}, expect:'about 60',
+    scene:{k:'two', a:'OBD port pin 6', b:'OBD port pin 14', note:'ignition OFF, nothing plugged in; thin tips, one hole each'}, html:`
+    <p>A curiosity check: <b>about 60</b> means the car's two terminators are there. You can skip it.</p>` },
+  { t:'Check 8: find the two fuse slots', dial:'20V', mode:'DC', lcd:{v:'12.52', u:'V', f:'DC'}, expect:'#13: 12 V always · #5: 12 V key on only',
+    scene:{k:'two', a:'fuse test point', a2:'(tiny metal spot on top)', b:'bare metal ground', b2:'(the bolt you’ll use)'}, html:`
+    <ul>
+      <li><b>Slot #13</b> (always-on): <span class="ok">about 12 V</span> key off <b>and</b> on.</li>
+      <li><b>Slot #5</b> (ACC; #2 as backup): <span class="ok">0 V key off, about 12 V key on.</span> Measure both contacts of the empty #5.</li>
+      <li>Leave airbag / SRS, ABS and engine fuses alone.</li>
+    </ul>` },
+  { t:'Check 9: add-a-fuse the right way round', dial:'20V', mode:'DC', lcd:{v:'12.50', u:'V', f:'DC'}, expect:'still 12 V with the original fuse out',
+    scene:{k:'two', a:'add-a-fuse wire lead', b:'ground'}, html:`
+    <ul>
+      <li>Red on the add-a-fuse lead: <b>about 12 V</b> (ACC: key on).</li>
+      <li>Pull out the car's original fuse (lower position) and measure again: <span class="ok">still 12 V</span> = right way round.</li>
+      <li><span class="bad">0 V</span> = reversed: turn the add-a-fuse around. Put the original fuse back.</li>
+    </ul>` },
+  { t:'Check 10: relay output', dial:'20V', mode:'DC', lcd:{v:'12.49', u:'V', f:'DC'}, expect:'12 V, then 0 V 90 s after key off',
+    scene:{k:'two', a:'relay NO screw', b:'ground', note:'converter not connected yet'}, html:`
+    <p>Key on: <b>about 12 V</b>. Key off: still 12 V while the relay counts down about <b>90 s</b>, then <span class="ok">0 V</span>.</p>` },
+  { t:'Check 11: XY-3606T output', dial:'20V', mode:'DC', lcd:{v:'5.21', u:'V', f:'DC'}, expect:'5.1–5.3 V',
+    scene:{k:'usb', title:'each USB port you will use; or use the USB tester'}, html:`
+    <p>Easiest: the <b>USB voltage tester</b> in each port. With the meter: the two outer contacts, as in the drawing.</p>
+    <p><span class="ok">✅ 5.1–5.3 V</span> (it's set to 5.2). <span class="bad">❌ Over 5.35 or under 4.9:</span> don't connect the Pi.</p>` },
+  { t:'Check 12a: optocoupler isolation', dial:'beep', mode:'beep', lcd:{v:'1', f:'•)))'}, expect:'silent',
+    scene:{k:'two', a:'input-side G / GND', b:'output-side GND', note:'nothing connected to the board'}, html:`
+    <p><span class="ok">✅ No beep:</span> the two sides are separate. <span class="bad">❌ Beeps:</span> they're linked; don't use the board.</p>` },
+  { t:'Check 12b: optocoupler switching', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'key on: beep · key off: silent',
+    scene:{k:'two', a:'OUT1', b:'output-side GND', note:'input wired to ACC and ground; output not connected to the Pi'}, html:`
+    <p>Key on: channel 1's LED lights and it <span class="ok">beeps</span>. Key off: LED off, silent. No beep with the key on: swap the probes once.</p>` },
+  { t:'Check 12c: shutdown signal at the Pi', dial:'20V', mode:'DC', lcd:{v:'3.29', u:'V', f:'DC'}, expect:'key on < 0.4 V · key off ≈ 3.3 V',
+    scene:{k:'two', a:'Pi pin 5', b:'Pi pin 9', note:'OUT1 → pin 5 and GND → pin 9 wired, Pi on'}, html:`
+    <p>Key on: <b>below 0.4 V</b>. Key off: <b>about 3.3 V</b> (the drawing). <span class="bad">❌ Above 3.4 V: disconnect immediately.</span></p>` },
+  { t:'Check 13: compass pull-ups', dial:'20V', mode:'DC', lcd:{v:'3.30', u:'V', f:'DC'}, expect:'≈ 3.3 V or ≈ 0 V',
+    scene:{k:'two', a:'BN-880 SDA, then SCL', b:'Pi pin 6 (GND)', note:'GPS on pins 1, 6, 8, 10 only; SDA/SCL not on the Pi yet'}, html:`
+    <ul>
+      <li><span class="ok">About 3.3 V on both</span>: it has its own pull-ups. Connect SDA → pin 15, SCL → pin 16.</li>
+      <li><b>About 0 V</b>: Pi off, add a 4.7 kΩ resistor from SDA to pin 1 and one from SCL to pin 1, then connect.</li>
+    </ul>
+    <p>Full wording of every check: <a href="${README}">README, Multimeter guide</a>.</p>` },
+ ]},
+];
+
+let tab = 0, cur = 0;
+function render() {
+  const T = TABS[tab];
+  document.querySelectorAll('#bar .tab').forEach((b, i) => b.classList.toggle('on', i === tab));
+  const box = document.getElementById('steps'); box.innerHTML = '';
+  T.steps.forEach((st, i) => {
+    const d = document.createElement('div'); d.className = 'step' + (i === cur ? ' on' : '');
+    const dn = DIALNAME[st.dial] || st.dial;
+    const chips = [`<span class="chip dial">Dial: ${dn}</span>`];
+    if (st.mode) chips.push(`<span class="chip">${MODE[st.mode]}</span>`);
+    if (st.leads !== false && st.dial !== 'off') chips.push(`<span class="chip">${LEADS}</span>`);
+    if (st.expect) chips.push(`<span class="chip exp">Expect: ${st.expect}</span>`);
+    d.innerHTML = `<h3><span class="num">${i+1}</span>${st.t}<span class="mini">${st.dial === 'off' ? 'OFF' : (POS[idx(st.dial)][1].replace('|',' '))}</span></h3>
+      <div class="body"><div class="chips">${chips.join('')}</div>${st.html}</div>`;
+    d.onclick = () => { if (cur !== i) { cur = i; render(); d.scrollIntoView({block:'nearest'}); } };
+    box.appendChild(d);
+  });
+  const st = T.steps[cur];
+  setMeter(st); setProbe(st);
+  document.getElementById('pos').textContent = `Step ${cur+1} of ${T.steps.length}`;
+  history.replaceState(null, '', '#' + T.id);
+}
+function go(d) {
+  const n = TABS[tab].steps.length; cur = Math.max(0, Math.min(n-1, cur + d)); render();
+  const on = document.querySelector('.step.on'); if (on) on.scrollIntoView({block:'nearest', behavior:'smooth'});
+}
+const bar = document.getElementById('bar');
+TABS.forEach((T, i) => { const b = document.createElement('button'); b.className = 'tab'; b.textContent = T.name; b.onclick = () => { tab = i; cur = 0; render(); }; bar.appendChild(b); });
+const tb = document.createElement('button'); tb.className = 'theme';
+const tl = () => { tb.textContent = isDark() ? '☀ Light mode' : '☾ Dark mode'; }; tl();
+tb.onclick = () => { const n = isDark() ? 'light' : 'dark'; document.documentElement.dataset.theme = n; try { localStorage.setItem('diagramTheme', n); } catch(e){} tl(); };
+bar.appendChild(tb);
+document.getElementById('prev').onclick = () => go(-1);
+document.getElementById('next').onclick = () => go(1);
+addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); });
+buildMeter();
+const h = location.hash.slice(1), ti = TABS.findIndex(T => T.id === h); if (ti >= 0) tab = ti;
+render();
+</script>
+</body>
+</html>

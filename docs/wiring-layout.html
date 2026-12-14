@@ -172,7 +172,7 @@
         <li><b>XY-3606T converter + delay-off relay + PC817 optocoupler</b><span>Together behind the glovebox, close to the Pi, so the 5 V runs are short. The relay switches the converter's 12 V and keeps it on 90 s after the key goes off; the opto sends the key-off signal to the Pi (pins 5, 9). Give the relay a little airflow.</span></li>
         <li><b>Interior fuse box: two add-a-fuses</b><span>Driver side, lower dash panel (check the owner's manual for the exact spot). Slot #13 (room lamp, always-on), our 5 A: the power, through the relay. Slot #5 (empty USB slot; #2 as backup), ACC, our 2–3 A: only the key-on signal to the relay and the opto. Never use the big bolt at the bottom of the box as ground.</span></li>
         <li><b>OBD port</b><span>Under the dash, driver side. Only CAN-H, CAN-L and ground are used. No power is taken from it in this setup.</span></li>
-        <li><b>ESP32 + SN65HVD230</b><span>Next to the OBD port, in a small box, zip-tied. R2 removed. Its USB cable goes to the Pi.</span></li>
+        <li><b>ESP32 + SN65HVD230</b><span>Next to the OBD port, in a small box, zip-tied. Yellow jumper off. CAN-H/CAN-L into its screw terminal, OBD pin 5 onto a spare ESP32 GND pin. Its USB cable goes to the Pi.</span></li>
         <li><b>Chassis ground bolt</b><span>A bare-metal bolt close to the converter: ideally a factory ground point (black wires with ring terminals) or the metal dash cross-beam behind the glovebox. Not near airbags, not painted.</span></li>
         <li><b>GPS + compass: BN-880</b><span>On top of the dashboard at the base of the windscreen, lying flat, sticker up, its printed arrow pointing straight ahead (for the compass), away from speakers and 12 V wires, in a plastic case (ABS/ASA/PETG). Or hidden under the plastic dash top cover. 6 wires to the Pi's pins: VCC → pin 1 (3.3 V), GND → pin 6, TX → pin 10, RX → pin 8, compass SDA → pin 15, SCL → pin 16.</span></li>
       </ol>
@@ -191,7 +191,7 @@
       <h2>Capture session (temporary)</h2>
       <ol>
         <li><b>OBD port</b><span>Under the dash, driver side. The OBD pigtail plugs in here (ignition off).</span></li>
-        <li><b>ESP32 + SN65HVD230</b><span>On the floor or seat edge, away from the pedals. CAN-H, CAN-L, ground from pins 6, 14, 5.</span></li>
+        <li><b>ESP32 + SN65HVD230</b><span>On the floor or seat edge, away from the pedals. CAN-H and CAN-L (pins 6, 14) into the module's screw terminal; ground (pin 5) to the ESP32.</span></li>
         <li><b>3 A fuse + HW-688</b><span>From pin 16 (red) and pin 4 (orange). Insulated, not touching metal.</span></li>
         <li><b>Raspberry Pi 4B</b><span>On the passenger seat, powered by the HW-688, ESP32 plugged into its USB.</span></li>
         <li><b>Your phone</b><span>Hotspot on; Termux SSH into the Pi to run the guided capture.</span></li>

@@ -14,8 +14,9 @@
 //
 // Serial commands (end with Enter): b125 / b250 / b500 / b1000 change the bitrate.
 //
-// Wiring: GPIO4 <- module CRX, 3V3 and GND to the module.
-// The module's CTX is tied to 3V3 (not to the ESP32), so the transceiver can never
+// Wiring (SN65HVD230 / VP230 module): GPIO4 <- module RX, 3V3 and GND to the module,
+// OBD pin 5 (signal ground) to a second ESP32 GND pin.
+// The module's TX (CTX on other boards) is tied to its own 3.3V pin (not to the ESP32), so the transceiver can never
 // drive the bus, whatever the ESP32 does (e.g. while booting). GPIO21 is given to
 // the driver as its TX pin only because it needs one; leave GPIO21 unconnected.
 // (Not GPIO5: it's a boot strapping pin that outputs a signal during start-up.)

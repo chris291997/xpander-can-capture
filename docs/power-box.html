@@ -98,7 +98,7 @@ const T = {
     h:'<p>It needs a clear view of the sky, and 12 V wires nearby would disturb the compass. It connects only to the Pi (6 wires: pins 1, 6, 8, 10, 15, 16), never to the power box.</p>' },
   cb:{ k:'Outside · not connected to the box', t:'ESP32 + SN65HVD230, in their own small box by the OBD port',
     h:'<p>Keeps the CAN wires short. Its only connections are the 3 CAN wires from the OBD port and one USB cable to the Pi (which also powers it).</p>' },
-  obd:{ k:'Outside · car', t:'OBD2 port: data only', h:'<p>Pins 6 (CAN-H), 14 (CAN-L) and 5 (signal ground) go to the SN65HVD230. No power is taken from the OBD port in the permanent install.</p>' },
+  obd:{ k:'Outside · car', t:'OBD2 port: data only', h:'<p>Pins 6 (CAN-H) and 14 (CAN-L) go into the module’s screw terminal; pin 5 (signal ground) goes to a spare GND pin on the ESP32. No power is taken from the OBD port in the permanent install.</p>' },
   // wires
   aon:{ k:'Wire · 12 V in (H1)', t:'Always-on 12 V: slot #13 → Wago A', facts:[['Cable', '18 AWG red'], ['Fuse', 'our 5 A in the add-a-fuse']], h:'<p>The power feed. It reaches the converter only through the relay.</p>' },
   aon2:{ k:'Wire · inside', t:'Wago A → relay COM', h:'<p>The 12 V that the relay switches through to the converter.</p>' },
@@ -120,7 +120,7 @@ const T = {
   dsi:{ k:'Wire · Stage 2', t:'DSI ribbon: Pi → screen' }, hubd:{ k:'Wire · Stage 3', t:'Pi USB 3 → hub (data)' },
   gpsw:{ k:'Wire · outside the box', t:'GPS + compass → Pi', h:'<p>6 wires: VCC pin 1, GND pin 6, RX pin 8, TX pin 10, SDA pin 15, SCL pin 16.</p>' },
   canusb:{ k:'Wire · outside the box', t:'ESP32 USB-C → Pi USB 2 (data + power)', facts:[['Cable', 'USB-C data cable, about 1.5 m']] },
-  can:{ k:'Wire · outside the box', t:'OBD pins 6, 14, 5 → SN65HVD230', h:'<p>CAN-H, CAN-L and signal ground. Listen-only.</p>' },
+  can:{ k:'Wire · outside the box', t:'OBD pins 6, 14, 5 → module + ESP32', h:'<p>CAN-H and CAN-L into the module’s screw terminal, signal ground (pin 5) onto an ESP32 GND pin. Listen-only.</p>' },
 };
 
 // ---------- drawing 1: wiring, inside vs. outside ----------

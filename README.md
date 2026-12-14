@@ -8,7 +8,7 @@ CAN, but its message IDs aren't public. So we **listen** to the OBD port while o
 and let a script find which bits change.
 
 **Safety:** listen-only twice over. The ESP32 runs its CAN controller in **listen-only** mode (never
-transmits, never acknowledges), and the transceiver's transmit input (CTX) is **wired to 3V3**, so
+transmits, never acknowledges), and the transceiver's transmit input (TX on the module) is **wired to 3.3V**, so
 it physically can't drive the bus even while the ESP32 boots. Pin 16 (12 V) only feeds the Pi's power converter, through a
 fuse; it never touches the CAN parts.
 
@@ -29,15 +29,17 @@ fuse and holder, USB cables, and the tools (multimeter, soldering iron, tape, st
 Tick them off in the [Order checklist](#order-checklist).
 
 ### Phase 2: Prepare at home (about 1–2 hours, no car)
-1. **Solder the module:** the 6 header pins on the SN65HVD230, plus the **3V3–CTX bridge** on the
-   back, and **remove R2** ([Termination](#termination-the-modules-r2)). Multimeter: 3V3 to CTX
-   beeps; CANH to CANL reads about 120 Ω before removing R2 and no longer 120 Ω after.
+1. **Prepare the module** (SN65HVD230 / VP230, [details](#esp32--sn65hvd230)): its pins come
+   pre-soldered. Check that **TX** beeps to the chip's leg 1 and **RX** to leg 4, solder a short
+   wire on the back from **TX to 3.3V**, and **pull the yellow jumper off**
+   ([Termination](#termination-the-120-ω-jumper)). Multimeter: 3.3V to TX beeps; CANH to CANL reads about 120 Ω with the
+   jumper on and no longer 120 Ω with it off.
    New to the multimeter? See the [Multimeter guide](#multimeter-guide) (checks 1–2).
 2. **Flash the ESP32** from the PC with Arduino IDE ([Setup 1](#1-flash-the-esp32-once-from-the-pc)).
    The Serial Monitor shows `ready` and a status line every second.
 3. **Set up the Pi** ([Setup 2](#2-prepare-the-raspberry-pi-4b)): Raspberry Pi OS with SSH and the
    phone hotspot's Wi-Fi, connect from Termux, install the tools, `git clone` this repo.
-4. **Wire the ESP32 to the module:** 3 jumper wires: 3V3, GND, CRX → G4 ([Wiring](#esp32--sn65hvd230)).
+4. **Wire the ESP32 to the module:** 3 jumper wires: 3.3V → 3V3, GND → GND, RX → G4 ([Wiring](#esp32--sn65hvd230)).
 5. **Desk test** ([Setup 3](#3-desk-test)): ESP32 into the Pi, `capture.py --check` finds it.
    "No CAN frames" is expected without the car.
 6. **Prepare the OBD cable:**
@@ -90,7 +92,7 @@ shows what goes inside and what stays outside, with the wiring, a to-scale layou
 | **Stage 2** | DFRobot 8.8″ screen + the dashboard | Step 3 below |
 | **Stage 3** | Dashcam: SSD, powered hub, 3 cameras | [Dashcam](#stage-3-dashcam-front-rear-cabin-much-later) |
 
-1. **R2 stays off** the module ([Termination](#termination-the-modules-r2)): removed in Phase 2.
+1. **The module's yellow jumper stays off** ([Termination](#termination-the-120-ω-jumper)): no 120 Ω on the car's bus.
 2. **ESP32 firmware:** reads only the door, lock and lamp bits and sends them to the Pi over USB.
 3. **Dashboard on the Pi** (Stage 2): shows those states (each door, turn signals, headlights, high
    beam) on the 8.8″ screen.
@@ -247,7 +249,7 @@ first closes the current clip and unmounts the SSD, then shuts down, all within 
   integration with the HUD (camera views on the screen, clips tagged with speed and location).
 
 ### Safety throughout
-- The CAN side **can't transmit**: the firmware only listens, and the CTX bridge stops the module
+- The CAN side **can't transmit**: the firmware only listens, and the TX → 3.3V wire stops the module
   from transmitting even if the firmware fails.
 - **12 V side:** fuse at the plug, check every pin before plugging in, tape all unused wires.
 - **Plug in and unplug only with the ignition off.** Never leave it connected overnight during
@@ -281,7 +283,8 @@ Only the first group is needed now; the rest depend on the capture working.
 
 **Now: capture session (Phases 1–3)**
 - [x] ESP32 38-pin Type-C, CP2102 (ESP-WROOM-32)
-- [x] SN65HVD230 CAN transceiver module
+- [x] SN65HVD230 CAN transceiver module (first order, delayed)
+- [ ] SN65HVD230**DR (VP230)** module with blue screw terminal and yellow jumper (replacement, 28 × 11 × 14 mm): the docs now use this one
 - [x] OBD2 16-pin cable, **male** to bare wires
 - [x] Jumper wires, female-to-female (Dupont, 20 cm)
 - [x] Wago 221 lever connectors (3-way) or a small screw terminal block
@@ -332,9 +335,9 @@ Only the first group is needed now; the rest depend on the capture working.
 | # | Part | Link | Approx. | Notes |
 |---|---|---|---|---|
 | 1 | **ESP32 38-pin Type-C, CP2102** (ESP-WROOM-32) | [Shopee](https://shopee.ph/product/580325202/14223060123) | ₱250–400 | Built-in antenna (no "U" module). Pins pre-soldered. Has the CAN controller built in. |
-| 2 | **SN65HVD230 CAN transceiver module** (WCMCU-230) | [Shopee](https://shopee.ph/product/1622086447/45555313613) | ₱80–150 | 3.3 V transceiver. Header pins usually come **loose** (solder them). R2 = 120 Ω termination. |
+| 2 | **SN65HVD230DR (VP230) CAN module**, blue board with screw terminal | — | ₱80–150 | 3.3 V transceiver. Pins **3.3V, GND, RX, TX** pre-soldered; **CANH / CANL in a screw terminal**; **yellow jumper = 120 Ω terminator** (take it off). Only **one GND pin**. Not the 5 V MCP2551. |
 | 3 | **OBD2 16-pin cable, MALE to bare wires** | [Shopee](https://shopee.ph/product/1005972867/14397786432) | ₱100–250 | Choose the **MALE** option (pins sticking out). All 16 wires, colour chart below. |
-| 4 | Jumper wires, female-to-female (Dupont, 20 cm) | — | ₱50–100 | ESP32 ↔ SN65HVD230 (4 wires) |
+| 4 | Jumper wires, female-to-female (Dupont, 20 cm) | — | ₱50–100 | ESP32 ↔ module (3 wires) + OBD pin 5 → ESP32 GND (1, via a Wago) |
 | 5 | Wago 221 lever connectors (3-way) or a small screw terminal block | — | ₱100–200 | Joins the bare OBD wires to jumper wires, holds up in a car |
 | 6 | USB-C data cable | — | ₱50–100 | ESP32 ↔ Pi (must carry data, not charge-only) |
 | 7 | **Inline blade fuse holder + 3 A blade fuses** | — | ₱50–150 | Between OBD pin 16 and the HW-688, close to the OBD plug. See [Fuse](#fuse) for the exact specs. |
@@ -351,7 +354,7 @@ from the OBD port, see [Power](#power-for-the-pi)).
 | **Multimeter** (continuity/beep mode) | Confirm which wire colour is OBD pin 5, 6, 14 and 16 before connecting |
 | **Electrical tape** or heat-shrink | Insulate every unused OBD wire, **especially red (pin 16, 12 V)** |
 | **Wire stripper** | Strip the OBD wire ends |
-| **Soldering iron + solder** | Solder the 6 header pins onto the SN65HVD230 module |
+| **Soldering iron + solder** | The short TX → 3.3V wire on the back of the module |
 
 ### Software (free)
 - **Arduino IDE 2** with the **esp32 by Espressif** boards package (to flash the ESP32 once, from a PC)
@@ -372,9 +375,9 @@ ELM327 / "OBD2 Bluetooth scanner" (can't do raw CAN listening), TJA1050 or MCP25
 
 | OBD pin | Signal | Wire colour | Connect to |
 |---|---|---|---|
-| **6** | CAN-H | **Green** | SN65HVD230 **CANH** |
-| **14** | CAN-L | **Green-White** | SN65HVD230 **CANL** |
-| **5** | Signal ground | **Light blue** | **GND** (ESP32 GND and module GND) |
+| **6** | CAN-H | **Green** | Module screw terminal **CANH** (bare wire straight in) |
+| **14** | CAN-L | **Green-White** | Module screw terminal **CANL** (bare wire straight in) |
+| **5** | Signal ground | **Light blue** | **ESP32 GND**, a *second* GND pin (Wago → female jumper) |
 | **4** | Chassis ground | **Orange** | HW-688 **VIN−** (power ground for the Pi) |
 | **16** | **+12 V battery, always on** | **Red** | **3 A fuse** → HW-688 **VIN+**. Nothing else. |
 | all others | — | — | Tape off individually |
@@ -383,21 +386,54 @@ On the **male** plug seen from the front, pin 1 is at the **top right** (the cha
 
 ### ESP32 ↔ SN65HVD230
 
-| ESP32 pin | SN65HVD230 pin |
+The module is the blue **SN65HVD230DR (VP230)** board: four pins on one end (**3.3V, GND, RX, TX**),
+a blue **screw terminal** (CANH, CANL) on the other, and a **yellow jumper** in between.
+
+```
+SN65HVD230 module                ESP32 38-pin
+┌──────────────┐                 ┌──────────────────┐
+│ 3.3V ●───────┼─────────────────┼─● 3V3            │
+│ GND  ●───────┼─────────────────┼─● GND  (pin A)   │   ← module ground
+│ RX   ●───────┼─────────────────┼─● G4             │
+│ TX   ●──┐    │                 │                  │
+│         └─ short wire on the back to 3.3V         │
+│ CANH [screw]─┼── OBD pin 6     │                  │
+│ CANL [screw]─┼── OBD pin 14    │                  │
+└──────────────┘                 │                  │
+                 OBD pin 5 ──────┼─● GND  (pin B)   │   ← car signal ground
+                                 └──────────────────┘
+yellow jumper: OFF
+```
+
+| Module pin | Goes to |
 |---|---|
-| **3V3** | 3V3 |
-| **GND** | GND |
-| **G4** | **CRX** |
-| — | **CTX → bridged to the module's own 3V3 pin** (not to the ESP32) |
+| **3.3V** | ESP32 **3V3** |
+| **GND** (its only GND pin) | ESP32 **GND** (any GND pin) |
+| **RX** | ESP32 **G4** |
+| **TX** | the module's own **3.3V** pin (short wire on the back), not to the ESP32 |
+| **CANH** / **CANL** (screw terminal) | OBD **pin 6** / **pin 14** |
+| — | OBD **pin 5** → a **second** ESP32 GND pin (the module has no GND on the CAN side) |
 
-**Why CTX goes to 3V3 (hardware listen-only):** a high CTX means "stay recessive", so the
-transceiver can never put anything on the car's bus. The ESP32 only listens, so it doesn't need
-CTX. Don't use GPIO 5 for it: GPIO 5 is a boot strapping pin that outputs a signal while the
-ESP32 starts, before the firmware runs. The firmware gives the CAN driver GPIO 21 as a dummy TX
-pin; **leave GPIO 21 unconnected**.
+**Why OBD pin 5 goes to the ESP32:** the module's single GND pin is taken by the ESP32 ground
+jumper. Every GND pin on the ESP32 is joined inside the board, so pin 5 reaches the module's
+ground through the ESP32: the module, the ESP32 and the car's signal ground share one 0 V, exactly
+as needed. The 38-pin board has several GND pins (usually one on the left side between G12 and
+G13, and two on the right side); use any free one.
 
-**How:** when soldering the module's header pins, also solder a short wire on the back between
-the **3V3** and **CTX** pins. Check with the multimeter: 3V3 to CTX should beep.
+**Why TX goes to 3.3V (hardware listen-only):** TX is the transceiver's transmit input (called
+CTX on other modules). A high TX means "stay recessive", so the transceiver can never put
+anything on the car's bus. The ESP32 only listens, so it doesn't need TX. Don't use GPIO 5 for
+it: GPIO 5 is a boot strapping pin that outputs a signal while the ESP32 starts, before the
+firmware runs. The firmware gives the CAN driver GPIO 21 as a dummy TX pin; **leave GPIO 21
+unconnected**.
+
+**How:** 3.3V and TX aren't next to each other, so solder a short insulated wire on the **back**
+of the board between those two pins. Check with the multimeter: 3.3V to TX should beep.
+
+**Check the labels first** ([check 1](#checks-at-home-nothing-powered)): the **TX** pin must beep
+to the chip's **leg 1** (the corner with the dot) and **RX** to **leg 4** (same side, other end).
+If a board's labels were ever swapped, tying the wrong pin to 3.3V would leave the transmit input
+floating, so this one-minute check matters.
 
 The ESP32 is powered by USB from the Pi. Nothing takes power from the car's OBD port.
 
@@ -459,10 +495,10 @@ OBD pin 16 (red) ──[Wago]── fuse holder ── HW-688 VIN+
 ```
 Put the holder **as close to the OBD plug as possible**, so almost the whole red wire is protected.
 
-### Termination (the module's R2)
+### Termination (the 120 Ω jumper)
 
-**R2** is a tiny resistor on the SN65HVD230 module, labelled **R2** right next to the CANH / CANL
-pins. It's marked **"121"**, the resistor code for 12 × 10¹ = **120 Ω**, and sits between CANH and CANL.
+The module has a **120 Ω resistor** (marked **"121"**, the resistor code for 12 × 10¹ = 120 Ω,
+next to the "120R" print) that sits between CANH and CANL **when the yellow jumper is on**.
 
 **Why CAN needs termination**
 - The car's CAN bus is a twisted pair (CAN-H and CAN-L) running through the car, with every module
@@ -472,24 +508,25 @@ pins. It's marked **"121"**, the resistor code for 12 × 10¹ = **120 Ω**, and 
   termination. The car already has both, usually inside two of its modules; together they measure
   **60 Ω** (two 120 Ω in parallel).
 
-**What R2 does here**
-- The module includes R2 for bench setups with just two devices, where it is one of the bus's ends.
-- Plugged into the car, R2 becomes a **third** terminator and the bus drops to about **40 Ω**. The
-  signal gets a little weaker and every module in the car works slightly harder to drive it.
+**What the jumper does here**
+- It's there for bench setups with just two devices, where the module is one of the bus's ends.
+- Plugged into the car with the jumper on, it becomes a **third** terminator and the bus drops to
+  about **40 Ω**. The signal gets a little weaker and every module in the car works slightly harder.
 
-**Remove it before the module goes near the car** (capture and permanent install)
+**Take it off before the module goes near the car** (capture and permanent install)
 - 40 Ω is below the load CAN transceivers are designed to drive. A short listen-only capture often
   copes, but it can cause communication errors, which may show up as warning lights or stored fault
-  codes. Since protecting the car comes first, R2 comes off in Phase 2, before the first capture.
+  codes. Since protecting the car comes first, the jumper comes off in Phase 2. Keep it as a spare.
 - The ESP32 never needs it: it only listens, and the car's two terminators are all the bus needs.
 
-**Checking and removing it**
-- **Check R2:** nothing connected, multimeter on Ω, measure the module's CANH to CANL. About
-  **120 Ω** means R2 is fitted.
+**Checking it**
+- **Jumper on:** nothing connected, multimeter on Ω, measure across the two screw terminals
+  (CANH to CANL): about **120 Ω**.
+- **Jumper off:** the same measurement reads **very high** (no beep), not 120 Ω. ✅
+- If it still reads about 120 Ω with the jumper off, the resistor is wired permanently on your
+  board: remove the "121" resistor with the soldering iron (heat one end, lift it with tweezers).
 - **Check the car** (ignition **off**, nothing plugged in): measure OBD **pin 6 to pin 14**. About
   **60 Ω** confirms the car's own two terminators.
-- **Remove R2:** heat one end with the soldering iron and lift it off with tweezers, or carefully
-  cut it off. Afterwards CANH–CANL should read very high (no beep), not 120 Ω.
 
 (Same idea as the **120R** jumper on CANable boards: there you just pull the jumper.)
 
@@ -696,7 +733,7 @@ Chassis ground ──> relay GND, GND_T, optocoupler G, XY-3606T VIN−
 | Setting | Symbol on the dial | Used for |
 |---|---|---|
 | **Continuity (beep)** | sound-wave symbol ))) , often sharing a spot with the diode symbol ▶\| | "Are these two points connected?" It beeps if they are. |
-| **Resistance** | **Ω** (choose **200** or **2k** if the meter has ranges) | Measuring R2 and the car's CAN termination |
+| **Resistance** | **Ω** (choose **200** or **2k** if the meter has ranges) | Checking the module's 120 Ω jumper and the car's CAN termination |
 | **DC voltage** | **V⎓** or **DCV** (V with a straight line, **not** V~). Choose **20** if it has ranges. | Measuring the car's 12 V and the converter's 5 V |
 
 **Quick test of the meter:** set it to beep and touch the probe tips together. It should beep.
@@ -707,13 +744,16 @@ Chassis ground ──> relay GND, GND_T, optocoupler G, XY-3606T VIN−
 
 ### Checks at home (nothing powered)
 
-**1. CTX bridge** (after soldering), on **beep**:
-- Touch the module's **3V3** pin and **CTX** pin. ✅ **Beeps.**
+**1. Module labels and the TX wire**, on **beep**:
+- Before soldering: touch the module's **TX** pin and the chip's **leg 1** (the corner with the
+  dot). ✅ **Beeps.** Then **RX** pin and chip **leg 4** (same row, other end). ✅ **Beeps.**
+  If they don't, stop and send me a photo of the board.
+- After soldering the TX → 3.3V wire: touch the module's **3.3V** pin and **TX** pin. ✅ **Beeps.**
 
-**2. R2**, on **Ω**:
-- Touch **CANH** and **CANL**. Before removing R2: about **120 Ω** (115–125). ✅ **After removing
-  it: no longer 120 Ω** (very high, or tens of kΩ through the chip). That's the state it must be in
-  before it goes near the car.
+**2. The 120 Ω jumper**, on **Ω**:
+- Touch the two screw terminals (**CANH** and **CANL**). Jumper on: about **120 Ω** (115–125).
+  ✅ **Jumper off: no longer 120 Ω** (very high, or tens of kΩ through the chip). That's the state
+  it must be in before it goes near the car.
 
 **3. Identify the OBD cable wires**, on **beep**:
 - One probe on a **metal pin inside the OBD plug**, the other on the **bare end of a wire**. When it

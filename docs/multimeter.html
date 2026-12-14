@@ -218,7 +218,7 @@ const SCENES = {
   none: () => txt(230, 110, 'No probes in this step', 'pts'),
   tips: (o) => (o.touch
       ? probe(228, 120, 80, 30, RED) + probe(232, 120, 380, 30, BLK) + txt(230, 160, 'tips touching → beep', 'pt')
-      : probe(190, 125, 60, 35, RED) + probe(270, 125, 400, 35, BLK) + txt(230, 170, 'tips apart → silent, display shows 1', 'pt')),
+      : probe(190, 125, 60, 35, RED) + probe(270, 125, 400, 35, BLK) + txt(230, 170, 'tips apart → silent, display shows OL', 'pt')),
   barrel: () => `<circle cx="230" cy="105" r="62" fill="#adb5bd" stroke="#495057" stroke-width="3"/>
       <circle cx="230" cy="105" r="34" fill="#111"/><circle cx="230" cy="105" r="9" fill="#ced4da"/>`
       + probe(230, 105, 90, 20, RED) + probe(288, 105, 420, 40, BLK)
@@ -297,14 +297,14 @@ const TABS = [
     <ol>
       <li>Turn the dial to the <b>orange ▶| ))) position</b>, on the left at 9 o’clock.</li>
       <li>Look at the display. If it shows the diode symbol <b>▶|</b>, press <b>SEL</b> once so <b>)))</b> shows.</li>
-      <li>Tips apart: the display shows <b>1</b> at the left. That means "not connected".</li>
+      <li>Tips apart: the display shows <b>OL</b> (it can look like <b>0L</b> or <b>.0L</b>). That means "open": not connected.</li>
       <li>Touch the two metal tips together: <span class="ok">it beeps</span> and shows about <b>000</b>.</li>
     </ol>
     <p>That's the <b>"are these two points connected?"</b> test. Your meter works.</p>` },
   { t:'Reading the display', dial:'20V', mode:'DC', lcd:{v:'-12.46', u:'V', f:'DC'}, scene:{k:'none'}, html:`
     <table>
       <tr><th>You see</th><th>It means</th></tr>
-      <tr><td><b>1</b> alone at the left</td><td><b>Over range</b>, or nothing connected. On volts: turn to the next bigger range. On beep or Ω: the two points aren't connected.</td></tr>
+      <tr><td><b>OL</b> (looks like 0L or .0L)</td><td><b>Over range</b>, or nothing connected. On volts: turn to the next bigger range. On beep or Ω: the two points aren't connected.</td></tr>
       <tr><td><b>−</b> in front (like the drawing)</td><td>The probes are <b>swapped</b> (red on minus). Harmless for DC volts: the number is still right.</td></tr>
       <tr><td><b>12.46</b> on 20V</td><td>12.46 volts. On <b>200Ω</b>, <b>119.8</b> means 119.8 ohms.</td></tr>
       <tr><td><b>H</b></td><td>HOLD is on. Press HOLD again.</td></tr>
@@ -322,7 +322,7 @@ const TABS = [
     <ul>
       <li><b>12V BAT</b> (and 1.5V/3V/9V BAT): a battery tester that <b>puts a load</b> on what it measures. For 12 V use <b>20V</b>.</li>
       <li><b>10A, 200m … 200µ</b> (orange, bottom): current. Needs the other sockets.</li>
-      <li><b>200mV, 2V</b>: too small, shows <b>1</b>. <b>200V, 1000V</b>: work, but fewer decimals.</li>
+      <li><b>200mV, 2V</b>: too small, show <b>OL</b>. <b>200V, 1000V</b>: work, but fewer decimals.</li>
       <li>Hz, capacitance (⊣⊢), HFE: not needed.</li>
     </ul>` },
   { t:'Measuring a voltage, every time', dial:'20V', mode:'DC', lcd:{v:'5.12', u:'V', f:'DC'}, expect:'the voltage',
@@ -336,12 +336,12 @@ const TABS = [
       <li>Take the <b>red probe off first</b>.</li>
     </ol>
     <p>Hold the probes by the plastic grips, behind the finger guards. At 12 V and 5 V nothing can hurt you; the reason for care is to avoid slipping and touching two points at once.</p>` },
-  { t:'Beep and ohms: only with the power off', dial:'beep', mode:'beep', lcd:{v:'1', f:'•)))'}, expect:'beep = connected',
+  { t:'Beep and ohms: only with the power off', dial:'beep', mode:'beep', lcd:{v:'0L', f:'•)))'}, expect:'beep = connected',
     scene:{k:'two', a:'point A', b:'point B', note:'no power anywhere in what you are testing'}, html:`
     <ul>
       <li>Only on things with <b>no power</b>: adapter unplugged, cable out of the car, Pi off.</li>
       <li><span class="ok">Continuous beep</span>: the two points are connected.</li>
-      <li><b>Silent and 1</b>: not connected.</li>
+      <li><b>Silent and OL</b>: not connected.</li>
       <li><b>A short chirp that stops</b>: a capacitor charging up from the meter. Normal across a converter's terminals; it means "not shorted".</li>
       <li>For a number in ohms, use <b>200Ω</b> instead. Probes the same way.</li>
     </ul>` },
@@ -372,16 +372,16 @@ const TABS = [
     <p><span class="ok">✅ 12.0–13.5 V.</span> Cheap adapters read a bit high with nothing connected; that's normal.</p>
     <p><b>Minus sign</b> (e.g. −12.3): this plug's centre is negative (rare). That's fine: step 5 finds the real + on the screw adapter.</p>
     <p><b>Safe:</b> the plug only carries 12 V. The 230 V stays inside the adapter brick.</p>` },
-  { t:'Short check: converter input', dial:'beep', mode:'beep', lcd:{v:'1', f:'•)))'}, expect:'silent (or a short chirp)',
+  { t:'Short check: converter input', dial:'beep', mode:'beep', lcd:{v:'0L', f:'•)))'}, expect:'silent (or a short chirp)',
     scene:{k:'term', labels:['VIN+','VIN−'], red:0, black:1, title:'HW-688 input screws, nothing connected'}, html:`
     <ul>
       <li>Adapter <b>unplugged</b> from the wall. Nothing connected to the HW-688.</li>
       <li>Find <b>VIN+</b> and <b>VIN−</b> on the <b>back</b> of the board: the front terminal order is mirrored from the back labels.</li>
       <li>Probes on the VIN+ and VIN− screws.</li>
     </ul>
-    <p><span class="ok">✅ Silent and 1</span>, or a short chirp that stops (its capacitor charging).</p>
+    <p><span class="ok">✅ Silent and OL</span>, or a short chirp that stops (its capacitor charging).</p>
     <p><span class="bad">❌ Continuous beep:</span> the input is shorted. Don't power it.</p>` },
-  { t:'Short check: converter output', dial:'beep', mode:'beep', lcd:{v:'1', f:'•)))'}, expect:'silent (or a short chirp)',
+  { t:'Short check: converter output', dial:'beep', mode:'beep', lcd:{v:'0L', f:'•)))'}, expect:'silent (or a short chirp)',
     scene:{k:'term', labels:['5V','GND'], red:0, black:1, title:'HW-688 output screws (bottom terminal)'}, html:`
     <ul><li>Same as the input: probes on the <b>5V</b> and <b>GND</b> screws.</li></ul>
     <p><span class="ok">✅ Silent</span> or a short chirp. <span class="bad">❌ Continuous beep:</span> shorted, don't use it.</p>` },
@@ -442,12 +442,12 @@ const TABS = [
       <li>After soldering the TX → 3.3V wire: <b>3.3V</b> ↔ <b>TX</b>: <span class="ok">beeps</span>.</li>
     </ul>
     <p>Doesn't beep as expected: stop and send me a photo of the board.</p>` },
-  { t:'Check 2: the 120 Ω jumper', dial:'200R', mode:'ohm', lcd:{v:'1', u:'Ω'}, expect:'jumper OFF: 1 (over range)',
+  { t:'Check 2: the 120 Ω jumper', dial:'200R', mode:'ohm', lcd:{v:'0L', u:'Ω'}, expect:'jumper OFF: OL',
     scene:{k:'term', labels:['CANH','CANL'], red:0, black:1, fill:'#1864ab', title:'the module’s blue screw terminal'}, html:`
     <ul>
       <li>Probes on the <b>CANH</b> and <b>CANL</b> screws. Nothing connected to the module.</li>
       <li>Jumper <b>on</b>: about <b>120</b> (115–125).</li>
-      <li><span class="ok">✅ Jumper off: shows 1</span> (over range) or a large number. That's the state it must be in for the car.</li>
+      <li><span class="ok">✅ Jumper off: shows OL</span> (over range) or a large number. That's the state it must be in for the car.</li>
     </ul>
     <p>Still about 120 with the jumper off: the resistor marked "121" is wired permanently. Tell me before going further.</p>` },
   { t:'Check 3: identify the OBD cable wires', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'beeps on the matching wire',
@@ -457,7 +457,7 @@ const TABS = [
       <li>Do pins <b>4, 5, 6, 14, 16</b>. Expected: 6 green, 14 green-white, 4 orange, 5 light blue, 16 red.</li>
       <li><b>Write down what you actually find</b>, and label each wire with tape.</li>
     </ul>` },
-  { t:'Check 4: short check (most important)', dial:'beep', mode:'beep', lcd:{v:'1', f:'•)))'}, expect:'silent every time',
+  { t:'Check 4: short check (most important)', dial:'beep', mode:'beep', lcd:{v:'0L', f:'•)))'}, expect:'silent every time',
     scene:{k:'two', a:'red wire (pin 16)', b:'each other wire', note:'green, green-white, orange, light blue, one by one'}, html:`
     <ul><li>Red wire against each of the others in turn.</li></ul>
     <p><span class="ok">✅ None of them beeps.</span> <span class="bad">❌ One beeps:</span> the cable is faulty. Don't use it.</p>` },
@@ -491,7 +491,7 @@ const TABS = [
     scene:{k:'usb', title:'each USB port you will use; or use the USB tester'}, html:`
     <p>Easiest: the <b>USB voltage tester</b> in each port. With the meter: the two outer contacts, as in the drawing.</p>
     <p><span class="ok">✅ 5.1–5.3 V</span> (it's set to 5.2). <span class="bad">❌ Over 5.35 or under 4.9:</span> don't connect the Pi.</p>` },
-  { t:'Check 12a: optocoupler isolation', dial:'beep', mode:'beep', lcd:{v:'1', f:'•)))'}, expect:'silent',
+  { t:'Check 12a: optocoupler isolation', dial:'beep', mode:'beep', lcd:{v:'0L', f:'•)))'}, expect:'silent',
     scene:{k:'two', a:'input-side G / GND', b:'output-side GND', note:'nothing connected to the board'}, html:`
     <p><span class="ok">✅ No beep:</span> the two sides are separate. <span class="bad">❌ Beeps:</span> they're linked; don't use the board.</p>` },
   { t:'Check 12b: optocoupler switching', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'key on: beep · key off: silent',

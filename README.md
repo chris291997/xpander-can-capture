@@ -747,6 +747,8 @@ for 12 V checks: it's a battery tester that loads the circuit.
 | **DC voltage** | **V⎓** or **DCV** (V with a straight line, **not** V~). Choose **20** if it has ranges. | Measuring the car's 12 V and the converter's 5 V |
 
 **Quick test of the meter:** set it to beep and touch the probe tips together. It should beep.
+With the tips apart (or two points that aren't connected) it's silent and shows **OL** ("open"; it can
+look like **0L** or **.0L**).
 
 **Two rules:**
 - **Beep and Ω modes only on things with no power** (nothing plugged into the car).

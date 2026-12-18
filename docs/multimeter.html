@@ -231,11 +231,12 @@ const SCENES = {
     o.labels.forEach((t, i) => {
       const cx = x0 + 50 + i*80;
       s += `<circle cx="${cx}" cy="125" r="19" fill="#dee2e6" stroke="#868e96" stroke-width="2"/><line x1="${cx-13}" y1="125" x2="${cx+13}" y2="125" stroke="#495057" stroke-width="4"/>`;
-      s += txt(cx, 192, t, 'pt');
+      s += txt(cx, 187, t, 'pt');
     });
     const rx = x0 + 50 + o.red*80, bx = x0 + 50 + o.black*80;
-    s += probe(rx, 125, rx - 70, 20, RED) + probe(bx, 125, bx + 70, 20, BLK);
-    return s + txt(230, 82, o.title || '', 'pts');
+    const rd = rx <= bx ? -70 : 70;
+    s += probe(rx, 125, rx + rd, 20, RED) + probe(bx, 125, bx - rd, 20, BLK);
+    return s + txt(230, 207, o.title || '', 'pts');
   },
   usb: (o) => `<rect x="120" y="55" width="220" height="100" rx="6" fill="#adb5bd" stroke="#495057" stroke-width="3"/>
       <rect x="132" y="66" width="196" height="78" fill="#111"/><rect x="142" y="74" width="176" height="34" rx="3" fill="#1c7ed6"/>
@@ -456,6 +457,16 @@ const TABS = [
     </ul>
     <p><b>Your adapter (XBS-1220):</b> 12 V DC, <b>2 A</b>, centre positive (the ⊖–(•–⊕ symbol). 2 A is plenty for the Pi, so it isn't too weak.</p>
     <p>Use <b>either</b> the barrel jack <b>or</b> the screws, never both at once.</p>` },
+  { t:'What we know so far', dial:'off', leads:false, html:`
+    <table>
+      <tr><th>Observation</th><th>Means</th></tr>
+      <tr><td>PWR light stays <b>off</b></td><td>The XY-3606T isn't making 5 V at all</td></tr>
+      <tr><td>Pi has <b>no lights</b> on the XY-3606T</td><td>Same thing: no 5 V reaches it</td></tr>
+      <tr><td>Pi and cable <b>work on the HW-688</b></td><td>The Pi and the USB cable are fine</td></tr>
+      <tr><td>Adapter: 12 V DC, 2 A, centre +, measured 12.38 V</td><td>The adapter is fine</td></tr>
+    </table>
+    <p>So it's one of two things: <b>12 V isn't reaching the board</b> (loose barrel plug, or swapped wires on the screws), or <b>the converter is faulty</b>.</p>
+    <p><b>Step 5 decides it.</b> Steps 3–4 (short checks) are quick and safe to do first; steps 6–8 only matter once the PWR light comes on.</p>` },
   { t:'Power off: short check on the input', dial:'beep', mode:'beep', lcd:{v:'0L', f:'•)))'}, expect:'OL (or a short chirp)',
     scene:{k:'term', labels:['VIN−','VIN+'], red:1, black:0, fill:'#1864ab', title:'XY-3606T blue screw terminal, adapter unplugged'}, html:`
     <ul><li>Adapter <b>unplugged</b>, nothing in the USB ports. Probes on <b>VIN+</b> and <b>VIN−</b>.</li></ul>
@@ -476,7 +487,14 @@ const TABS = [
     </ol>
     <p><span class="ok">✅ About 12.3 V, no minus sign.</span></p>
     <p><b>Minus sign</b> (screws only): the wires are swapped. The board protects itself and just does nothing. Unplug and swap them.</p>
-    <p><b>0 V or jumping around with the barrel jack:</b> the plug may not fit the jack (5.5 × 2.1 plug in a 5.5 × 2.5 jack is loose). Wiggle it while measuring; if it changes, use the screws with the barrel-to-screw adapter instead.</p>` },
+    <p>With the barrel jack, <b>wiggle the plug</b> while you watch the display.</p>
+    <table>
+      <tr><th>Reading at VIN+/VIN−</th><th>PWR light</th><th>Means</th><th>Next</th></tr>
+      <tr><td><b>About 12.3 V</b>, steady</td><td>Off</td><td class="bad">Converter faulty</td><td>Return or replace it. Keep using the HW-688 meanwhile.</td></tr>
+      <tr><td><b>0 V, or jumps</b> when you wiggle</td><td>Off</td><td>Barrel plug doesn't fit the jack (e.g. a 5.5 × 2.1 plug in a 5.5 × 2.5 jack)</td><td>Power through the <b>screws</b> with the barrel-to-screw adapter, then check the PWR light</td></tr>
+      <tr><td><b>Minus sign</b> (screws only)</td><td>Off</td><td>Wires swapped</td><td>Unplug, swap, retry. The board protects itself, so it's probably undamaged.</td></tr>
+      <tr><td>About 12.3 V</td><td class="ok">On</td><td class="ok">Working</td><td>Go on to step 6</td></tr>
+    </table>` },
   { t:'Is 5 V coming out of each port?', dial:'20V', mode:'DC', lcd:{v:'5.21', u:'V', f:'DC'}, expect:'5.1–5.3 V on every port',
     scene:{k:'usbback', port:0, title:'powered: keep the board on wood or cloth, not metal'}, html:`
     <ul>
@@ -505,12 +523,12 @@ const TABS = [
       <tr><th>You found</th><th>Cause</th><th>Fix</th></tr>
       <tr><td>Minus sign at VIN, no PWR light</td><td>Input wired backwards</td><td>Swap the two wires</td></tr>
       <tr><td>Reading jumps when you wiggle the barrel plug</td><td>Plug doesn't fit the jack</td><td>Use the screws</td></tr>
-      <tr><td>12 V in, 0 V on every port, no PWR light</td><td>Converter faulty</td><td>Return or replace it</td></tr>
+      <tr><td>12 V steady at VIN, no PWR light, 0 V on every port</td><td>Converter faulty</td><td>Return or replace it</td></tr>
       <tr><td>5.2 V on 3 ports, 0 V on one</td><td>One bad port</td><td>Use another port</td></tr>
       <tr><td>5.2 V with nothing plugged in, under 4.8 V with the Pi, input steady</td><td>Converter weak</td><td>Replace it</td></tr>
       <tr><td>5.2 V everywhere, even with the Pi, Pi stays dark</td><td>Cable or Pi</td><td>Try the HW-688 cable; try the Pi on the HW-688</td></tr>
     </table>
-    <p>Send me the readings from steps 4, 5 and 6, and whether the PWR light was on.</p>` },
+    <p>Send me the reading from step 5 (and how you powered it: jack or screws), plus steps 6–7 if the PWR light came on.</p>` },
  ]},
  { id:'checks', name:'4. Project checks 1–13', steps:[
   { t:'Check 1: module labels and the TX wire', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'beeps',

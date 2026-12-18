@@ -275,46 +275,25 @@ const SCENES = {
     return s + txt(230, 192, 'back of the board: the 2 OUTER pads of a 4-pad row', 'pt') + txt(230, 207, o.title || 'minus sign = tips swapped, harmless · board on wood or cloth, not metal', 'pts');
   },
   relaywire: () => {
-    const T = { trig:150, dcp:195, gnd:240, gndt:285, nc:350, com:390, no:430 };
-    const lab = (x, t) => `<text x="${x}" y="142" fill="#fff" stroke="#1864ab" stroke-width="5" paint-order="stroke" font-size="12" font-weight="800" text-anchor="middle">${t}</text>`;
-    let s = `<rect x="120" y="45" width="330" height="130" rx="8" fill="#1864ab" stroke="#0b3d73" stroke-width="2"/>`;
-    s += `<rect x="5" y="80" width="70" height="62" rx="6" fill="#343a40"/>${txt(40, 72, '12 V adapter', 'pts')}`;
-    s += `<text x="60" y="99" fill="#fff" font-size="13" font-weight="800" text-anchor="middle">+</text><text x="60" y="131" fill="#fff" font-size="13" font-weight="800" text-anchor="middle">−</text>`;
-    s += `<path d="M68,95 L100,95 L100,160 L${T.dcp},160 L${T.dcp},110" fill="none" stroke="${RED}" stroke-width="5"/>`;
-    s += `<path d="M68,126 L90,126 L90,170 L${T.gnd},170 L${T.gnd},110" fill="none" stroke="#868e96" stroke-width="8"/>`;
-    s += `<path d="M68,126 L90,126 L90,170 L${T.gnd},170 L${T.gnd},110" fill="none" stroke="#111" stroke-width="5"/>`;
-    s += `<path d="M${T.gnd},110 L${T.gnd},70 L${T.gndt},70 L${T.gndt},110" fill="none" stroke="#868e96" stroke-width="8"/>`;
-    s += `<path d="M${T.gnd},110 L${T.gnd},70 L${T.gndt},70 L${T.gndt},110" fill="none" stroke="#111" stroke-width="5"/>`;
-    s += `<path d="M${T.dcp},110 L${T.dcp},28 L180,28" fill="none" stroke="${RED}" stroke-width="5"/>`;
-    s += `<line x1="180" y1="28" x2="164" y2="10" stroke="${RED}" stroke-width="5" stroke-linecap="round"/>`;
-    s += `<path d="M162,28 L${T.trig},28 L${T.trig},110" fill="none" stroke="${RED}" stroke-width="5"/>`;
-    s += `<text x="215" y="16" class="pt" text-anchor="start">← the "key": connect = on, pull out = off</text>`;
-    for (const [k, x] of Object.entries(T)) s += `<circle cx="${x}" cy="110" r="12" fill="#dee2e6" stroke="#495057" stroke-width="2"/>`;
-    s += lab(T.trig,'TRIG+') + lab(T.dcp,'DC+') + lab(T.gnd,'GND') + lab(T.gndt,'GND_T') + lab(T.nc,'NC') + lab(T.com,'COM') + lab(T.no,'NO');
-    s += `<text x="390" y="62" fill="#fff" font-size="11" text-anchor="middle">relay contacts</text>`;
-    return s + txt(230, 205, 'bench wiring · terminal names vary (TRIG+ may be IN+ / SIG, GND_T may be IN−)', 'pts');
-  },
-  relay5v: () => {
-    const T = { trig:182, dcp:224, gnd:266, gndt:312, nc:362, com:400, no:436 };
-    const lab = (x, t) => `<text x="${x}" y="142" fill="#fff" stroke="#1864ab" stroke-width="5" paint-order="stroke" font-size="12" font-weight="800" text-anchor="middle">${t}</text>`;
+    const T = { trig:168, pp:215, pm:262, tm:310, nc:362, com:400, no:436 };
+    const lab = (x, t) => `<text x="${x}" y="142" fill="#fff" stroke="#1864ab" stroke-width="5" paint-order="stroke" font-size="10.5" font-weight="800" text-anchor="middle">${t}</text>`;
+    const blk = d => `<path d="${d}" fill="none" stroke="#868e96" stroke-width="8"/><path d="${d}" fill="none" stroke="#111" stroke-width="5"/>`;
     let s = `<rect x="125" y="45" width="325" height="130" rx="8" fill="#1864ab" stroke="#0b3d73" stroke-width="2"/>`;
-    s += `<rect x="125" y="58" width="22" height="16" rx="2" fill="#adb5bd" stroke="#495057"/>`;
-    s += `<rect x="5" y="55" width="75" height="105" rx="6" fill="#2f7d4f"/>${txt(42, 48, 'HW-688', 'pt')}`;
-    s += `<rect x="50" y="60" width="26" height="20" rx="2" fill="#adb5bd" stroke="#495057"/>`;
-    s += `<circle cx="60" cy="112" r="9" fill="#dee2e6"/><circle cx="60" cy="140" r="9" fill="#dee2e6"/>`;
-    s += `<text x="34" y="116" fill="#fff" font-size="11" font-weight="800" text-anchor="middle">5V</text><text x="32" y="144" fill="#fff" font-size="11" font-weight="800" text-anchor="middle">GND</text>`;
-    s += `<path d="M76,70 C100,70 105,66 125,66" fill="none" stroke="#495057" stroke-width="7"/>`;
-    s += `<path d="M69,112 L100,112 L100,28 L135,28" fill="none" stroke="${RED}" stroke-width="5"/>`;
-    s += `<line x1="135" y1="28" x2="150" y2="10" stroke="${RED}" stroke-width="5" stroke-linecap="round"/>`;
-    s += `<path d="M152,28 L${T.trig},28 L${T.trig},110" fill="none" stroke="${RED}" stroke-width="5"/>`;
-    s += `<path d="M69,140 L95,140 L95,168 L${T.gndt},168 L${T.gndt},110" fill="none" stroke="#868e96" stroke-width="8"/>`;
-    s += `<path d="M69,140 L95,140 L95,168 L${T.gndt},168 L${T.gndt},110" fill="none" stroke="#111" stroke-width="5"/>`;
-    s += `<text x="190" y="16" class="pt" text-anchor="start">← the "key": 5 V into TRIG+ = on</text>`;
-    for (const [k, x] of Object.entries(T)) s += `<circle cx="${x}" cy="110" r="12" fill="${k==='dcp'||k==='gnd'?'#868e96':'#dee2e6'}" stroke="#495057" stroke-width="2"/>`;
-    s += lab(T.trig,'TRIG+') + lab(T.dcp,'DC+') + lab(T.gnd,'GND') + lab(T.gndt,'GND_T') + lab(T.nc,'NC') + lab(T.com,'COM') + lab(T.no,'NO');
-    s += `<text x="245" y="88" fill="#fff" font-size="10" text-anchor="middle">empty</text>`;
+    s += `<rect x="5" y="55" width="80" height="110" rx="6" fill="#2f7d4f"/>${txt(45, 48, 'HW-688', 'pt')}`;
+    s += `<rect x="0" y="66" width="22" height="26" rx="3" fill="#212529"/><text x="30" y="84" fill="#fff" font-size="9" font-weight="700">12 V in</text>`;
+    s += `<circle cx="66" cy="112" r="9" fill="#dee2e6"/><circle cx="66" cy="142" r="9" fill="#dee2e6"/>`;
+    s += `<text x="34" y="116" fill="#fff" font-size="10" font-weight="800" text-anchor="middle">VIN+</text><text x="34" y="146" fill="#fff" font-size="10" font-weight="800" text-anchor="middle">VIN−</text>`;
+    s += `<path d="M75,112 L100,112 L100,160 L${T.pp},160 L${T.pp},110" fill="none" stroke="${RED}" stroke-width="5"/>`;
+    s += blk(`M75,142 L92,142 L92,170 L${T.pm},170 L${T.pm},110`);
+    s += blk(`M${T.pm},110 L${T.pm},70 L${T.tm},70 L${T.tm},110`);
+    s += `<path d="M${T.pp},110 L${T.pp},28 L196,28" fill="none" stroke="${RED}" stroke-width="5"/>`;
+    s += `<line x1="196" y1="28" x2="182" y2="10" stroke="${RED}" stroke-width="5" stroke-linecap="round"/>`;
+    s += `<path d="M180,28 L${T.trig},28 L${T.trig},110" fill="none" stroke="${RED}" stroke-width="5"/>`;
+    s += `<text x="236" y="16" class="pt" text-anchor="start">← the "key": in = on, out = off</text>`;
+    for (const [k, x] of Object.entries(T)) s += `<circle cx="${x}" cy="110" r="12" fill="#dee2e6" stroke="#495057" stroke-width="2"/>`;
+    s += lab(T.trig,'TRIG+') + lab(T.pp,'PWR+') + lab(T.pm,'PWR−') + lab(T.tm,'TRIG−') + lab(T.nc,'NC') + lab(T.com,'COM') + lab(T.no,'NO');
     s += `<text x="390" y="62" fill="#fff" font-size="11" text-anchor="middle">relay contacts</text>`;
-    return s + txt(230, 205, 'HW-688 USB → relay USB powers the board · DC+ and GND stay EMPTY', 'pts');
+    return s + txt(230, 205, 'names on your board may differ: see step 1 · use VIN+/VIN−, NOT the 5V screws', 'pts');
   },
 };
 function setProbe(st) {
@@ -575,38 +554,37 @@ const TABS = [
  { id:'relay', name:'4. Test the delay relay', steps:[
   { t:'What you need, and the terminals', dial:'off', leads:false, html:`
     <ul>
-      <li>The delay relay, your <b>12 V 2 A adapter</b>, the barrel-to-screw adapter, 4–5 short wires (a Wago helps), the multimeter.</li>
-      <li>Optional, for the last step: the <b>HW-688</b>.</li>
+      <li>The delay relay, your <b>12 V 2 A adapter</b>, the <b>HW-688</b> (as a 12 V splitter), 4–5 short wires, the multimeter.</li>
       <li><b>No Pi</b> in this test: there's no shutdown script yet, so a power cut could corrupt its SD card.</li>
     </ul>
+    <p>The relay has 3 groups of terminals. Boards print different names, so match them by job:</p>
     <table>
-      <tr><th>Terminals</th><th>Job</th></tr>
-      <tr><td><b>DC+ / GND</b></td><td>Powers the relay board itself (6–30 V)</td></tr>
-      <tr><td><b>TRIG+ / GND_T</b> (may say IN+ / IN−, SIG)</td><td>The "key on" signal (3–24 V). In the car: ACC.</td></tr>
-      <tr><td><b>COM / NO / NC</b></td><td>The switch itself. COM–NO closes while it's on. NC is not used.</td></tr>
-    </table>` },
+      <tr><th>In this guide</th><th>Job</th><th>Names you may see on the board</th></tr>
+      <tr><td><b>PWR+</b></td><td>Powers the board (6–30 V)</td><td>DC+, VCC, V+, + (next to "DC 6-30V")</td></tr>
+      <tr><td><b>PWR−</b></td><td>Power ground</td><td>DC−, GND, V−, −</td></tr>
+      <tr><td><b>TRIG+</b></td><td>"Key on" signal (3–24 V)</td><td>IN+, TRIG, SIG, + (next to "trigger" / "signal")</td></tr>
+      <tr><td><b>TRIG−</b></td><td>Trigger ground</td><td>IN−, GND (on the trigger side), −</td></tr>
+      <tr><td><b>COM / NO / NC</b></td><td>The switch itself: COM–NO closes while it's on</td><td>COM, NO, NC (NC not used)</td></tr>
+    </table>
+    <p>Not sure which is which? Send me a photo of the terminals and I'll put your board's exact names here.</p>` },
+  { t:'Check the 12 V source', dial:'20V', mode:'DC', lcd:{v:'12.38', u:'V', f:'DC'}, expect:'about 12.3 V, no minus',
+    scene:{k:'term', labels:['VIN+','VIN−'], red:0, black:1, title:'HW-688 input screws, adapter plugged into its jack'}, html:`
+    <ol>
+      <li>Plug the 12 V adapter into the <b>HW-688's barrel jack</b>, and into the wall.</li>
+      <li>Red on the HW-688's <b>VIN+</b>, black on <b>VIN−</b>.</li>
+    </ol>
+    <p><span class="ok">✅ About 12.3 V, no minus sign.</span> These screws are wired straight to the jack, so they carry the adapter's 12 V: a handy temporary 12 V output.</p>
+    <p>Use the <b>VIN</b> screws, <b>not</b> the 5V/GND screws: the relay board needs at least 6 V.</p>` },
   { t:'Wire it on the bench', dial:'off', leads:false, scene:{k:'relaywire'}, cap:'Adapter unplugged from the wall while you wire', html:`
     <ol>
       <li>Adapter <b>unplugged</b> from the wall.</li>
-      <li>Adapter <b>+</b> → <b>DC+</b>. Adapter <b>−</b> → <b>GND</b>.</li>
-      <li>Short wire <b>GND → GND_T</b> (in the car both go to chassis ground).</li>
-      <li>A wire from <b>DC+ → TRIG+</b>: this is your <b>"key"</b>. Leave its TRIG+ end <b>out</b> for now (key off).</li>
-      <li>Nothing on COM / NO / NC yet.</li>
-      <li>Plug the adapter into the wall: the display lights up.</li>
-    </ol>` },
-  { t:'Or: power it from the HW-688 (5 V)', dial:'off', leads:false, scene:{k:'relay5v'}, cap:'5 V bench version (instead of step 2)', html:`
-    <p>Instead of step 2, run the relay board on the HW-688's 5 V. The board has its own <b>USB port</b> (Micro USB or Type-C) for 5 V, and its trigger accepts 3–24 V, so 5 V works as the "key".</p>
-    <ol>
-      <li>12 V adapter → HW-688 as before, adapter <b>unplugged</b> from the wall.</li>
-      <li>USB cable from the HW-688's <b>USB socket</b> → the relay board's <b>USB port</b>.</li>
-      <li>A wire from the HW-688 <b>GND</b> screw → relay <b>GND_T</b>.</li>
-      <li>A wire from the HW-688 <b>5V</b> screw → relay <b>TRIG+</b>: the "key". Leave its TRIG+ end <b>out</b> for now.</li>
-      <li>Relay <b>DC+ and GND stay empty</b>: never feed it from USB and DC+ at the same time, and DC+ needs at least 6 V.</li>
-      <li>Plug the adapter in: the relay display lights up.</li>
+      <li>HW-688 <b>VIN+</b> → relay <b>PWR+</b>. HW-688 <b>VIN−</b> → relay <b>PWR−</b>.</li>
+      <li>Short wire relay <b>PWR− → TRIG−</b> (in the car both go to chassis ground).</li>
+      <li>A wire from relay <b>PWR+ → TRIG+</b>: this is your <b>"key"</b>. Leave its TRIG+ end <b>out</b> for now (key off).</li>
+      <li>Nothing on COM / NO / NC yet. Where two wires share a screw, tug both.</li>
+      <li>Plug the adapter into the wall: <span class="ok">the relay display lights up.</span></li>
     </ol>
-    <p class="note"><b>Display stays dark?</b> The board isn't getting power through USB (some boards' USB port doesn't power them, or the cable is charge-only). Use <b>step 2</b> instead: 12 V straight into the power terminals. The trigger isn't the problem: it works on anything from 3 to 24 V.</p>
-    <p>Steps 4–7 are exactly the same (settings, key on, key off, blip). In step 8, wire the HW-688 <b>5V → COM</b> instead of DC+ → COM, and expect <b>about 5.2 V</b> at NO instead of 12.3 V. Skip step 9.</p>
-    <p>In the car the relay runs from 12 V on DC+, so repeat the test the 12 V way (step 2) once before installing.</p>` },
+    <p>Display dark: measure PWR+ to PWR− on 20V. About 12.3 V there but still dark: press any button (it may be in sleep mode).</p>` },
   { t:'Set it to P-4, 90 seconds', dial:'off', leads:false, html:`
     <p>Target settings: <b>mode P-4</b>, <b>OP = 090</b> in seconds. The usual button sequence on this board:</p>
     <ol>
@@ -642,27 +620,21 @@ const TABS = [
     </ol>
     <p><span class="ok">✅ No click, it keeps beeping, and the countdown stops.</span> That's what happens when ACC blinks off while the engine cranks.</p>` },
   { t:'Voltage at NO (like check 10)', dial:'20V', mode:'DC', lcd:{v:'12.30', u:'V', f:'DC'}, expect:'12 V on, 0 V 90 s after key off',
-    scene:{k:'two', a:'relay NO', b:'relay GND', note:'adapter + also wired to COM'}, html:`
+    scene:{k:'two', a:'relay NO', b:'relay PWR−', note:'relay PWR+ also wired to COM'}, html:`
     <ol>
-      <li>Adapter <b>unplugged</b>. Add a wire from <b>DC+ → COM</b> (in the car COM gets the same always-on 12 V).</li>
+      <li>Adapter <b>unplugged</b>. Add a wire from relay <b>PWR+ → COM</b> (in the car COM gets the same always-on 12 V).</li>
       <li>Plug in. Dial on <b>20V</b>, DC.</li>
-      <li>Red on <b>NO</b>, black on <b>GND</b>.</li>
+      <li>Red on <b>NO</b>, black on <b>PWR−</b>.</li>
     </ol>
-    <p><span class="ok">✅ Key on: about 12.3 V. Key off: still 12.3 V while it counts down, then 0 V.</span></p>` },
-  { t:'Optional: rehearsal with the HW-688', dial:'20V', mode:'DC', lcd:{v:'5.21', u:'V', f:'DC'}, expect:'5.2 V on, 0 V 90 s after key off',
-    scene:{k:'term', labels:['5V','GND'], red:0, black:1, title:'HW-688 output screws'}, html:`
-    <ol>
-      <li>Adapter <b>unplugged</b>. <b>NO → HW-688 VIN+</b>, relay <b>GND → HW-688 VIN−</b>.</li>
-      <li>Plug in. Measure the HW-688's <b>5V / GND</b> screws.</li>
-    </ol>
-    <p><span class="ok">✅ Key on: about 5.2 V. Key off: 5.2 V for 90 s, then 0 V.</span> This is the real install in miniature.</p>
-    <p><b>Still no Pi.</b> If you do try it: right after pulling the key wire, run <code>sudo poweroff</code> and wait for the Pi's green light to stop before the 90 s run out.</p>` },
+    <p><span class="ok">✅ Key on: about 12.3 V. Key off: still 12.3 V while it counts down, then 0 V.</span></p>
+    <p>The relay is only a switch: whatever is on COM comes out of NO while it's on.</p>` },
   { t:'Finish', dial:'off', html:`
     <ol>
       <li>Unplug the adapter from the wall first.</li>
       <li>Plug it back in once: the display should still show <b>P-4 / 090</b> (saved).</li>
     </ol>
-    <p>Send me: the countdown time you measured, whether the blip test stayed on, and the NO voltage.</p>` },
+    <p>Send me: the countdown time you measured, whether the blip test stayed on, and the NO voltage.</p>
+    <p>Later, with the new XY-3606T: NO → converter IN+, and its USB output should switch on and off with the key the same way.</p>` },
  ]},
  { id:'checks', name:'5. Project checks 1–13', steps:[
   { t:'Check 1: module labels and the TX wire', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'beeps',

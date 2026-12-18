@@ -294,6 +294,28 @@ const SCENES = {
     s += `<text x="390" y="62" fill="#fff" font-size="11" text-anchor="middle">relay contacts</text>`;
     return s + txt(230, 205, 'bench wiring · terminal names vary (TRIG+ may be IN+ / SIG, GND_T may be IN−)', 'pts');
   },
+  relay5v: () => {
+    const T = { trig:182, dcp:224, gnd:266, gndt:312, nc:362, com:400, no:436 };
+    const lab = (x, t) => `<text x="${x}" y="142" fill="#fff" stroke="#1864ab" stroke-width="5" paint-order="stroke" font-size="12" font-weight="800" text-anchor="middle">${t}</text>`;
+    let s = `<rect x="125" y="45" width="325" height="130" rx="8" fill="#1864ab" stroke="#0b3d73" stroke-width="2"/>`;
+    s += `<rect x="125" y="58" width="22" height="16" rx="2" fill="#adb5bd" stroke="#495057"/>`;
+    s += `<rect x="5" y="55" width="75" height="105" rx="6" fill="#2f7d4f"/>${txt(42, 48, 'HW-688', 'pt')}`;
+    s += `<rect x="50" y="60" width="26" height="20" rx="2" fill="#adb5bd" stroke="#495057"/>`;
+    s += `<circle cx="60" cy="112" r="9" fill="#dee2e6"/><circle cx="60" cy="140" r="9" fill="#dee2e6"/>`;
+    s += `<text x="34" y="116" fill="#fff" font-size="11" font-weight="800" text-anchor="middle">5V</text><text x="32" y="144" fill="#fff" font-size="11" font-weight="800" text-anchor="middle">GND</text>`;
+    s += `<path d="M76,70 C100,70 105,66 125,66" fill="none" stroke="#495057" stroke-width="7"/>`;
+    s += `<path d="M69,112 L100,112 L100,28 L135,28" fill="none" stroke="${RED}" stroke-width="5"/>`;
+    s += `<line x1="135" y1="28" x2="150" y2="10" stroke="${RED}" stroke-width="5" stroke-linecap="round"/>`;
+    s += `<path d="M152,28 L${T.trig},28 L${T.trig},110" fill="none" stroke="${RED}" stroke-width="5"/>`;
+    s += `<path d="M69,140 L95,140 L95,168 L${T.gndt},168 L${T.gndt},110" fill="none" stroke="#868e96" stroke-width="8"/>`;
+    s += `<path d="M69,140 L95,140 L95,168 L${T.gndt},168 L${T.gndt},110" fill="none" stroke="#111" stroke-width="5"/>`;
+    s += `<text x="190" y="16" class="pt" text-anchor="start">← the "key": 5 V into TRIG+ = on</text>`;
+    for (const [k, x] of Object.entries(T)) s += `<circle cx="${x}" cy="110" r="12" fill="${k==='dcp'||k==='gnd'?'#868e96':'#dee2e6'}" stroke="#495057" stroke-width="2"/>`;
+    s += lab(T.trig,'TRIG+') + lab(T.dcp,'DC+') + lab(T.gnd,'GND') + lab(T.gndt,'GND_T') + lab(T.nc,'NC') + lab(T.com,'COM') + lab(T.no,'NO');
+    s += `<text x="245" y="88" fill="#fff" font-size="10" text-anchor="middle">empty</text>`;
+    s += `<text x="390" y="62" fill="#fff" font-size="11" text-anchor="middle">relay contacts</text>`;
+    return s + txt(230, 205, 'HW-688 USB → relay USB powers the board · DC+ and GND stay EMPTY', 'pts');
+  },
 };
 function setProbe(st) {
   const sc = st.scene || { k: 'none' };
@@ -572,6 +594,18 @@ const TABS = [
       <li>Nothing on COM / NO / NC yet.</li>
       <li>Plug the adapter into the wall: the display lights up.</li>
     </ol>` },
+  { t:'Or: power it from the HW-688 (5 V)', dial:'off', leads:false, scene:{k:'relay5v'}, cap:'5 V bench version (instead of step 2)', html:`
+    <p>Instead of step 2, run the relay board on the HW-688's 5 V. The board has its own <b>USB port</b> (Micro USB or Type-C) for 5 V, and its trigger accepts 3–24 V, so 5 V works as the "key".</p>
+    <ol>
+      <li>12 V adapter → HW-688 as before, adapter <b>unplugged</b> from the wall.</li>
+      <li>USB cable from the HW-688's <b>USB socket</b> → the relay board's <b>USB port</b>.</li>
+      <li>A wire from the HW-688 <b>GND</b> screw → relay <b>GND_T</b>.</li>
+      <li>A wire from the HW-688 <b>5V</b> screw → relay <b>TRIG+</b>: the "key". Leave its TRIG+ end <b>out</b> for now.</li>
+      <li>Relay <b>DC+ and GND stay empty</b>: never feed it from USB and DC+ at the same time, and DC+ needs at least 6 V.</li>
+      <li>Plug the adapter in: the relay display lights up.</li>
+    </ol>
+    <p>Steps 4–7 are exactly the same (settings, key on, key off, blip). In step 8, wire the HW-688 <b>5V → COM</b> instead of DC+ → COM, and expect <b>about 5.2 V</b> at NO instead of 12.3 V. Skip step 9.</p>
+    <p>In the car the relay runs from 12 V on DC+, so repeat the test the 12 V way (step 2) once before installing.</p>` },
   { t:'Set it to P-4, 90 seconds', dial:'off', leads:false, html:`
     <p>Target settings: <b>mode P-4</b>, <b>OP = 090</b> in seconds. The usual button sequence on this board:</p>
     <ol>
@@ -598,7 +632,7 @@ const TABS = [
       <li>The display counts down from 90; the meter keeps beeping.</li>
     </ol>
     <p><span class="ok">✅ At about 90 s: click, LED off, meter silent (OL).</span></p>
-    <p>Relay opens <b>immediately</b>: it's not in P-4, or OP is 0. Never opens: check the mode.</p>` },
+    <p>Relay opens <b>immediately</b>: it's not in P-4, or OP is 0 (back to step 4). Never opens: check the mode.</p>` },
   { t:'Engine-crank blip: it must stay on', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'no click, keeps beeping',
     scene:{k:'term', labels:['NC','COM','NO'], red:1, black:2, fill:'#1864ab', title:'COM and NO'}, html:`
     <ol>

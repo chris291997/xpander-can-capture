@@ -274,6 +274,26 @@ const SCENES = {
     s += probe(gx, 82, gx - 35, 5, RED) + probe(gx + 72, 82, gx + 120, 5, BLK);
     return s + txt(230, 192, 'back of the board: the 2 OUTER pads of a 4-pad row', 'pt') + txt(230, 207, o.title || 'minus sign = tips swapped, harmless · board on wood or cloth, not metal', 'pts');
   },
+  relaywire: () => {
+    const T = { trig:150, dcp:195, gnd:240, gndt:285, nc:350, com:390, no:430 };
+    const lab = (x, t) => `<text x="${x}" y="142" fill="#fff" stroke="#1864ab" stroke-width="5" paint-order="stroke" font-size="12" font-weight="800" text-anchor="middle">${t}</text>`;
+    let s = `<rect x="120" y="45" width="330" height="130" rx="8" fill="#1864ab" stroke="#0b3d73" stroke-width="2"/>`;
+    s += `<rect x="5" y="80" width="70" height="62" rx="6" fill="#343a40"/>${txt(40, 72, '12 V adapter', 'pts')}`;
+    s += `<text x="60" y="99" fill="#fff" font-size="13" font-weight="800" text-anchor="middle">+</text><text x="60" y="131" fill="#fff" font-size="13" font-weight="800" text-anchor="middle">−</text>`;
+    s += `<path d="M68,95 L100,95 L100,160 L${T.dcp},160 L${T.dcp},110" fill="none" stroke="${RED}" stroke-width="5"/>`;
+    s += `<path d="M68,126 L90,126 L90,170 L${T.gnd},170 L${T.gnd},110" fill="none" stroke="#868e96" stroke-width="8"/>`;
+    s += `<path d="M68,126 L90,126 L90,170 L${T.gnd},170 L${T.gnd},110" fill="none" stroke="#111" stroke-width="5"/>`;
+    s += `<path d="M${T.gnd},110 L${T.gnd},70 L${T.gndt},70 L${T.gndt},110" fill="none" stroke="#868e96" stroke-width="8"/>`;
+    s += `<path d="M${T.gnd},110 L${T.gnd},70 L${T.gndt},70 L${T.gndt},110" fill="none" stroke="#111" stroke-width="5"/>`;
+    s += `<path d="M${T.dcp},110 L${T.dcp},28 L180,28" fill="none" stroke="${RED}" stroke-width="5"/>`;
+    s += `<line x1="180" y1="28" x2="164" y2="10" stroke="${RED}" stroke-width="5" stroke-linecap="round"/>`;
+    s += `<path d="M162,28 L${T.trig},28 L${T.trig},110" fill="none" stroke="${RED}" stroke-width="5"/>`;
+    s += `<text x="215" y="16" class="pt" text-anchor="start">← the "key": connect = on, pull out = off</text>`;
+    for (const [k, x] of Object.entries(T)) s += `<circle cx="${x}" cy="110" r="12" fill="#dee2e6" stroke="#495057" stroke-width="2"/>`;
+    s += lab(T.trig,'TRIG+') + lab(T.dcp,'DC+') + lab(T.gnd,'GND') + lab(T.gndt,'GND_T') + lab(T.nc,'NC') + lab(T.com,'COM') + lab(T.no,'NO');
+    s += `<text x="390" y="62" fill="#fff" font-size="11" text-anchor="middle">relay contacts</text>`;
+    return s + txt(230, 205, 'bench wiring · terminal names vary (TRIG+ may be IN+ / SIG, GND_T may be IN−)', 'pts');
+  },
 };
 function setProbe(st) {
   const sc = st.scene || { k: 'none' };
@@ -530,7 +550,86 @@ const TABS = [
     </table>
     <p>Send me the reading from step 5 (and how you powered it: jack or screws), plus steps 6–7 if the PWR light came on.</p>` },
  ]},
- { id:'checks', name:'4. Project checks 1–13', steps:[
+ { id:'relay', name:'4. Test the delay relay', steps:[
+  { t:'What you need, and the terminals', dial:'off', leads:false, html:`
+    <ul>
+      <li>The delay relay, your <b>12 V 2 A adapter</b>, the barrel-to-screw adapter, 4–5 short wires (a Wago helps), the multimeter.</li>
+      <li>Optional, for the last step: the <b>HW-688</b>.</li>
+      <li><b>No Pi</b> in this test: there's no shutdown script yet, so a power cut could corrupt its SD card.</li>
+    </ul>
+    <table>
+      <tr><th>Terminals</th><th>Job</th></tr>
+      <tr><td><b>DC+ / GND</b></td><td>Powers the relay board itself (6–30 V)</td></tr>
+      <tr><td><b>TRIG+ / GND_T</b> (may say IN+ / IN−, SIG)</td><td>The "key on" signal (3–24 V). In the car: ACC.</td></tr>
+      <tr><td><b>COM / NO / NC</b></td><td>The switch itself. COM–NO closes while it's on. NC is not used.</td></tr>
+    </table>` },
+  { t:'Wire it on the bench', dial:'off', leads:false, scene:{k:'relaywire'}, cap:'Adapter unplugged from the wall while you wire', html:`
+    <ol>
+      <li>Adapter <b>unplugged</b> from the wall.</li>
+      <li>Adapter <b>+</b> → <b>DC+</b>. Adapter <b>−</b> → <b>GND</b>.</li>
+      <li>Short wire <b>GND → GND_T</b> (in the car both go to chassis ground).</li>
+      <li>A wire from <b>DC+ → TRIG+</b>: this is your <b>"key"</b>. Leave its TRIG+ end <b>out</b> for now (key off).</li>
+      <li>Nothing on COM / NO / NC yet.</li>
+      <li>Plug the adapter into the wall: the display lights up.</li>
+    </ol>` },
+  { t:'Set it to P-4, 90 seconds', dial:'off', leads:false, html:`
+    <p>Target settings: <b>mode P-4</b>, <b>OP = 090</b> in seconds. The usual button sequence on this board:</p>
+    <ol>
+      <li><b>Long-press SET</b> (about 2 s): the mode menu opens (shows P1.1, P1.2 …).</li>
+      <li><b>UP / DOWN</b> until it shows <b>P-4</b>.</li>
+      <li><b>Short-press SET</b>: it shows <b>OP</b>, then the time.</li>
+      <li><b>UP / DOWN</b> to <b>090</b>.</li>
+      <li><b>Short-press STOP</b> to move the decimal point: <b>090</b> with <b>no dot</b> = seconds. (09.0 = 9 s; dots everywhere = minutes.)</li>
+      <li><b>Long-press SET</b> to save and exit.</li>
+    </ol>
+    <p>The settings survive unplugging (power-off memory). If your board's buttons behave differently, check the seller's manual or send me a photo of the display.</p>` },
+  { t:'Key on: the relay closes', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'click + beep',
+    scene:{k:'term', labels:['NC','COM','NO'], red:1, black:2, fill:'#1864ab', title:'relay contacts, nothing else connected to them'}, html:`
+    <ol>
+      <li>Probes on <b>COM</b> and <b>NO</b>. Key off: <span class="ok">OL, silent</span>.</li>
+      <li>Push the "key" wire into <b>TRIG+</b> (key on).</li>
+    </ol>
+    <p><span class="ok">✅ The relay clicks, its LED lights, and the meter beeps.</span></p>
+    <p>Beep mode is safe here: COM and NO are a plain switch with nothing connected, so there's no voltage on them.</p>` },
+  { t:'Key off: 90 s countdown, then off', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'beeps for ~90 s, then click + OL',
+    scene:{k:'term', labels:['NC','COM','NO'], red:1, black:2, fill:'#1864ab', title:'keep the probes on COM and NO'}, html:`
+    <ol>
+      <li>Pull the "key" wire out of TRIG+ and start a timer on your phone.</li>
+      <li>The display counts down from 90; the meter keeps beeping.</li>
+    </ol>
+    <p><span class="ok">✅ At about 90 s: click, LED off, meter silent (OL).</span></p>
+    <p>Relay opens <b>immediately</b>: it's not in P-4, or OP is 0. Never opens: check the mode.</p>` },
+  { t:'Engine-crank blip: it must stay on', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'no click, keeps beeping',
+    scene:{k:'term', labels:['NC','COM','NO'], red:1, black:2, fill:'#1864ab', title:'COM and NO'}, html:`
+    <ol>
+      <li>Key on (wire into TRIG+).</li>
+      <li>Pull it out for <b>2 seconds</b>, then push it back in.</li>
+    </ol>
+    <p><span class="ok">✅ No click, it keeps beeping, and the countdown stops.</span> That's what happens when ACC blinks off while the engine cranks.</p>` },
+  { t:'Voltage at NO (like check 10)', dial:'20V', mode:'DC', lcd:{v:'12.30', u:'V', f:'DC'}, expect:'12 V on, 0 V 90 s after key off',
+    scene:{k:'two', a:'relay NO', b:'relay GND', note:'adapter + also wired to COM'}, html:`
+    <ol>
+      <li>Adapter <b>unplugged</b>. Add a wire from <b>DC+ → COM</b> (in the car COM gets the same always-on 12 V).</li>
+      <li>Plug in. Dial on <b>20V</b>, DC.</li>
+      <li>Red on <b>NO</b>, black on <b>GND</b>.</li>
+    </ol>
+    <p><span class="ok">✅ Key on: about 12.3 V. Key off: still 12.3 V while it counts down, then 0 V.</span></p>` },
+  { t:'Optional: rehearsal with the HW-688', dial:'20V', mode:'DC', lcd:{v:'5.21', u:'V', f:'DC'}, expect:'5.2 V on, 0 V 90 s after key off',
+    scene:{k:'term', labels:['5V','GND'], red:0, black:1, title:'HW-688 output screws'}, html:`
+    <ol>
+      <li>Adapter <b>unplugged</b>. <b>NO → HW-688 VIN+</b>, relay <b>GND → HW-688 VIN−</b>.</li>
+      <li>Plug in. Measure the HW-688's <b>5V / GND</b> screws.</li>
+    </ol>
+    <p><span class="ok">✅ Key on: about 5.2 V. Key off: 5.2 V for 90 s, then 0 V.</span> This is the real install in miniature.</p>
+    <p><b>Still no Pi.</b> If you do try it: right after pulling the key wire, run <code>sudo poweroff</code> and wait for the Pi's green light to stop before the 90 s run out.</p>` },
+  { t:'Finish', dial:'off', html:`
+    <ol>
+      <li>Unplug the adapter from the wall first.</li>
+      <li>Plug it back in once: the display should still show <b>P-4 / 090</b> (saved).</li>
+    </ol>
+    <p>Send me: the countdown time you measured, whether the blip test stayed on, and the NO voltage.</p>` },
+ ]},
+ { id:'checks', name:'5. Project checks 1–13', steps:[
   { t:'Check 1: module labels and the TX wire', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'beeps',
     scene:{k:'two', a:'module TX pin', b:'chip leg 1 (dot)', note:'then RX pin ↔ chip leg 4; after soldering: 3.3V ↔ TX'}, html:`
     <ul>

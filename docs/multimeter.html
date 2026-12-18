@@ -274,7 +274,7 @@ const SCENES = {
     s += probe(gx, 82, gx - 35, 5, RED) + probe(gx + 72, 82, gx + 120, 5, BLK);
     return s + txt(230, 192, 'back of the board: the 2 OUTER pads of a 4-pad row', 'pt') + txt(230, 207, o.title || 'minus sign = tips swapped, harmless · board on wood or cloth, not metal', 'pts');
   },
-  relaywire: () => {
+  relaywire: (o = {}) => {
     const T = { pp:168, pm:215, trig:262, tm:310, no:362, com:400, nc:436 };
     const lab = (x, t) => `<text x="${x}" y="146" fill="#fff" stroke="#1864ab" stroke-width="5" paint-order="stroke" font-size="10.5" font-weight="800" text-anchor="middle">${t}</text>`;
     const blk = d => `<path d="${d}" fill="none" stroke="#868e96" stroke-width="8"/><path d="${d}" fill="none" stroke="#111" stroke-width="5"/>`;
@@ -289,11 +289,20 @@ const SCENES = {
     s += `<path d="M${T.pp},110 L${T.pp},28 L206,28" fill="none" stroke="${RED}" stroke-width="5"/>`;
     s += `<line x1="206" y1="28" x2="222" y2="10" stroke="${RED}" stroke-width="5" stroke-linecap="round"/>`;
     s += `<path d="M224,28 L${T.trig},28 L${T.trig},110" fill="none" stroke="${RED}" stroke-width="5"/>`;
-    s += `<text x="278" y="20" class="pt" text-anchor="start">← the "key": in = on, out = off</text>`;
+    s += `<text x="272" y="20" class="pt" text-anchor="start">← "key": in = on, out = off</text>`;
     for (const [k, x] of Object.entries(T)) s += `<circle cx="${x}" cy="110" r="12" fill="#dee2e6" stroke="#495057" stroke-width="2"/>`;
     s += lab(T.pp,'6-30V') + lab(T.pm,'GND') + lab(T.trig,'Trigger') + lab(T.tm,'GND_T') + lab(T.no,'NO') + lab(T.com,'Com') + lab(T.nc,'NC');
-    s += `<text x="390" y="62" fill="#fff" font-size="11" text-anchor="middle">relay contacts</text>`;
-    return s + txt(230, 205, 'HCW-M421, names as printed on the back · HW-688 VIN+/VIN−, NOT its 5V screws', 'pts');
+    if (!o.step8) {
+      s += `<text x="399" y="62" fill="#fff" font-size="11" text-anchor="middle">relay contacts</text>`;
+      return s + txt(230, 205, 'HCW-M421, names as printed on the back · HW-688 VIN+/VIN−, NOT its 5V screws', 'pts');
+    }
+    // step 8: 6-30V also feeds Com (hops over the key wire), probes on NO and GND
+    s += `<path d="M${T.pp},110 L${T.pp},52 L${T.trig-8},52 A8,8 0 0 1 ${T.trig+8},52 L${T.com},52 L${T.com},98" fill="none" stroke="${RED}" stroke-width="5"/>`;
+    s += `<circle cx="${T.com}" cy="110" r="12" fill="#dee2e6" stroke="${RED}" stroke-width="3"/>`;
+    s += txt(350, 41, '6-30V → Com (new wire)', 'pts');
+    s += probe(T.no, 110, T.no - 22, 66, RED) + probe(T.pm, 110, T.pm + 26, 72, BLK);
+    return s + txt(230, 189, 'meter on 20V DC: red on NO, black on GND', 'pt')
+             + txt(230, 204, 'key in: 12.3 V · key out: 12.3 V for 90 s, then click → 0.00 V', 'pts');
   },
   relayno: () => {
     const panel = (x, closed, title, sub, reading) => {
@@ -642,14 +651,17 @@ const TABS = [
     </ol>
     <p><span class="ok">✅ No click, it keeps beeping, and the countdown stops.</span> That's what happens when ACC blinks off while the engine cranks.</p>` },
   { t:'Voltage at NO (like check 10)', dial:'20V', mode:'DC', lcd:{v:'12.30', u:'V', f:'DC'}, expect:'12 V on, 0 V 90 s after key off',
-    scene:{k:'relayno'}, cap:'The relay is a switch between Com and NO', html:`
+    scene:{k:'relaywire', step8:true}, cap:'Full step 8 wiring: the bench setup plus 6-30V → Com', html:`
     <ol>
       <li>Adapter <b>unplugged</b>. Add a wire from relay <b>6-30V → Com</b> (in the car Com gets the same always-on 12 V).</li>
       <li>Plug in. Dial on <b>20V</b>, DC.</li>
       <li>Red on <b>NO</b>, black on <b>GND</b>.</li>
     </ol>
     <p><span class="ok">✅ Key on: about 12.3 V. Key off: still 12.3 V while it counts down, then 0 V.</span></p>
-    <p>The relay is only a switch: whatever is on Com comes out of NO while it's on.</p>` },
+    <p><b>The whole test, wired:</b></p>
+    <svg viewBox="0 0 460 212" style="width:100%;max-width:760px;display:block;margin:4px 0 10px">${SCENES.relaywire({step8:true})}</svg>
+    <p>The relay is only a switch: whatever is on Com comes out of NO while it's on.</p>
+    <svg viewBox="0 0 460 212" style="width:100%;max-width:560px;display:block;margin-top:6px">${SCENES.relayno()}</svg>` },
   { t:'Finish', dial:'off', html:`
     <ol>
       <li>Unplug the adapter from the wall first.</li>

@@ -680,15 +680,16 @@ Power stays on about 90 s after the key is off, so the Pi always shuts down clea
 | Optocoupler | `4 Channel PC817 optocoupler isolation board 3.6-30V` | Tells the Pi the ignition is off. Uses 1 channel; the spare 3 can sense reverse light / headlights later. |
 | 2 × add-a-fuse | `add a fuse mini blade` (match the fuse type in the box) | One on an **always-on** slot, one on an **ACC** slot. |
 
-Wiring (as in the relay's own "sharing one power supply" diagram):
+Wiring (as in the relay's own "sharing one power supply" diagram). Names as printed on the back of
+the board (**HCW-M421**); bench test: [multimeter page, relay tab](docs/multimeter.html#relay).
 
 | Delay relay terminal | Connects to |
 |---|---|
-| DC 6–30 V (+) | Always-on 12 V (add-a-fuse #1) |
-| GND (−) | Chassis ground |
-| Trigger 3–24 V (+) | ACC 12 V (add-a-fuse #2) |
-| GND_T (−) | Chassis ground |
-| **COM** | Always-on 12 V (same feed) |
+| **6-30V** | Always-on 12 V (add-a-fuse #1) |
+| **GND** | Chassis ground |
+| **Trigger** (3–24 V) | ACC 12 V (add-a-fuse #2) |
+| **GND_T** | Chassis ground |
+| **Com** | Always-on 12 V (same feed) |
 | **NO** | XY-3606T VIN+ |
 | NC | Not used |
 

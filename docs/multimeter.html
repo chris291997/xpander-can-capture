@@ -613,7 +613,8 @@ const TABS = [
       <li>The display counts down from 90; the meter keeps beeping.</li>
     </ol>
     <p><span class="ok">✅ At about 90 s: click, LED off, meter silent (OL).</span></p>
-    <p>Relay opens <b>immediately</b>: it's not in P-4, or OP is 0 (back to step 4). Never opens: check the mode.</p>` },
+    <p>Relay opens <b>immediately</b>: it's not in P-4, or OP is 0 (back to step 4). Never opens: check the mode.</p>
+    <p><b>Counts down but never clicks, and the meter never beeps:</b> the relay output is switched <b>off</b>. On this board a short press of <b>STOP</b> during normal running turns the output off and on while the timer keeps counting. Key in, press STOP once, and listen for the click.</p>` },
   { t:'Engine-crank blip: it must stay on', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'no click, keeps beeping',
     scene:{k:'term', labels:['NO','Com','NC'], red:1, black:0, fill:'#1864ab', title:'Com and NO'}, html:`
     <ol>

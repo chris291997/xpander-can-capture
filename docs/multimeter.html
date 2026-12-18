@@ -604,6 +604,7 @@ const TABS = [
       <li>Relay <b>DC+ and GND stay empty</b>: never feed it from USB and DC+ at the same time, and DC+ needs at least 6 V.</li>
       <li>Plug the adapter in: the relay display lights up.</li>
     </ol>
+    <p class="note"><b>Display stays dark?</b> The board isn't getting power through USB (some boards' USB port doesn't power them, or the cable is charge-only). Use <b>step 2</b> instead: 12 V straight into the power terminals. The trigger isn't the problem: it works on anything from 3 to 24 V.</p>
     <p>Steps 4–7 are exactly the same (settings, key on, key off, blip). In step 8, wire the HW-688 <b>5V → COM</b> instead of DC+ → COM, and expect <b>about 5.2 V</b> at NO instead of 12.3 V. Skip step 9.</p>
     <p>In the car the relay runs from 12 V on DC+, so repeat the test the 12 V way (step 2) once before installing.</p>` },
   { t:'Set it to P-4, 90 seconds', dial:'off', leads:false, html:`

@@ -22,7 +22,7 @@ const GUIDE = {
       { where:'home', t:'Compass: SDA and SCL', p:['gps', 'pi'], w:['cmpsda', 'cmpscl'],
         h:'Only after the pull-up check. SDA → <b>pin 15</b>, SCL → <b>pin 16</b> (plus the two 4.7 kΩ resistors to pin 1 if the check said so).', test:'T3' },
       { where:'home', t:'Set the delay relay', p:['rl'],
-        h:'Power it from a phone charger on its USB port (the only time it’s used). Mode <b>P-4</b>, <b>OP = 090</b>, sleep mode on. Unplug.' },
+        h:'Power it with 12 V on <b>6-30V</b> / <b>GND</b> (your board doesn’t start from its USB port): see the multimeter page, relay tab. Mode <b>P-4</b>, <b>OP = 090.</b> (dot after the last digit = 90 s), sleep mode on. Unplug.' },
       { where:'car', t:'Find the two fuse slots', p:['fb'],
         h:'Interior fuse box, driver side low on the dash; slot numbers are on the lid. <ul><li><b>#13</b> room lamp, 15 A (3rd row, 4th from left): always-on.</li><li><b>#5</b> USB, <b>empty</b> (2nd row, 2nd from left): ACC, first choice.</li><li><b>#2</b> accessory socket, 15 A (top row, middle): ACC backup.</li></ul>Leave alone: engine #3, #4, #9 · meter #15 · door locks #12 · #6, #10, #16, #18 · big green 30 A fuses · yellow holder · relays · the big bolt at the bottom (likely +12 V feed, never ground).', test:'T4' },
       { where:'car', t:'Check the fuse type', p:['fb'],

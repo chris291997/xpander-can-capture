@@ -704,7 +704,9 @@ Chassis ground ──> relay GND, GND_T, optocoupler G, XY-3606T VIN−
 - **Ignition on:** relay closes, everything powers up.
 - **Ignition off:** the optocoupler tells the Pi, the Pi shuts down cleanly (and, with the
   dashcam, closes the current clip first); 90 s later the relay cuts the power.
-- **Settings:** mode **P-4**, **OP = 090** (seconds), sleep mode on. Ignore its Micro USB port.
+- **Settings:** mode **P-4**, **OP = 090.** (the dot after the last digit means seconds: 90 s; `0.9.0.` would be
+  90 minutes), sleep mode on. Ignore its USB port: this board doesn't start from it. Set it up with 12 V on
+  6-30V/GND ([relay tab](docs/multimeter.html#relay)).
 - **Optocoupler output:** OUT1 → Pi **pin 5** (GPIO3), output GND → Pi **pin 9**. The output side's
   **VCC is not connected**: OUT1 is a transistor that can only connect pin 5 to ground, and the
   Pi's own built-in 1.8 kΩ pull-up on GPIO3 supplies the HIGH. No wire from this board carries any

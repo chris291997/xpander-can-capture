@@ -396,7 +396,7 @@ const NOTES = {
      'Shutdown signal: key on = pin 5 LOW, key off = HIGH. A script shuts down after 10 s of key off (not the instant <code>gpio-shutdown</code> overlay: ACC can drop while cranking). A halted Pi 4 wakes when pin 5 goes LOW, so the key coming back within the 90 s starts it again.',
      'Opto board, before it touches the Pi (meter on beep): input-side ground to output-side ground must NOT beep; OUT1 to output GND beeps only with 12 V on the input. Output VCC stays unconnected.',
      'Don’t enable “I2C” in raspi-config (bus 1 uses pin 5). The compass uses bus 6.',
-     'Relay: mode P-4, OP = 090, sleep mode on.',
+     'Relay: mode P-4, OP = 090. (dot after the last digit = 90 s), sleep mode on.',
      'Slot checks with the multimeter: ACC 0 V key off / about 12 V key on; always-on about 12 V both ways.',
      'No screen yet: set up and test over SSH or with a temporary HDMI monitor.',
      '<code>vcgencmd get_throttled</code> → <code>0x0</code> means power is fine.',

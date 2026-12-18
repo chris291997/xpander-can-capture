@@ -295,6 +295,25 @@ const SCENES = {
     s += `<text x="390" y="62" fill="#fff" font-size="11" text-anchor="middle">relay contacts</text>`;
     return s + txt(230, 205, 'HCW-M421, names as printed on the back · HW-688 VIN+/VIN−, NOT its 5V screws', 'pts');
   },
+  relayno: () => {
+    const panel = (x, closed, title, sub, reading) => {
+      let g = `<rect x="${x}" y="4" width="220" height="182" rx="8" fill="none" stroke="${closed ? '#2f9e44' : '#868e96'}" stroke-width="2"/>`;
+      g += txt(x+110, 22, title, 'pt') + txt(x+110, 38, sub, 'pts');
+      g += `<path d="M${x+8},78 L${x+52},78" stroke="${RED}" stroke-width="5"/>` + txt(x+30, 70, '12 V in', 'pts');
+      g += closed ? `<line x1="${x+60}" y1="78" x2="${x+132}" y2="78" stroke="${RED}" stroke-width="5" stroke-linecap="round"/>`
+                  : `<line x1="${x+60}" y1="78" x2="${x+122}" y2="52" stroke="#868e96" stroke-width="5" stroke-linecap="round"/>`;
+      g += `<circle cx="${x+60}" cy="78" r="9" fill="#dee2e6" stroke="#495057" stroke-width="2"/><circle cx="${x+140}" cy="78" r="9" fill="#dee2e6" stroke="#495057" stroke-width="2"/>`;
+      g += txt(x+60, 104, 'Com', 'pt') + txt(x+140, 104, 'NO', 'pt');
+      g += `<circle cx="${x+160}" cy="150" r="9" fill="#dee2e6" stroke="#495057" stroke-width="2"/>` + txt(x+160, 176, 'GND', 'pt');
+      g += probe(x+146, 72, x+200, 48, RED) + probe(x+166, 144, x+212, 118, BLK);
+      g += `<rect x="${x+14}" y="126" width="104" height="44" rx="5" fill="#b8c3a2" stroke="#495057" stroke-width="2"/>`;
+      g += `<text x="${x+110}" y="157" fill="#1d2416" font-size="24" font-weight="700" text-anchor="end" font-family="Consolas, monospace">${reading}</text>`;
+      return g;
+    };
+    return panel(8, true, 'Key in, or counting down', 'relay ON: Com joined to NO', '12.30')
+         + panel(232, false, '90 s after key out: click', 'relay OFF: Com and NO apart', '0.00')
+         + txt(230, 205, 'Com = power in · NO = power out (to the converter in the car)', 'pts');
+  },
 };
 function setProbe(st) {
   const sc = st.scene || { k: 'none' };
@@ -623,7 +642,7 @@ const TABS = [
     </ol>
     <p><span class="ok">✅ No click, it keeps beeping, and the countdown stops.</span> That's what happens when ACC blinks off while the engine cranks.</p>` },
   { t:'Voltage at NO (like check 10)', dial:'20V', mode:'DC', lcd:{v:'12.30', u:'V', f:'DC'}, expect:'12 V on, 0 V 90 s after key off',
-    scene:{k:'two', a:'relay NO', b:'relay GND', note:'relay 6-30V also wired to Com'}, html:`
+    scene:{k:'relayno'}, cap:'The relay is a switch between Com and NO', html:`
     <ol>
       <li>Adapter <b>unplugged</b>. Add a wire from relay <b>6-30V → Com</b> (in the car Com gets the same always-on 12 V).</li>
       <li>Plug in. Dial on <b>20V</b>, DC.</li>

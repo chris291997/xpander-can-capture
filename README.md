@@ -21,7 +21,7 @@ fuse; it never touches the CAN parts.
 
 ## The plan, step by step
 
-**Current phase: 1 (buying parts).** Nothing touches the car until Phase 3.
+**Current phase: 2 (preparing at home).** Nothing touches the car until Phase 3.
 
 ### Phase 1: Buy the parts
 Everything in [Parts](#parts): ESP32, SN65HVD230 module, OBD cable, jumper wires, Wago connectors,
@@ -287,7 +287,7 @@ Only the first group is needed now; the rest depend on the capture working.
 **Now: capture session (Phases 1–3)**
 - [x] ESP32 38-pin Type-C, CP2102 (ESP-WROOM-32)
 - [x] SN65HVD230 CAN transceiver module (first order, delayed)
-- [ ] SN65HVD230**DR (VP230)** module with blue screw terminal and yellow jumper (replacement, 28 × 11 × 14 mm): the docs now use this one
+- [x] SN65HVD230**DR (VP230)** module with blue screw terminal and yellow jumper (replacement, 28 × 11 × 14 mm): the docs now use this one
 - [x] OBD2 16-pin cable, **male** to bare wires
 - [x] Jumper wires, female-to-female (Dupont, 20 cm)
 - [x] Wago 221 lever connectors (3-way) or a small screw terminal block

@@ -46,35 +46,35 @@
 </main>
 <script src="diagram-lib.js"></script>
 <script>
-const S12 = [1, 2], S2 = [2], S1 = [1];
-const STAGES = [{ n:1, name:'Desk test (Phase 2)' }, { n:2, name:'In the car (Phases 3 + 5)' }];
+const S12 = [1, 2], S2 = [2], S1 = [1], S3 = [3], S23 = [2, 3], S123 = [1, 2, 3], S13 = [1, 3];
+const STAGES = [{ n:1, name:'Desk test (Phase 2)' }, { n:2, name:'In the car, OBD power (Phases 3 + 5)' }, { n:3, name:'In the car, power bank' }];
 
 const M = {
-  w:1640, h:800, stages:[1, 2], noBadges:true,
+  w:1640, h:800, stages:[1, 2, 3], noBadges:true,
   parts:[
-    { id:'obd', st:S2, x:40, y:60, w:330, h:470, title:'OBD2 male pigtail', sub:'plugs into the port under the dash',
-      draw(g, p) { obdFace(g, p.x + 60, p.y + 360, { 4:COL.pgnd, 5:COL.sgnd, 6:COL.canh, 14:COL.canl, 16:COL.v12 });
+    { id:'obd', st:S23, x:40, y:60, w:330, h:470, title:'OBD2 male pigtail', sub:'plugs into the port under the dash',
+      draw(g, p, stage) { obdFace(g, p.x + 60, p.y + 360, stage === 3 ? { 5:COL.sgnd, 6:COL.canh, 14:COL.canl } : { 4:COL.pgnd, 5:COL.sgnd, 6:COL.canh, 14:COL.canl, 16:COL.v12 });
                    el('text', { x:p.x + 14, y:p.y + 62, 'font-size':10.5, fill:'#666' }, g, 'Wire colours vary: confirm each with the multimeter.');
-                   el('text', { x:p.x + 14, y:p.y + 76, 'font-size':10.5, fill:'#666' }, g, 'The other 11 wires: cut short and taped off.'); },
+                   el('text', { x:p.x + 14, y:p.y + 76, 'font-size':10.5, fill:'#666' }, g, stage === 3 ? 'The other 13 wires (incl. 16 and 4): taped off.' : 'The other 11 wires: cut short and taped off.'); },
       pins:[{ at:[370, 150, 'r', 'pin 6 · CAN-H · green', COL.canh] }, { at:[370, 190, 'r', 'pin 14 · CAN-L · green-white', COL.canl] },
             { at:[370, 230, 'r', 'pin 5 · signal GND · light blue', COL.sgnd] },
-            { at:[370, 320, 'r', 'pin 16 · +12 V always-on · red', COL.v12] }, { at:[370, 380, 'r', 'pin 4 · chassis GND · orange', COL.pgnd] }] },
+            { st:S2, at:[370, 320, 'r', 'pin 16 · +12 V always-on · red', COL.v12] }, { st:S2, at:[370, 380, 'r', 'pin 4 · chassis GND · orange', COL.pgnd] }] },
 
-    { id:'wago', st:S2, x:440, y:205, w:150, h:50, title:'Wago 221', ty:70,
+    { id:'wago', st:S23, x:440, y:205, w:150, h:50, title:'Wago 221', ty:70,
       draw(g, p) { el('rect', { x:p.x + 45, y:218, width:60, height:24, rx:4, fill:'#fff3e0', stroke:'#e07b00', 'stroke-width':1.5 }, g); },
       pins:[{ at:[440, 230, 'l', '', COL.sgnd] }, { at:[590, 230, 'r', '', COL.sgnd] }] },
 
-    { id:'sn', st:S12, x:680, y:90, w:250, h:250, title:'SN65HVD230 (VP230)', sub:'jumper OFF · "121" removed', fill:'#f3f8ff',
+    { id:'sn', st:S123, x:680, y:90, w:250, h:250, title:'SN65HVD230 (VP230)', sub:'jumper OFF · "121" removed', fill:'#f3f8ff',
       draw(g, p) { el('text', { x:p.x + 14, y:p.y + 222, 'font-size':10.5, fill:'#666' }, g, 'No GND on the screw terminal.');
                    el('text', { x:p.x + 14, y:p.y + 236, 'font-size':10.5, fill:'#666' }, g, 'ONE GND pin only (on the header).'); },
       pins:[{ at:[680, 150, 'l', 'CANH (screw)', COL.canh] }, { at:[680, 190, 'l', 'CANL (screw)', COL.canl] },
             { at:[930, 150, 'r', '3.3V', COL.v33] }, { at:[930, 190, 'r', 'GND', COL.lgnd] }, { at:[930, 230, 'r', 'RX', COL.sig] }, { at:[930, 280, 'r', 'TX', COL.v33] }] },
 
-    { id:'esp', st:S12, x:1030, y:90, w:250, h:250, title:'ESP32 38-pin', sub:'listen-only firmware', fill:'#f3f8ff',
+    { id:'esp', st:S123, x:1030, y:90, w:250, h:250, title:'ESP32 38-pin', sub:'listen-only firmware', fill:'#f3f8ff',
       draw(g, p) { el('text', { x:p.x + 14, y:p.y + 176, 'font-size':11.5, fill:'#666' }, g, 'G21: not connected');
                    el('text', { x:p.x + 14, y:p.y + 192, 'font-size':11.5, fill:'#666' }, g, '(no transmit wire at all)'); },
       pins:[{ at:[1030, 150, 'l', '3V3 · left col, 1st', COL.v33] }, { at:[1030, 190, 'l', 'GND · right col, 1st', COL.lgnd] }, { at:[1030, 230, 'l', 'G4 · right col, 13th', COL.sig] },
-            { st:S2, at:[1030, 300, 'l', 'GND · left col, 14th', COL.sgnd] },
+            { st:S23, at:[1030, 300, 'l', 'GND · left col, 14th', COL.sgnd] },
             { at:[1220, 340, 'b', 'USB-C', COL.usb] }] },
 
     { id:'fuse', st:S2, x:440, y:420, w:220, h:120, title:'Inline fuse holder', sub:'in the red wire',
@@ -87,34 +87,41 @@ const M = {
     { id:'chg', st:S1, x:760, y:660, w:260, h:110, title:'USB phone charger', sub:'5 V 3 A (desk only)', ty:44,
       pins:[{ at:[1020, 720, 'r', 'USB', COL.v5] }] },
 
-    { id:'pi', st:S12, x:1300, y:440, w:300, h:260, title:'Raspberry Pi 4B', sub:'Termux SSH over the phone hotspot', ty:62, fill:'#eef8f0',
+    { id:'pb', st:S3, x:760, y:640, w:260, h:130, title:'Power bank', sub:'5 V, 3 A port (15 W or more)', ty:44,
+      draw(g, p) { el('text', { x:p.x + 14, y:p.y + 96, 'font-size':10.5, fill:'#666' }, g, 'Fully charged.');
+                   el('text', { x:p.x + 14, y:p.y + 110, 'font-size':10.5, fill:'#666' }, g, 'Rig draws about 1 A.'); },
+      pins:[{ at:[1020, 720, 'r', 'USB out', COL.v5] }] },
+
+    { id:'pi', st:S123, x:1300, y:440, w:300, h:260, title:'Raspberry Pi 4B', sub:'Termux SSH over the phone hotspot', ty:62, fill:'#eef8f0',
       pins:[{ at:[1300, 570, 'l', 'USB-C power', COL.v5] }, { at:[1450, 440, 't', 'USB 2', COL.usb] }] },
   ],
   wires:[
-    { st:S2, c:COL.canh, pts:[[370, 150], [680, 150]], label:[525, 140, 'bare wire into the screw terminal'] },
-    { st:S2, c:COL.canl, dash:'7 5', pts:[[370, 190], [680, 190]] },
-    { st:S2, c:COL.sgnd, pts:[[370, 230], [440, 230]] },
-    { st:S2, c:COL.sgnd, pts:[[590, 230], [620, 230], [620, 365], [1012, 365], [1012, 300], [1030, 300]], label:[800, 357, 'jumper to the ESP32’s second GND pin'] },
-    { st:S12, c:COL.v33, pts:[[930, 150], [1030, 150]], dots:[[960, 150]] },
-    { st:S12, c:COL.lgnd, pts:[[930, 190], [1030, 190]] },
-    { st:S12, c:COL.sig, pts:[[930, 230], [1030, 230]] },
-    { st:S12, c:COL.v33, pts:[[930, 280], [960, 280], [960, 150]], label:[960, 318, 'TX → 3.3V wire'] },
+    { st:S23, c:COL.canh, pts:[[370, 150], [680, 150]], label:[525, 140, 'bare wire into the screw terminal'] },
+    { st:S23, c:COL.canl, dash:'7 5', pts:[[370, 190], [680, 190]] },
+    { st:S23, c:COL.sgnd, pts:[[370, 230], [440, 230]] },
+    { st:S23, c:COL.sgnd, pts:[[590, 230], [620, 230], [620, 365], [1012, 365], [1012, 300], [1030, 300]], label:[800, 357, 'jumper to the ESP32’s second GND pin'] },
+    { st:S123, c:COL.v33, pts:[[930, 150], [1030, 150]], dots:[[960, 150]] },
+    { st:S123, c:COL.lgnd, pts:[[930, 190], [1030, 190]] },
+    { st:S123, c:COL.sig, pts:[[930, 230], [1030, 230]] },
+    { st:S123, c:COL.v33, pts:[[930, 280], [960, 280], [960, 150]], label:[960, 318, 'TX → 3.3V wire'] },
     { st:S2, c:COL.v12, pts:[[370, 320], [420, 320], [420, 500], [440, 500]], label:[420, 420, '+12 V'] },
     { st:S2, c:COL.v12, pts:[[660, 500], [760, 500]] },
     { st:S2, c:COL.pgnd, pts:[[370, 380], [400, 380], [400, 570], [760, 570]], label:[575, 562, 'GND'] },
     { st:S2, c:COL.v5, pts:[[1020, 570], [1300, 570]], label:[1160, 562, 'short thick USB-A → USB-C'] },
     { st:S1, c:COL.v5, pts:[[1020, 720], [1200, 720], [1200, 570], [1300, 570]], label:[1110, 712, 'USB-A → USB-C'] },
-    { st:S12, c:COL.usb, pts:[[1220, 340], [1220, 390], [1450, 390], [1450, 440]], label:[1335, 382, 'USB-C data cable'] },
+    { st:S3, c:COL.v5, pts:[[1020, 720], [1200, 720], [1200, 570], [1300, 570]], label:[1110, 712, '3 A USB → USB-C'] },
+    { st:S123, c:COL.usb, pts:[[1220, 340], [1220, 390], [1450, 390], [1450, 440]], label:[1335, 382, 'USB-C data cable'] },
   ],
   notes:[
     { st:S1, x:680, y:378, text:'CANH, CANL: nothing connected at the desk, so “no CAN frames” is normal.', c:'#333', b:1 },
     { st:S2, x:40, y:36, text:'Car side: green and blue wires are data (never 12 V near them). Red and orange are power.', size:12.5, c:'#333', b:1 },
+    { st:S3, x:40, y:36, text:'Power bank: nothing takes power from the car. The OBD cable only carries CAN data (pins 6, 14) and signal ground (pin 5).', size:12.5, c:'#333', b:1 },
     { st:S1, x:40, y:36, text:'Desk test: the ESP32 and SN65HVD230 are wired and powered from the Pi; nothing goes near the car yet. The OBD cable, 3 A fuse holder and HW-688 are on the “In the car” tab.', size:12.5, c:'#333', b:1 },
   ],
 };
 
 // ---------- hover explanations ----------
-const WIRE_IDS = ['canh', 'canl', 'sgnd', 'sgnd', 'v33', 'lgnd', 'crx', 'ctx', 'p12', 'p12', 'gnd', 'p5', 'p5desk', 'usb'];
+const WIRE_IDS = ['canh', 'canl', 'sgnd', 'sgnd', 'v33', 'lgnd', 'crx', 'ctx', 'p12', 'p12', 'gnd', 'p5', 'p5desk', 'p5pb', 'usb'];
 if (WIRE_IDS.length !== M.wires.length) console.error('WIRE_IDS does not match the wire list', WIRE_IDS.length, M.wires.length);
 M.wires.forEach((w, i) => { w.id = WIRE_IDS[i]; });
 
@@ -174,6 +181,11 @@ M.tips = {
   p5: { k:'Wire · 5 V power', t:'HW-688 USB-A → Pi USB-C power', facts:[['Cable', 'short, thick USB-A → USB-C (3 A)']],
     h:'<p>Feeds 5 V to the Pi. A short, thick cable avoids voltage drop; a thin one makes the Pi throttle (check with <code>vcgencmd get_throttled</code>).</p>' },
   p5desk: { k:'Wire · 5 V power (desk)', t:'Phone charger → Pi USB-C power', h:'<p>Desk-test power for the Pi. Use a charger that can give 3 A.</p>' },
+  p5pb: { k:'Wire · 5 V power (power bank)', t:'Power bank → Pi USB-C power', facts:[['Cable', 'short, thick, rated 3 A']],
+    h:'<p>The Pi (and through it the ESP32 and the module) runs from the bank, so the rig takes no power from the car at all.</p><p>Check after boot: <code>vcgencmd get_throttled</code> should print <code>throttled=0x0</code>. Anything else means the bank or cable sags under load: use the bank’s 3 A / PD port or a thicker cable.</p>' },
+  pb: { k:'Part · power', t:'Power bank', facts:[['Port', '5 V, 3 A (often marked 15 W, PD or QC)'], ['Draw', 'about 0.8–1.2 A for Pi + ESP32'], ['Runtime', 'a 10 000 mAh bank: roughly 4–6 hours']],
+    h:'<p>Replaces the OBD power (pin 16, the 3 A fuse and the HW-688). The car only gives the rig its CAN data and the signal ground on pin 5, so nothing on the rig can drain or short the car’s 12 V.</p>',
+    warn:'Some banks switch off when the current is low. The Pi draws enough to keep it on; if it cuts out anyway, use a different port or bank.' },
   usb: { k:'Wire · USB data', t:'ESP32 USB-C → Pi USB', facts:[['Cable', 'USB-C <b>data</b> cable'], ['Carries', 'CAN messages up, 5 V power down']],
     h:'<p>Carries the decoded CAN messages to the Pi and powers the ESP32 and the transceiver. On the Pi it shows up as <code>/dev/ttyUSB0</code>.</p>',
     warn:'Many USB-C cables are charge-only. If the Pi doesn’t see the ESP32, try another cable first.' },
@@ -181,24 +193,28 @@ M.tips = {
 
 const R = (st, grp, from, to, c, cable, dash) => ({ st, grp, from, to, c, cable, dash });
 const CONN = [
-  R(S2, 'CAN (data)', 'OBD <b>pin 6</b> · green', 'Module screw terminal <b>CANH</b>', COL.canh, 'bare wire, screwed in'),
-  R(S2, 'CAN (data)', 'OBD <b>pin 14</b> · green-white', 'Module screw terminal <b>CANL</b>', COL.canl, 'bare wire, screwed in', '7 5'),
-  R(S2, 'CAN (data)', 'OBD <b>pin 5</b> · light blue', 'Wago → ESP32 <b>GND</b>, the second one: left column, 14th pin', COL.sgnd, 'female jumper'),
-  R(S12, 'Module → ESP32', 'Module <b>3.3V</b>', 'ESP32 <b>3V3</b> (left column, 1st pin)', COL.v33, 'female-female jumper'),
-  R(S12, 'Module → ESP32', 'Module <b>GND</b> (its only GND)', 'ESP32 <b>GND</b> (right column, 1st pin)', COL.lgnd, 'female-female jumper'),
-  R(S12, 'Module → ESP32', 'Module <b>RX</b>', 'ESP32 <b>G4</b> (right column, 13th pin)', COL.sig, 'female-female jumper'),
-  R(S12, 'Module → ESP32', 'Module <b>TX</b>', 'Module <b>3.3V</b>', COL.v33, 'short wire on the back: can never transmit'),
+  R(S23, 'CAN (data)', 'OBD <b>pin 6</b> · green', 'Module screw terminal <b>CANH</b>', COL.canh, 'bare wire, screwed in'),
+  R(S23, 'CAN (data)', 'OBD <b>pin 14</b> · green-white', 'Module screw terminal <b>CANL</b>', COL.canl, 'bare wire, screwed in', '7 5'),
+  R(S23, 'CAN (data)', 'OBD <b>pin 5</b> · light blue', 'Wago → ESP32 <b>GND</b>, the second one: left column, 14th pin', COL.sgnd, 'female jumper'),
+  R(S123, 'Module → ESP32', 'Module <b>3.3V</b>', 'ESP32 <b>3V3</b> (left column, 1st pin)', COL.v33, 'female-female jumper'),
+  R(S123, 'Module → ESP32', 'Module <b>GND</b> (its only GND)', 'ESP32 <b>GND</b> (right column, 1st pin)', COL.lgnd, 'female-female jumper'),
+  R(S123, 'Module → ESP32', 'Module <b>RX</b>', 'ESP32 <b>G4</b> (right column, 13th pin)', COL.sig, 'female-female jumper'),
+  R(S123, 'Module → ESP32', 'Module <b>TX</b>', 'Module <b>3.3V</b>', COL.v33, 'short wire on the back: can never transmit'),
   R(S2, 'Power', 'OBD <b>pin 16</b> · red', '<b>3 A fuse</b> → HW-688 <b>VIN+</b>', COL.v12, 'Wago / screw terminal'),
   R(S2, 'Power', 'OBD <b>pin 4</b> · orange', 'HW-688 <b>VIN−</b>', COL.pgnd, 'Wago / screw terminal'),
   R(S2, 'Power', 'HW-688 <b>USB-A</b>', 'Pi <b>USB-C power</b>', COL.v5, 'short thick USB-A → USB-C'),
   R(S1, 'Power', 'Phone charger', 'Pi <b>USB-C power</b>', COL.v5, 'USB-A → USB-C'),
-  R(S12, 'Data', 'ESP32 <b>USB-C</b>', 'Pi <b>USB 2</b>', COL.usb, 'USB-C <b>data</b> cable'),
+  R(S3, 'Power', 'Power bank, 3 A port', 'Pi <b>USB-C power</b>', COL.v5, 'short thick cable, rated 3 A'),
+  R(S3, 'Not used', 'OBD <b>pin 16</b> (red) and <b>pin 4</b> (orange)', 'nothing: <b>taped off</b>, each separately', COL.v12, 'no fuse, no HW-688'),
+  R(S123, 'Data', 'ESP32 <b>USB-C</b>', 'Pi <b>USB 2</b>', COL.usb, 'USB-C <b>data</b> cable'),
 ];
 const FUSES = {
   1:['None at the desk: the Pi runs from a phone charger.',
      'The <b>inline fuse holder (3 A)</b> and the HW-688 only appear on the <b>In the car</b> tab: they go in the red OBD pin 16 wire.'],
   2:[`<span class="fz" style="background:${FUSECOL['3 A']}"></span><b>3 A</b> (violet) blade fuse in an inline holder, in the <b>red pin 16 wire</b>, as close to the OBD plug as possible.`,
      'It protects the car’s OBD power wire if anything on the rig shorts.'],
+  3:['<b>None needed</b>: nothing takes power from the car, so there is no 12 V wire to protect.',
+     'Pin 16 (12 V, always live) and pin 4 stay <b>taped off, each on its own</b>, so they can never touch anything.'],
 };
 const NOTES = {
   1:['On the SN65HVD230 (VP230) module: check TX beeps to the chip’s leg 1 and RX to leg 4, solder a short wire from TX to 3.3V on the back, and keep the yellow jumper off and remove the “121” resistor (CANH–CANL must read OL).',
@@ -212,6 +228,13 @@ const NOTES = {
      'Plug in, ignition ON (engine off). Measure the HW-688 USB output ≈ 5 V <b>before</b> connecting the Pi.',
      'Connect the Pi, wait ~1 minute, then SSH in from Termux and run <code>capture.py --check</code>.',
      'Done: Pi shutdown, ignition OFF, then unplug.'],
+  3:['<b>Ignition OFF</b>, cable unplugged from the car. Power bank fully charged.',
+     'Tape off pin 16 (red) and pin 4 (orange) <b>separately</b>, along with the other unused wires. Check with the multimeter (beep): none of the taped wires touches pins 5, 6 or 14.',
+     'Module check: jumper off, “121” removed, CANH–CANL reads OL; 3.3V–TX beeps (safety wire).',
+     'Wire the CAN side: pin 6 → CANH, pin 14 → CANL, pin 5 → Wago → ESP32 GND (left column, 14th).',
+     'Power bank → Pi; ESP32 → Pi. Wait ~1 minute, SSH in, run <code>vcgencmd get_throttled</code> (want <code>0x0</code>) and <code>capture.py --check</code> (“no CAN frames” before plugging in).',
+     'Plug the OBD plug in, ignition ON (engine off). Run <code>capture.py --check</code> again: CAN frames should appear.',
+     'Done: <code>sudo poweroff</code>, wait for the Pi’s green LED to stop, unplug the OBD plug, ignition OFF.'],
 };
 
 let CUR = 1;
@@ -234,7 +257,7 @@ function show(stage) {
 const bar = document.getElementById('bar');
 for (const s of STAGES) { const b = document.createElement('button'); b.dataset.s = s.n; b.textContent = s.name; b.onclick = () => show(s.n); bar.appendChild(b); }
 setupTheme(() => show(CUR));
-show(location.hash === '#s1' ? 1 : 2);
+show(location.hash === '#s1' ? 1 : location.hash === '#s3' ? 3 : 2);
 </script>
 </body>
 </html>

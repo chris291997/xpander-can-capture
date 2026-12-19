@@ -446,6 +446,14 @@ The ESP32 is powered by USB from the Pi. Nothing takes power from the car's OBD 
 
 ### Power for the Pi
 
+**Option: power bank instead (nothing from the car).** Run the Pi from a charged power bank with a
+**5 V 3 A** port (15 W or more) and a short, thick cable. Then OBD pins **16 and 4 stay taped off**
+(each separately): no fuse, no HW-688, and the rig only takes CAN data (pins 6, 14) and signal ground
+(pin 5) from the car. After boot, `vcgencmd get_throttled` should print `throttled=0x0`; anything
+else means the bank or cable sags. Diagram: [capture diagram, "In the car, power bank"](docs/capture-diagram.html#s3).
+
+The OBD-powered version:
+
 The Pi 4B runs from the OBD port through the **HW-688** step-down converter (12–24 V in, 5 V out
 on its USB-A socket and its 5V/GND screw terminal).
 

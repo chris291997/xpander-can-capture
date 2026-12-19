@@ -69,7 +69,17 @@ class Recorder:
     """Reads the serial port in the background and writes every line to the log."""
 
     def __init__(self, port, path):
-        self.ser = serial.Serial(port, BAUD, timeout=0.5)
+        # Open with DTR and RTS de-asserted. On ESP32 boards these two lines drive EN (reset)
+        # and BOOT through the auto-program circuit; pyserial's default (both asserted) left
+        # the ESP32 held in reset on the Pi, so nothing arrived. Setting them before open()
+        # restarts it once and then it runs normally (same as Arduino's Serial Monitor).
+        self.ser = serial.Serial()
+        self.ser.port = port
+        self.ser.baudrate = BAUD
+        self.ser.timeout = 0.5
+        self.ser.dtr = False
+        self.ser.rts = False
+        self.ser.open()
         self.out = open(path, "w", buffering=1 << 16) if path else None
         self.lock = threading.Lock()
         self.frames = 0

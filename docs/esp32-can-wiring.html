@@ -28,6 +28,8 @@
   .bad { color:#c92a2a; font-weight:600; }
   body.dark .bad { color:#ff8787; }
   #missing { display:none; }
+  .modes { display:flex; gap:8px; margin-bottom:12px; }
+  .modes button.on { background:#1f6feb; border-color:#1f6feb; color:#fff; }
   ol li, ul li { margin:4px 0; }
   code { background:rgba(127,127,127,.15); padding:1px 5px; border-radius:4px; }
 </style>
@@ -41,6 +43,7 @@
 </header>
 <main>
   <section class="card">
+    <div class="modes"><button data-m="desk">At the desk</button><button data-m="car">In the car</button></div>
     <p id="missing" class="warn">The board photos aren't here (they're kept out of git, so they only show on the PC where they were saved: <code>docs/parts/</code>). The wires and labels below still show where everything goes.</p>
     <svg id="dia" viewBox="0 0 2130 1420" role="img" aria-label="Wiring between the CAN module and the ESP32"></svg>
   </section>
@@ -50,7 +53,7 @@
     <table>
       <tr><th>Wire</th><th>CAN module pin</th><th>ESP32 pin</th><th>Where on the ESP32</th></tr>
       <tr><td><span class="sw" style="background:#e03131"></span>1</td><td><b>3.3V</b></td><td><b>3V3</b></td><td>Left column, <b>1st pin from the top</b> (next to EN)</td></tr>
-      <tr><td><span class="sw" style="background:#212529;outline:2px solid #adb5bd"></span>2</td><td><b>GND</b></td><td><b>GND</b></td><td>Right column, <b>1st pin from the top</b> (next to G23)</td></tr>
+      <tr><td><span class="sw" style="background:#212529;outline:2px solid #adb5bd"></span>2</td><td><b>GND</b> (its <b>only</b> GND pin)</td><td><b>GND</b></td><td>Right column, <b>1st pin from the top</b> (next to G23)</td></tr>
       <tr><td><span class="sw" style="background:#f59f00"></span>3</td><td><b>RX</b></td><td><b>G4</b></td><td>Right column, <b>13th from the top</b>, between G16 and G0</td></tr>
     </table>
     <h3>Leave these alone</h3>
@@ -61,8 +64,20 @@
       <li><b>Screw terminal (CANH / CANL):</b> <b>empty</b> until the car. Then OBD pin 6 → CANH, pin 14 → CANL.</li>
       <li><b>Yellow jumper:</b> stays <b>off</b> (it shorts CANH to CANL on this board). The "121" resistor is already removed.</li>
     </ul>
-    <h3>Later, in the car (one more wire)</h3>
-    <p>OBD <b>pin 5</b> (signal ground, light blue) → a <b>second</b> ESP32 GND: the one in the <b>left column, 14th from the top</b> (between G12 and G13). Marked with a dashed circle.</p>
+    <h3>In the car: 3 more wires (click "In the car" above)</h3>
+    <table>
+      <tr><th>OBD pin</th><th>Goes to</th></tr>
+      <tr><td><span class="sw" style="background:#2b8a3e"></span><b>6</b> · CAN-H (green)</td><td>Module screw terminal <b>CANH</b> (left screw)</td></tr>
+      <tr><td><span class="sw" style="background:repeating-linear-gradient(90deg,#2b8a3e 0 6px,#fff 6px 9px)"></span><b>14</b> · CAN-L (green-white)</td><td>Module screw terminal <b>CANL</b> (right screw)</td></tr>
+      <tr><td><span class="sw" style="background:#4dabf7"></span><b>5</b> · signal GND (light blue)</td><td>Wago → ESP32 <b>GND</b>, the <b>second</b> one: <b>left column, 14th from the top</b> (between G12 and G13)</td></tr>
+    </table>
+    <p>The module has <b>only one GND pin</b>, and it's already used by wire ②. So pin 5 goes to the ESP32's spare GND instead. All the ESP32's GND pins are joined inside the board, so the module still shares the car's ground.</p>
+    <p><b>Power doesn't change anything on this page.</b> The ESP32 and the module always run from the Pi's USB. Only the Pi's own power differs:</p>
+    <ul>
+      <li><b>OBD power:</b> pin 16 → 3 A fuse → HW-688 → Pi.</li>
+      <li><b>Power bank:</b> bank → Pi; pins 16 and 4 stay taped off.</li>
+    </ul>
+    <p>Both are drawn in the <a href="capture-diagram.html#s2">capture diagram</a> (tabs "OBD power" and "power bank").</p>
     <h3>Check before plugging in</h3>
     <ol>
       <li>Count the pins again on the ESP32: 3V3 is the <b>top-left</b>, GND the <b>top-right</b>, G4 is <b>labelled G4</b>.</li>
@@ -95,6 +110,8 @@ function tag(x, y, t, col, anchor = 'start', size = 30) {
     stroke="#fff" stroke-width="8" paint-order="stroke" font-family="system-ui, sans-serif">${t}</text>`;
 }
 const RED = '#e03131', BLK = '#212529', YEL = '#f59f00', GRY = '#868e96', BLU = '#1971c2';
+function draw(mode) {
+const car = mode === 'car';
 let s = '';
 s += `<rect x="0" y="0" width="2130" height="1420" fill="#e9ecef"/>`;
 s += `<image href="parts/can-mine.png" x="${CAN.x}" y="${CAN.y}" width="960" height="1280"/>`;
@@ -108,13 +125,14 @@ s += wire([P.mrx, [P.mrx[0], 1362], [1880, 1362], [1880, P.eg4[1]], P.eg4], YEL,
 // pin rings
 s += ring(P.m33, RED) + ring(P.mgnd, BLK) + ring(P.mrx, YEL) + ring(P.mtx, GRY, true);
 s += ring(P.e33, RED) + ring(P.egndR, BLK) + ring(P.eg4, YEL);
-s += ring(P.eg21, GRY, true) + ring(P.egndL, GRY, true);
+s += ring(P.eg21, GRY, true) + (car ? '' : ring(P.egndL, GRY, true));
 // labels: module
 s += tag(P.mtx[0] + 34, P.mtx[1] - 40, 'TX: no wire', '#495057');
 s += tag(P.mtx[0] + 34, P.mtx[1] - 8, '(joined to 3.3V', '#495057', 'start', 24) + tag(P.mtx[0] + 34, P.mtx[1] + 20, 'on the back)', '#495057', 'start', 24);
 s += tag(P.m33[0] - 34, P.m33[1] - 40, '① 3.3V', RED, 'end') + tag(P.mrx[0], P.mrx[1] + 70, '③ RX', '#b36b00', 'middle');
 s += tag(P.mgnd[0], P.mgnd[1] - 44, '② GND', BLK, 'middle');
-s += tag(P.canl[0] + 70, P.canl[1] - 10, 'CANH / CANL:', '#495057') + tag(P.canl[0] + 70, P.canl[1] + 24, 'empty until the car', '#495057', 'start', 24);
+s += tag(P.m33[0] - 34, P.m33[1] + 56, 'its ONLY GND pin is ②', BLK, 'end', 22);
+if (!car) s += tag(P.canl[0] + 70, P.canl[1] - 10, 'CANH / CANL:', '#495057') + tag(P.canl[0] + 70, P.canl[1] + 24, 'empty until the car', '#495057', 'start', 24);
 s += tag(P.jumper[0] + 90, P.jumper[1] + 10, 'jumper OFF', '#c92a2a');
 s += `<line x1="${P.r121[0] - 22}" y1="${P.r121[1] - 22}" x2="${P.r121[0] + 22}" y2="${P.r121[1] + 22}" stroke="#c92a2a" stroke-width="7"/>
       <line x1="${P.r121[0] + 22}" y1="${P.r121[1] - 22}" x2="${P.r121[0] - 22}" y2="${P.r121[1] + 22}" stroke="#c92a2a" stroke-width="7"/>`;
@@ -124,9 +142,30 @@ s += tag(P.e33[0] + 40, P.e33[1] + 60, '① 3V3', RED);
 s += tag(P.egndR[0] - 40, P.egndR[1] + 60, '② GND', BLK, 'end');
 s += tag(P.eg4[0] - 40, P.eg4[1] + 10, '③ G4', '#b36b00', 'end');
 s += tag(P.eg21[0] - 40, P.eg21[1] + 10, 'G21: empty', '#495057', 'end', 26);
-s += tag(P.egndL[0] + 40, P.egndL[1] + 10, 'spare GND: OBD pin 5 later', '#495057', 'start', 24);
+if (!car) s += tag(P.egndL[0] + 40, P.egndL[1] + 10, 'spare GND: OBD pin 5 later', '#495057', 'start', 24);
 s += tag(P.e5v[0] + 40, P.e5v[1] + 10, '5V: never', '#c92a2a', 'start', 24);
+if (car) {
+  const GRN = '#2b8a3e', LBL = '#1c7ed6', TOP = 250;
+  const h = [P.canh[0], TOP], l = [P.canl[0], TOP], g5 = [760, TOP];
+  s += wire([h, P.canh], GRN, '#fff');
+  s += `<polyline points="${pts([l, P.canl])}" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round"/>
+        <polyline points="${pts([l, P.canl])}" fill="none" stroke="${GRN}" stroke-width="13" stroke-dasharray="26 14"/>`;
+  s += wire([g5, [1065, TOP], [1065, P.egndL[1]], P.egndL], '#4dabf7', '#fff');
+  s += ring(P.canh, GRN) + ring(P.canl, GRN) + ring(P.egndL, LBL);
+  s += `<rect x="${P.canh[0] - 70}" y="${TOP - 78}" width="360" height="56" rx="10" fill="#fff" stroke="#495057" stroke-width="4"/>`;
+  s += tag(P.canh[0] + 110, TOP - 39, 'from the OBD plug', '#495057', 'middle', 28);
+  s += tag(P.canh[0] - 18, TOP + 60, 'pin 6', GRN, 'end', 28) + tag(P.canh[0] - 18, TOP + 92, 'CAN-H', GRN, 'end', 24);
+  s += tag(P.canl[0] + 18, TOP + 60, 'pin 14', GRN, 'start', 28) + tag(P.canl[0] + 18, TOP + 92, 'CAN-L', GRN, 'start', 24);
+  s += tag(930, TOP - 18, 'pin 5 · signal GND', LBL, 'middle', 26);
+  s += tag(P.egndL[0] + 40, P.egndL[1] + 10, 'GND ← OBD pin 5', LBL, 'start', 26);
+  s += tag(P.egndL[0] + 40, P.egndL[1] + 40, '(via the Wago)', LBL, 'start', 22);
+}
 document.getElementById('dia').innerHTML = s;
+document.querySelectorAll('.modes button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+history.replaceState(null, '', mode === 'car' ? '#car' : '#desk');
+}
+document.querySelectorAll('.modes button').forEach(b => b.onclick = () => draw(b.dataset.m));
+draw(location.hash === '#car' ? 'car' : 'desk');
 // photo missing? (e.g. on GitHub Pages)
 const probe = new Image();
 probe.onerror = () => { document.getElementById('missing').style.display = 'block'; };

@@ -65,16 +65,16 @@ const M = {
       pins:[{ at:[440, 230, 'l', '', COL.sgnd] }, { at:[590, 230, 'r', '', COL.sgnd] }] },
 
     { id:'sn', st:S12, x:680, y:90, w:250, h:250, title:'SN65HVD230 (VP230)', sub:'jumper OFF · "121" removed', fill:'#f3f8ff',
-      draw(g, p) { el('text', { x:p.x + 14, y:p.y + 222, 'font-size':10.5, fill:'#666' }, g, 'Pins come pre-soldered.');
-                   el('text', { x:p.x + 14, y:p.y + 236, 'font-size':10.5, fill:'#666' }, g, 'Only one GND pin: ESP32 side.'); },
+      draw(g, p) { el('text', { x:p.x + 14, y:p.y + 222, 'font-size':10.5, fill:'#666' }, g, 'No GND on the screw terminal.');
+                   el('text', { x:p.x + 14, y:p.y + 236, 'font-size':10.5, fill:'#666' }, g, 'ONE GND pin only (on the header).'); },
       pins:[{ at:[680, 150, 'l', 'CANH (screw)', COL.canh] }, { at:[680, 190, 'l', 'CANL (screw)', COL.canl] },
             { at:[930, 150, 'r', '3.3V', COL.v33] }, { at:[930, 190, 'r', 'GND', COL.lgnd] }, { at:[930, 230, 'r', 'RX', COL.sig] }, { at:[930, 280, 'r', 'TX', COL.v33] }] },
 
     { id:'esp', st:S12, x:1030, y:90, w:250, h:250, title:'ESP32 38-pin', sub:'listen-only firmware', fill:'#f3f8ff',
       draw(g, p) { el('text', { x:p.x + 14, y:p.y + 176, 'font-size':11.5, fill:'#666' }, g, 'G21: not connected');
                    el('text', { x:p.x + 14, y:p.y + 192, 'font-size':11.5, fill:'#666' }, g, '(no transmit wire at all)'); },
-      pins:[{ at:[1030, 150, 'l', '3V3', COL.v33] }, { at:[1030, 190, 'l', 'GND', COL.lgnd] }, { at:[1030, 230, 'l', 'G4 (RX)', COL.sig] },
-            { st:S2, at:[1030, 300, 'l', 'GND (2nd pin)', COL.sgnd] },
+      pins:[{ at:[1030, 150, 'l', '3V3 · left col, 1st', COL.v33] }, { at:[1030, 190, 'l', 'GND · right col, 1st', COL.lgnd] }, { at:[1030, 230, 'l', 'G4 · right col, 13th', COL.sig] },
+            { st:S2, at:[1030, 300, 'l', 'GND · left col, 14th', COL.sgnd] },
             { at:[1220, 340, 'b', 'USB-C', COL.usb] }] },
 
     { id:'fuse', st:S2, x:440, y:420, w:220, h:120, title:'Inline fuse holder', sub:'in the red wire',
@@ -183,10 +183,10 @@ const R = (st, grp, from, to, c, cable, dash) => ({ st, grp, from, to, c, cable,
 const CONN = [
   R(S2, 'CAN (data)', 'OBD <b>pin 6</b> · green', 'Module screw terminal <b>CANH</b>', COL.canh, 'bare wire, screwed in'),
   R(S2, 'CAN (data)', 'OBD <b>pin 14</b> · green-white', 'Module screw terminal <b>CANL</b>', COL.canl, 'bare wire, screwed in', '7 5'),
-  R(S2, 'CAN (data)', 'OBD <b>pin 5</b> · light blue', 'Wago → ESP32 <b>GND</b> (a second GND pin)', COL.sgnd, 'female jumper'),
-  R(S12, 'Module → ESP32', 'Module <b>3.3V</b>', 'ESP32 <b>3V3</b>', COL.v33, 'female-female jumper'),
-  R(S12, 'Module → ESP32', 'Module <b>GND</b> (its only GND)', 'ESP32 <b>GND</b>', COL.lgnd, 'female-female jumper'),
-  R(S12, 'Module → ESP32', 'Module <b>RX</b>', 'ESP32 <b>G4</b>', COL.sig, 'female-female jumper'),
+  R(S2, 'CAN (data)', 'OBD <b>pin 5</b> · light blue', 'Wago → ESP32 <b>GND</b>, the second one: left column, 14th pin', COL.sgnd, 'female jumper'),
+  R(S12, 'Module → ESP32', 'Module <b>3.3V</b>', 'ESP32 <b>3V3</b> (left column, 1st pin)', COL.v33, 'female-female jumper'),
+  R(S12, 'Module → ESP32', 'Module <b>GND</b> (its only GND)', 'ESP32 <b>GND</b> (right column, 1st pin)', COL.lgnd, 'female-female jumper'),
+  R(S12, 'Module → ESP32', 'Module <b>RX</b>', 'ESP32 <b>G4</b> (right column, 13th pin)', COL.sig, 'female-female jumper'),
   R(S12, 'Module → ESP32', 'Module <b>TX</b>', 'Module <b>3.3V</b>', COL.v33, 'short wire on the back: can never transmit'),
   R(S2, 'Power', 'OBD <b>pin 16</b> · red', '<b>3 A fuse</b> → HW-688 <b>VIN+</b>', COL.v12, 'Wago / screw terminal'),
   R(S2, 'Power', 'OBD <b>pin 4</b> · orange', 'HW-688 <b>VIN−</b>', COL.pgnd, 'Wago / screw terminal'),

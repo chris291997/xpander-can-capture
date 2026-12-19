@@ -330,7 +330,11 @@ const SCENES = {
       // jumper
       s += `<rect x="317" y="96" width="10" height="8" fill="#ced4da"/><rect x="317" y="116" width="10" height="8" fill="#ced4da"/>`;
       if (o.jumper !== false) s += `<rect x="311" y="90" width="22" height="40" rx="3" fill="#fab005" stroke="#8a6d00" stroke-width="1.5"/>`;
-      s += w(322, 148, 'jumper', 10) + (o.jumper === false ? w(322, 161, 'OFF', 10) : '');
+      s += w(322, o.jumper === false ? 66 : 80, 'jumper', 10) + (o.jumper === false ? w(322, 80, 'OFF', 10) : '');
+      // the "121" terminator, right of the chip, next to the "120R" print
+      if (o.r !== 'off') s += `<rect x="292" y="150" width="20" height="11" rx="2" fill="#212529" stroke="#adb5bd" stroke-width="1"/><text x="302" y="159" fill="#fff" font-size="7.5" text-anchor="middle">121</text>`;
+      else s += `<rect x="292" y="150" width="20" height="11" rx="2" fill="none" stroke="#fab005" stroke-width="1.5" stroke-dasharray="3 2"/>`;
+      s += w(302, 174, o.r === 'off' ? 'removed' : '120R', 9);
       // screw terminal
       s += `<rect x="348" y="60" width="44" height="100" rx="3" fill="#4dabf7" stroke="#0b3d6e" stroke-width="2"/>`;
       [86, 134].forEach(y => s += `<circle cx="370" cy="${y}" r="13" fill="#ced4da" stroke="#495057" stroke-width="2"/><line x1="362" y1="${y}" x2="378" y2="${y}" stroke="#495057" stroke-width="3"/>`);
@@ -346,7 +350,7 @@ const SCENES = {
       case 'tx': return s + probe(PX, py('TX'), 62, 212, RED) + probe(204, 79, 150, 8, BLK) + cap('TX pin ↔ chip leg 1 (the dot): beep');
       case 'rx': return s + probe(PX, py('RX'), 40, 212, RED) + probe(270, 79, 320, 8, BLK) + cap('RX pin ↔ chip leg 4: beep');
       case 'ohm': return s + probe(370, 86, 445, 18, RED) + probe(370, 134, 445, 200, BLK)
-        + cap(o.jumper === false ? 'jumper OFF: OL (or a large number)' : 'jumper ON: about 120 Ω');
+        + cap(o.r === 'off' ? '"121" removed: OL (or a large number)' : 'jumper off: about 120 Ω ("121" always on)');
       case 'check': return s + probe(PX, py('3.3V'), 22, 204, RED) + probe(PX, py('TX'), 200, 8, BLK)
         + cap('3.3V ↔ TX: beep', 'then TX ↔ GND and TX ↔ RX: silent (OL)');
       case 'solder': return s + cap('back of the board, turned over top-to-bottom', 'the pins come through as round pads; the order is reversed');
@@ -725,7 +729,8 @@ const TABS = [
     <ul>
       <li><b>4 header pins</b> (left): 3.3V, GND, RX, TX. Your board may print them in a different order: always go by the printed names.</li>
       <li><b>The chip</b> (middle): 8 legs. The <b>dot</b> marks <b>leg 1</b>; legs 1–4 run along the dot's side.</li>
-      <li><b>The yellow jumper</b>: switches on the 120 Ω terminator. It comes <b>off</b> for the car.</li>
+      <li><b>The yellow jumper</b>: on this board it <b>shorts CANH to CANL</b>. Keep it <b>off</b>, always.</li>
+      <li><b>The "121" resistor</b> (120 Ω terminator, right side): always connected. It gets <b>removed</b> for the car.</li>
       <li><b>Blue screw terminal</b> (right): CANH and CANL, to OBD pins 6 and 14.</li>
     </ul>
     <p>Nothing is powered in this whole tab: the module is on its own, not connected to anything.</p>` },
@@ -741,18 +746,25 @@ const TABS = [
     <ol><li>Red probe on the <b>RX</b> header pin.</li><li>Black probe on chip <b>leg 4</b>: same side as the dot, the far end.</li></ol>
     <p class="ok">✅ Beeps.</p>
     <p>TX ↔ leg 1 and RX ↔ leg 4 both beeping means the labels are right.</p>` },
-  { t:'Jumper on: about 120 Ω', dial:'200R', mode:'ohm', lcd:{v:'120.3', u:'Ω'}, expect:'115–125',
-    scene:{k:'vp230', m:'ohm'}, cap:'Probes on the two screw terminals, jumper on', html:`
-    <svg viewBox="0 0 460 212" style="width:100%;max-width:620px;display:block;margin:6px 0">${SCENES.vp230({m:'ohm'})}</svg>
-    <ol><li>Dial on <b>200Ω</b>.</li><li>Red on the <b>CANH</b> screw, black on <b>CANL</b>.</li></ol>
-    <p class="ok">✅ About 120 (115–125).</p>
-    <p>This is the terminator. The car already has its own two, so ours must come off.</p>` },
-  { t:'Jumper off: OL', dial:'200R', mode:'ohm', lcd:{v:'0L', u:'Ω'}, expect:'OL or a large number',
-    scene:{k:'vp230', m:'ohm', jumper:false}, cap:'Same probes, jumper pulled off', html:`
-    <svg viewBox="0 0 460 212" style="width:100%;max-width:620px;display:block;margin:6px 0">${SCENES.vp230({m:'ohm', jumper:false})}</svg>
-    <ol><li>Pull the <b>yellow jumper</b> straight off (fingers or small pliers). Keep it; you won't need it.</li><li>Measure CANH ↔ CANL again.</li></ol>
-    <p class="ok">✅ OL, or a much bigger number than 120.</p>
-    <p><span class="bad">Still about 120:</span> the terminator isn't controlled by the jumper on your board. Stop and tell me.</p>` },
+  { t:'Jumper off: still 120 Ω', dial:'200R', mode:'ohm', lcd:{v:'120.8', u:'Ω'}, expect:'about 120 (the terminator is always on)',
+    scene:{k:'vp230', m:'ohm', jumper:false, r:'on'}, cap:'Probes on the two screw terminals, jumper off', html:`
+    <svg viewBox="0 0 460 212" style="width:100%;max-width:620px;display:block;margin:6px 0">${SCENES.vp230({m:'ohm', jumper:false, r:'on'})}</svg>
+    <ol><li>Dial on <b>200Ω</b>. Touch the tips together first: about 0.6 is the meter's own leads.</li><li>Jumper <b>off</b>. Red on the <b>CANH</b> screw, black on <b>CANL</b>.</li></ol>
+    <p>About <b>120</b>: on this board the <b>"121" resistor</b> (right side, next to the "120R" print) is <b>always</b> connected across CANH and CANL.</p>
+    <p class="bad">Never fit the yellow jumper: on this board it shorts CANH straight to CANL (you measured 0.8 Ω with it on). In the car that would stop the CAN bus.</p>
+    <p>The car already has its own two terminators, so ours must come out: next step.</p>` },
+  { t:'Remove the "121" resistor: then OL', dial:'200R', mode:'ohm', lcd:{v:'0L', u:'Ω'}, expect:'OL or a large number',
+    scene:{k:'vp230', m:'ohm', jumper:false, r:'off'}, cap:'Same probes, "121" removed', html:`
+    <svg viewBox="0 0 460 212" style="width:100%;max-width:620px;display:block;margin:6px 0">${SCENES.vp230({m:'ohm', jumper:false, r:'off'})}</svg>
+    <ol>
+      <li>Iron hot, board held still (tape it down or use a clamp).</li>
+      <li>Easiest: melt a <b>small blob of fresh solder across both ends</b> of the "121" so both ends are hot at once, then slide it off with tweezers or the iron tip.
+        Or: heat one end and lift it with tweezers, then the other.</li>
+      <li>Don't touch the chip's legs or the <b>"103"</b> resistor on the left (it sets the chip's speed mode). A lifted pad is fine: nothing else uses it.</li>
+      <li>Let it cool, then measure CANH ↔ CANL again.</li>
+    </ol>
+    <p class="ok">✅ OL, or a much bigger number than 120 (tens of kΩ through the chip is fine).</p>
+    <p><span class="bad">Still about 120, or 0:</span> stop and send me a photo.</p>` },
   { t:'Solder the safety wire: TX → 3.3V', dial:'off', leads:false, scene:{k:'vp230', view:'back', solder:true, m:'solder'}, cap:'Back of the board', html:`
     <svg viewBox="0 0 460 212" style="width:100%;max-width:620px;display:block;margin:6px 0">${SCENES.vp230({view:'back', solder:true, m:'solder'})}</svg>
     <ol>
@@ -775,8 +787,8 @@ const TABS = [
     </table>
     <p><span class="bad">Any steady beep where it should be silent:</span> a solder bridge. Don't power it; send me a photo.</p>` },
   { t:'Done: what next', dial:'off', html:`
-    <p>The module is ready: labels checked, terminator off, can never transmit.</p>
-    <p>Send me the three readings (TX↔leg 1, RX↔leg 4, jumper on/off) and the wire check, or a photo of the back.</p>
+    <p>The module is ready: labels checked, jumper off, terminator removed, can never transmit.</p>
+    <p>Send me the readings (TX↔leg 1, RX↔leg 4, CANH↔CANL after removing the "121") and the wire check, or a photo of the back.</p>
     <p>Next: <b>flash the ESP32</b> from the PC (README, Setup 1), then the 3 jumper wires: module 3.3V → ESP32 3V3, GND → GND, RX → G4. G21 stays empty.</p>` },
  ]},
  { id:'checks', name:'6. Project checks 1–13', steps:[
@@ -788,14 +800,14 @@ const TABS = [
       <li>After soldering the TX → 3.3V wire: <b>3.3V</b> ↔ <b>TX</b>: <span class="ok">beeps</span>.</li>
     </ul>
     <p>Doesn't beep as expected: stop and send me a photo of the board.</p>` },
-  { t:'Check 2: the 120 Ω jumper', dial:'200R', mode:'ohm', lcd:{v:'0L', u:'Ω'}, expect:'jumper OFF: OL',
+  { t:'Check 2: the 120 Ω terminator', dial:'200R', mode:'ohm', lcd:{v:'0L', u:'Ω'}, expect:'"121" removed: OL',
     scene:{k:'term', labels:['CANH','CANL'], red:0, black:1, fill:'#1864ab', title:'the module’s blue screw terminal'}, html:`
     <ul>
       <li>Probes on the <b>CANH</b> and <b>CANL</b> screws. Nothing connected to the module.</li>
-      <li>Jumper <b>on</b>: about <b>120</b> (115–125).</li>
-      <li><span class="ok">✅ Jumper off: shows OL</span> (over range) or a large number. That's the state it must be in for the car.</li>
+      <li>Jumper <b>off</b> (on this board it shorts CANH to CANL). Before removing the "121": about <b>120</b>.</li>
+      <li><span class="ok">✅ "121" removed: shows OL</span> (over range) or a large number. That's the state it must be in for the car.</li>
     </ul>
-    <p>Still about 120 with the jumper off: the resistor marked "121" is wired permanently. Tell me before going further.</p>` },
+    <p>Step by step: the "Prepare the CAN module" tab.</p>` },
   { t:'Check 3: identify the OBD cable wires', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'beeps on the matching wire',
     scene:{k:'two', a:'metal pin in the OBD plug', b:'bare end of a wire'}, html:`
     <ul>

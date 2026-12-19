@@ -31,9 +31,9 @@ Tick them off in the [Order checklist](#order-checklist).
 ### Phase 2: Prepare at home (about 1–2 hours, no car)
 1. **Prepare the module** (SN65HVD230 / VP230, [details](#esp32--sn65hvd230)): its pins come
    pre-soldered. Check that **TX** beeps to the chip's leg 1 and **RX** to leg 4, solder a short
-   wire on the back from **TX to 3.3V**, and **pull the yellow jumper off**
-   ([Termination](#termination-the-120-ω-jumper)). Multimeter: 3.3V to TX beeps; CANH to CANL reads about 120 Ω with the
-   jumper on and no longer 120 Ω with it off.
+   wire on the back from **TX to 3.3V**, keep the **yellow jumper off** and **remove the "121"
+   resistor** ([Termination](#termination-the-120-ω-jumper)). Multimeter: 3.3V to TX beeps; CANH to
+   CANL reads **OL** once the resistor is out.
    Step by step with drawings: [multimeter page, "Prepare the CAN module" tab](docs/multimeter.html#canmod).
    New to the multimeter? See the [Multimeter guide](#multimeter-guide) (checks 1–2).
 2. **Flash the ESP32** from the PC with Arduino IDE ([Setup 1](#1-flash-the-esp32-once-from-the-pc)).
@@ -93,7 +93,7 @@ shows what goes inside and what stays outside, with the wiring, a to-scale layou
 | **Stage 2** | DFRobot 8.8″ screen + the dashboard | Step 3 below |
 | **Stage 3** | Dashcam: SSD, powered hub, 3 cameras | [Dashcam](#stage-3-dashcam-front-rear-cabin-much-later) |
 
-1. **The module's yellow jumper stays off** ([Termination](#termination-the-120-ω-jumper)): no 120 Ω on the car's bus.
+1. **The module's yellow jumper stays off and its "121" resistor is removed** ([Termination](#termination-the-120-ω-jumper)): no 120 Ω on the car's bus.
 2. **ESP32 firmware:** reads only the door, lock and lamp bits and sends them to the Pi over USB.
 3. **Dashboard on the Pi** (Stage 2): shows those states (each door, turn signals, headlights, high
    beam) on the 8.8″ screen.
@@ -339,7 +339,7 @@ Only the first group is needed now; the rest depend on the capture working.
 | # | Part | Link | Approx. | Notes |
 |---|---|---|---|---|
 | 1 | **ESP32 38-pin Type-C, CP2102** (ESP-WROOM-32) | [Shopee](https://shopee.ph/product/580325202/14223060123) | ₱250–400 | Built-in antenna (no "U" module). Pins pre-soldered. Has the CAN controller built in. |
-| 2 | **SN65HVD230DR (VP230) CAN module**, blue board with screw terminal | — | ₱80–150 | 3.3 V transceiver. Pins **3.3V, GND, RX, TX** pre-soldered; **CANH / CANL in a screw terminal**; **yellow jumper = 120 Ω terminator** (take it off). Only **one GND pin**. Not the 5 V MCP2551. |
+| 2 | **SN65HVD230DR (VP230) CAN module**, blue board with screw terminal | — | ₱80–150 | 3.3 V transceiver. Pins **3.3V, GND, RX, TX** pre-soldered; **CANH / CANL in a screw terminal**; **120 Ω terminator ("121") always connected, and the yellow jumper shorts CANH to CANL**: jumper off, remove the resistor. Only **one GND pin**. Not the 5 V MCP2551. |
 | 3 | **OBD2 16-pin cable, MALE to bare wires** | [Shopee](https://shopee.ph/product/1005972867/14397786432) | ₱100–250 | Choose the **MALE** option (pins sticking out). All 16 wires, colour chart below. |
 | 4 | Jumper wires, female-to-female (Dupont, 20 cm) | — | ₱50–100 | ESP32 ↔ module (3 wires) + OBD pin 5 → ESP32 GND (1, via a Wago) |
 | 5 | Wago 221 lever connectors (3-way) or a small screw terminal block | — | ₱100–200 | Joins the bare OBD wires to jumper wires, holds up in a car |
@@ -502,7 +502,19 @@ Put the holder **as close to the OBD plug as possible**, so almost the whole red
 ### Termination (the 120 Ω jumper)
 
 The module has a **120 Ω resistor** (marked **"121"**, the resistor code for 12 × 10¹ = 120 Ω,
-next to the "120R" print) that sits between CANH and CANL **when the yellow jumper is on**.
+next to the "120R" print, right-hand side) between CANH and CANL.
+
+**Measured on this board (VP230 with screw terminal):** the resistor is **always connected**, and the
+yellow jumper **shorts CANH straight to CANL**:
+
+| Jumper | CANH ↔ CANL | Meaning |
+|---|---|---|
+| on | **0.8 Ω** (same as the meter's own leads, 0.6) | A dead short across the bus: it would stop the car's CAN bus. **Never fit it.** |
+| off | **120 Ω** | The terminator is still there |
+| off, "121" removed | **OL** ✅ | What the car needs |
+
+So on this board: **jumper off, and remove the "121" resistor.** (The **"103"** on the left is a
+10 kΩ that sets the chip's speed mode; leave it.)
 
 **Why CAN needs termination**
 - The car's CAN bus is a twisted pair (CAN-H and CAN-L) running through the car, with every module
@@ -513,26 +525,28 @@ next to the "120R" print) that sits between CANH and CANL **when the yellow jump
   **60 Ω** (two 120 Ω in parallel).
 
 **What the jumper does here**
-- It's there for bench setups with just two devices, where the module is one of the bus's ends.
-- Plugged into the car with the jumper on, it becomes a **third** terminator and the bus drops to
-  about **40 Ω**. The signal gets a little weaker and every module in the car works slightly harder.
+- The resistor is there for bench setups with just two devices, where the module is one of the
+  bus's ends.
+- Left in, it becomes a **third** terminator on the car's bus, which drops to about **40 Ω**. The
+  signal gets a little weaker and every module in the car works slightly harder.
 
 **Take it off before the module goes near the car** (capture and permanent install)
 - 40 Ω is below the load CAN transceivers are designed to drive. A short listen-only capture often
   copes, but it can cause communication errors, which may show up as warning lights or stored fault
-  codes. Since protecting the car comes first, the jumper comes off in Phase 2. Keep it as a spare.
+  codes. Since protecting the car comes first, the resistor comes off in Phase 2.
 - The ESP32 never needs it: it only listens, and the car's two terminators are all the bus needs.
 
 **Checking it**
-- **Jumper on:** nothing connected, multimeter on Ω, measure across the two screw terminals
-  (CANH to CANL): about **120 Ω**.
-- **Jumper off:** the same measurement reads **very high** (no beep), not 120 Ω. ✅
-- If it still reads about 120 Ω with the jumper off, the resistor is wired permanently on your
-  board: remove the "121" resistor with the soldering iron (heat one end, lift it with tweezers).
+- **Before:** jumper off, nothing connected, multimeter on 200Ω, CANH screw to CANL screw: about
+  **120 Ω**.
+- **Remove the "121" resistor** with the soldering iron: a blob of fresh solder across both ends
+  heats them together, then slide it off with tweezers (or heat one end, lift it, then the other).
+  Don't touch the chip's legs or the "103"; if a pad lifts, that's fine, nothing else uses it.
+- **After:** the same measurement reads **OL** (or tens of kΩ through the chip). ✅
 - **Check the car** (ignition **off**, nothing plugged in): measure OBD **pin 6 to pin 14**. About
   **60 Ω** confirms the car's own two terminators.
 
-(Same idea as the **120R** jumper on CANable boards: there you just pull the jumper.)
+(On CANable boards the **120R** jumper really is a switch for the terminator: there you just pull it.)
 
 ### Permanent install power (later)
 
@@ -766,10 +780,10 @@ look like **0L** or **.0L**).
   If they don't, stop and send me a photo of the board.
 - After soldering the TX → 3.3V wire: touch the module's **3.3V** pin and **TX** pin. ✅ **Beeps.**
 
-**2. The 120 Ω jumper**, on **Ω**:
-- Touch the two screw terminals (**CANH** and **CANL**). Jumper on: about **120 Ω** (115–125).
-  ✅ **Jumper off: no longer 120 Ω** (very high, or tens of kΩ through the chip). That's the state
-  it must be in before it goes near the car.
+**2. The 120 Ω terminator**, on **Ω** ([Termination](#termination-the-120-ω-jumper)):
+- Jumper **off**. Touch the two screw terminals (**CANH** and **CANL**): about **120 Ω** before.
+- Remove the **"121"** resistor, then measure again. ✅ **OL** (or tens of kΩ). That's the state it
+  must be in before it goes near the car. Never fit the jumper: it shorts CANH to CANL.
 
 **3. Identify the OBD cable wires**, on **beep**:
 - One probe on a **metal pin inside the OBD plug**, the other on the **bare end of a wire**. When it

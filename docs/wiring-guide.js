@@ -12,7 +12,7 @@ const GUIDE = {
              'Pull trim with plastic trim tools, not a screwdriver.'],
     wiring: [
       { where:'home', t:'Prepare the CAN module', p:['sn'],
-        h:'SN65HVD230 (VP230) module: check <b>TX</b> beeps to the chip’s leg 1 and <b>RX</b> to leg 4, solder a short wire from <b>TX to 3.3V</b> on the back, and <b>pull the yellow jumper off</b>.', test:'T1' },
+        h:'SN65HVD230 (VP230) module: check <b>TX</b> beeps to the chip’s leg 1 and <b>RX</b> to leg 4, solder a short wire from <b>TX to 3.3V</b> on the back, keep the <b>yellow jumper off</b> and <b>remove the “121” resistor</b>.', test:'T1' },
       { where:'home', t:'Wire the ESP32 to the module', p:['sn', 'esp'], w:['v33', 'lgnd', 'crx', 'ctx'],
         h:'Module 3.3V → 3V3, GND → GND, RX → <b>G4</b>. Nothing on G21. (OBD pin 5 goes on a <b>second</b> ESP32 GND pin later, in the car.) Flash the listen-only firmware.', test:'T1' },
       { where:'home', t:'Set up the Pi', p:['pi'],
@@ -60,7 +60,7 @@ const GUIDE = {
     ],
     tests: [
       { id:'T1', where:'home', t:'CAN module (checks 1–2)', p:['sn'],
-        h:'Meter on beep: <b>3.3V to TX beeps</b>. Meter on Ω: <b>CANH to CANL is not 120 Ω</b> (yellow jumper off). Then ESP32 into the Pi: <code>capture.py --check</code> finds it (“no CAN frames” is expected at home).' },
+        h:'Meter on beep: <b>3.3V to TX beeps</b>. Meter on Ω: <b>CANH to CANL reads OL</b> (jumper off, “121” removed). Then ESP32 into the Pi: <code>capture.py --check</code> finds it (“no CAN frames” is expected at home).' },
       { id:'T2', where:'home', t:'GPS fix', p:['gps'], w:['gpsv', 'gpsg', 'gpstx', 'gpsrx'],
         h:'Pi by a window or outside. <code>cgps</code> (or <code>gpsmon</code>) shows a fix within 1–2 minutes; the PPS LED blinks once a second.' },
       { id:'T3', where:'home', t:'Compass pull-ups and address (check 13)', p:['gps'], w:['cmpsda', 'cmpscl'],

@@ -64,7 +64,7 @@ const M = {
       draw(g, p) { el('rect', { x:p.x + 45, y:218, width:60, height:24, rx:4, fill:'#fff3e0', stroke:'#e07b00', 'stroke-width':1.5 }, g); },
       pins:[{ at:[440, 230, 'l', '', COL.sgnd] }, { at:[590, 230, 'r', '', COL.sgnd] }] },
 
-    { id:'sn', st:S12, x:680, y:90, w:250, h:250, title:'SN65HVD230 (VP230)', sub:'yellow jumper OFF (no 120 Ω)', fill:'#f3f8ff',
+    { id:'sn', st:S12, x:680, y:90, w:250, h:250, title:'SN65HVD230 (VP230)', sub:'jumper OFF · "121" removed', fill:'#f3f8ff',
       draw(g, p) { el('text', { x:p.x + 14, y:p.y + 222, 'font-size':10.5, fill:'#666' }, g, 'Pins come pre-soldered.');
                    el('text', { x:p.x + 14, y:p.y + 236, 'font-size':10.5, fill:'#666' }, g, 'Only one GND pin: ESP32 side.'); },
       pins:[{ at:[680, 150, 'l', 'CANH (screw)', COL.canh] }, { at:[680, 190, 'l', 'CANL (screw)', COL.canl] },
@@ -126,7 +126,7 @@ M.tips = {
   wago: { k:'Part · connectors', t:'Wago 221 lever connectors',
     h:'<p>CAN-H and CAN-L go straight into the module’s screw terminal. Only <b>pin 5</b> (signal ground) needs a Wago: it joins the bare OBD wire to a female jumper that goes onto a spare <b>GND pin of the ESP32</b>. Lift the lever, push the wire in, close the lever.</p><p>The other Wagos are used for the power wires (pin 16, pin 4).</p>' },
   sn: { k:'Part · CAN translator', t:'SN65HVD230 (VP230) CAN transceiver module',
-    facts:[['Car side', 'CANH and CANL in the blue screw terminal (no GND there)'], ['ESP32 side', '3.3V, GND, RX, TX (TX wired to 3.3V)'], ['120 Ω', 'yellow jumper OFF before it goes near the car']],
+    facts:[['Car side', 'CANH and CANL in the blue screw terminal (no GND there)'], ['ESP32 side', '3.3V, GND, RX, TX (TX wired to 3.3V)'], ['120 Ω', 'jumper OFF (it shorts CANH–CANL) and the "121" resistor removed']],
     h:'<p>Reads the voltage difference between CAN-H and CAN-L and turns it into a 3.3 V digital signal on <b>RX</b> for the ESP32 (G4).</p><p><b>TX wired to 3.3V</b> (a short wire on the back, since the two pins aren’t side by side) keeps the chip permanently silent, so it can never send anything onto the car’s network.</p><p>The <b>yellow jumper</b> switches in a 120 Ω terminator for bench setups. The car’s bus already has its two (60 Ω together); a third would drop it to about 40 Ω, so the jumper stays off. Check: CANH–CANL about 120 Ω with it on, much higher with it off.</p><p>The board has only <b>one GND pin</b>, on the ESP32 side. OBD pin 5 goes to a second GND pin on the ESP32 instead; all ESP32 GND pins are joined inside the board.</p>',
     warn:'Before powering it the first time, check that the TX pin beeps to the chip’s leg 1 and RX to leg 4 (README check 1). If the labels were swapped, the chip could transmit.' },
   esp: { k:'Part · CAN reader', t:'ESP32 38-pin (listen-only firmware)',
@@ -201,13 +201,13 @@ const FUSES = {
      'It protects the car’s OBD power wire if anything on the rig shorts.'],
 };
 const NOTES = {
-  1:['On the SN65HVD230 (VP230) module: check TX beeps to the chip’s leg 1 and RX to leg 4, solder a short wire from TX to 3.3V on the back, and pull the yellow jumper off (CANH–CANL must no longer read 120 Ω).',
+  1:['On the SN65HVD230 (VP230) module: check TX beeps to the chip’s leg 1 and RX to leg 4, solder a short wire from TX to 3.3V on the back, and keep the yellow jumper off and remove the “121” resistor (CANH–CANL must read OL).',
      'Flash the listen-only firmware to the ESP32 (Arduino IDE).',
      'Wire module → ESP32 as shown: 3.3V → 3V3, GND → GND, RX → G4. Leave G21 unconnected.',
      'Plug the ESP32 into the Pi; run <code>python3 capture.py --check</code>. Expect “ESP32 on /dev/ttyUSB0”.'],
   2:['<b>Ignition OFF</b>, cable unplugged from the car.',
      'Multimeter checks on the pigtail, as in the README’s multimeter guide: plugged in with every wire end taped apart, pin 16 → pin 4 about 12 V, and nothing on the green wires above about 4 V. Unplug again.',
-     'Module check: yellow jumper off, CANH–CANL is NOT 120 Ω; 3.3V–TX beeps (safety wire).',
+     'Module check: jumper off, “121” removed, CANH–CANL reads OL; 3.3V–TX beeps (safety wire).',
      'Wire it up with the fuse in the red wire. Keep red and orange away from the green wires.',
      'Plug in, ignition ON (engine off). Measure the HW-688 USB output ≈ 5 V <b>before</b> connecting the Pi.',
      'Connect the Pi, wait ~1 minute, then SSH in from Termux and run <code>capture.py --check</code>.',

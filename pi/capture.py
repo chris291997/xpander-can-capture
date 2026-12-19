@@ -60,6 +60,29 @@ def guided_steps():
     return steps
 
 
+HEX = set("0123456789ABCDEFabcdef")
+
+
+def is_frame(parts):
+    """True if the 4 words match the firmware's frame line: <ms> <ID> <DLC> <DATA>.
+
+    ID is 3 hex digits (standard) or 8 (extended); DATA is 2 hex digits per byte, or
+    '-' (no data) / 'R' (remote frame). Anything else, such as the ESP32's boot
+    message read at the wrong speed, is rejected instead of being counted as a frame.
+    """
+    if len(parts) != 4:
+        return False
+    ms, ident, dlc, data = parts
+    if not ms.isdigit() or not dlc.isdigit():
+        return False
+    if len(ident) not in (3, 8) or not set(ident) <= HEX:
+        return False
+    n = min(int(dlc), 8)
+    if data in ("-", "R"):
+        return data == "R" or n == 0
+    return len(data) == 2 * n and set(data) <= HEX
+
+
 def find_port():
     ports = sorted(glob.glob("/dev/ttyUSB*")) + sorted(glob.glob("/dev/ttyACM*"))
     return ports[0] if ports else None
@@ -108,8 +131,8 @@ class Recorder:
                 self._write(f"I {t:.4f} {self.last_status}\n")
                 continue
             parts = text.split()
-            if len(parts) != 4:
-                continue  # garbled line (e.g. at start-up)
+            if not is_frame(parts):
+                continue  # garbled line (e.g. the boot message at start-up)
             self.frames += 1
             self.ids.add(parts[1])
             self._write(f"F {t:.4f} {text}\n")

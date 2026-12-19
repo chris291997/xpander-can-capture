@@ -304,6 +304,55 @@ const SCENES = {
     return s + txt(230, 189, 'meter on 20V DC: red on NO, black on GND', 'pt')
              + txt(230, 204, 'key in: 12.3 V · key out: 12.3 V for 90 s, then click → 0.00 V', 'pts');
   },
+  vp230: (o) => {
+    const back = o.view === 'back';
+    const names = back ? ['TX','RX','GND','3.3V'] : ['3.3V','GND','RX','TX'];
+    const py = n => 66 + 30*names.indexOf(n), PX = 96;
+    const w = (x, y, t, sz = 10.5, a = 'middle') => `<text x="${x}" y="${y}" fill="#fff" font-size="${sz}" font-weight="700" text-anchor="${a}">${t}</text>`;
+    let s = `<rect x="70" y="40" width="330" height="140" rx="8" fill="#1864ab" stroke="#0b3d6e" stroke-width="2"/>`;
+    names.forEach(n => {
+      const y = py(n);
+      s += back ? `<circle cx="${PX}" cy="${y}" r="9" fill="#ced4da" stroke="#868e96" stroke-width="2"/>`
+                : `<rect x="${PX-8}" y="${y-8}" width="16" height="16" fill="#fab005" stroke="#8a6d00" stroke-width="1.5"/>`;
+      if (back) {
+        const keep = (n === 'GND' || n === 'RX') && o.solder;
+        s += w(PX + 20, y + 4, n + (keep ? '  (keep clear)' : ''), 11, 'start');
+      } else s += txt(PX - 18, y + 4, n, 'pt', 'end');
+    });
+    if (!back) {
+      // chip: legs 1-4 on top (dot at leg 1), 8-5 underneath
+      s += `<rect x="185" y="88" width="100" height="44" rx="3" fill="#212529"/>` + `<circle cx="195" cy="97" r="3.5" fill="#adb5bd"/>`;
+      [200,222,244,266].forEach((x, i) => {
+        s += `<rect x="${x}" y="77" width="8" height="11" fill="#ced4da"/><rect x="${x}" y="132" width="8" height="11" fill="#ced4da"/>`;
+        s += w(x + 4, 71, i + 1) + w(x + 4, 156, 8 - i);
+      });
+      s += `<text x="235" y="115" fill="#adb5bd" font-size="11" text-anchor="middle">VP230</text>`;
+      // jumper
+      s += `<rect x="317" y="96" width="10" height="8" fill="#ced4da"/><rect x="317" y="116" width="10" height="8" fill="#ced4da"/>`;
+      if (o.jumper !== false) s += `<rect x="311" y="90" width="22" height="40" rx="3" fill="#fab005" stroke="#8a6d00" stroke-width="1.5"/>`;
+      s += w(322, 148, 'jumper', 10) + (o.jumper === false ? w(322, 161, 'OFF', 10) : '');
+      // screw terminal
+      s += `<rect x="348" y="60" width="44" height="100" rx="3" fill="#4dabf7" stroke="#0b3d6e" stroke-width="2"/>`;
+      [86, 134].forEach(y => s += `<circle cx="370" cy="${y}" r="13" fill="#ced4da" stroke="#495057" stroke-width="2"/><line x1="362" y1="${y}" x2="378" y2="${y}" stroke="#495057" stroke-width="3"/>`);
+      s += txt(398, 90, 'CANH', 'pt', 'start') + txt(398, 138, 'CANL', 'pt', 'start');
+    } else {
+      [86, 134].forEach(y => s += `<circle cx="370" cy="${y}" r="11" fill="#ced4da" stroke="#868e96" stroke-width="2"/>`);
+      s += w(370, 160, 'terminal', 10);
+    }
+    if (o.solder) s += `<path d="M${PX-9},${py('TX')} C30,${py('TX')} 30,${py('3.3V')} ${PX-9},${py('3.3V')}" fill="none" stroke="#e8590c" stroke-width="6" stroke-linecap="round"/>`
+                     + txt(30, 120, 'wire', 'pts');
+    const cap = (a, b) => txt(235, b ? 193 : 200, a, 'pt') + (b ? txt(235, 207, b, 'pts') : '');
+    switch (o.m) {
+      case 'tx': return s + probe(PX, py('TX'), 62, 212, RED) + probe(204, 79, 150, 8, BLK) + cap('TX pin ↔ chip leg 1 (the dot): beep');
+      case 'rx': return s + probe(PX, py('RX'), 40, 212, RED) + probe(270, 79, 320, 8, BLK) + cap('RX pin ↔ chip leg 4: beep');
+      case 'ohm': return s + probe(370, 86, 445, 18, RED) + probe(370, 134, 445, 200, BLK)
+        + cap(o.jumper === false ? 'jumper OFF: OL (or a large number)' : 'jumper ON: about 120 Ω');
+      case 'check': return s + probe(PX, py('3.3V'), 22, 204, RED) + probe(PX, py('TX'), 200, 8, BLK)
+        + cap('3.3V ↔ TX: beep', 'then TX ↔ GND and TX ↔ RX: silent (OL)');
+      case 'solder': return s + cap('back of the board, turned over top-to-bottom', 'the pins come through as round pads; the order is reversed');
+      default: return s + cap('front of the board', 'check the names printed on YOUR board');
+    }
+  },
   relayno: () => {
     const panel = (x, closed, title, sub, reading) => {
       let g = `<rect x="${x}" y="4" width="220" height="182" rx="8" fill="none" stroke="${closed ? '#2f9e44' : '#868e96'}" stroke-width="2"/>`;
@@ -670,7 +719,67 @@ const TABS = [
     <p>Send me: the countdown time you measured, whether the blip test stayed on, and the NO voltage.</p>
     <p>Later, with the new XY-3606T: NO → converter IN+, and its USB output should switch on and off with the key the same way.</p>` },
  ]},
- { id:'checks', name:'5. Project checks 1–13', steps:[
+ { id:'canmod', name:'5. Prepare the CAN module', steps:[
+  { t:'Meet the module', dial:'off', leads:false, scene:{k:'vp230'}, cap:'SN65HVD230DR (VP230) module, front', html:`
+    <svg viewBox="0 0 460 212" style="width:100%;max-width:620px;display:block;margin:6px 0">${SCENES.vp230({})}</svg>
+    <ul>
+      <li><b>4 header pins</b> (left): 3.3V, GND, RX, TX. Your board may print them in a different order: always go by the printed names.</li>
+      <li><b>The chip</b> (middle): 8 legs. The <b>dot</b> marks <b>leg 1</b>; legs 1–4 run along the dot's side.</li>
+      <li><b>The yellow jumper</b>: switches on the 120 Ω terminator. It comes <b>off</b> for the car.</li>
+      <li><b>Blue screw terminal</b> (right): CANH and CANL, to OBD pins 6 and 14.</li>
+    </ul>
+    <p>Nothing is powered in this whole tab: the module is on its own, not connected to anything.</p>` },
+  { t:'TX pin goes to chip leg 1', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'beeps',
+    scene:{k:'vp230', m:'tx'}, cap:'Red on the TX header pin, black on leg 1', html:`
+    <svg viewBox="0 0 460 212" style="width:100%;max-width:620px;display:block;margin:6px 0">${SCENES.vp230({m:'tx'})}</svg>
+    <ol><li>Red probe on the <b>TX</b> header pin.</li><li>Black probe on chip <b>leg 1</b>, the one at the dot. Press lightly; the legs are thin.</li></ol>
+    <p class="ok">✅ Beeps.</p>
+    <p><span class="bad">Silent:</span> try leg 4. If TX beeps to <b>leg 4</b>, the labels are swapped: <b>stop and tell me</b> before soldering anything.</p>` },
+  { t:'RX pin goes to chip leg 4', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'beeps',
+    scene:{k:'vp230', m:'rx'}, cap:'Red on the RX header pin, black on leg 4', html:`
+    <svg viewBox="0 0 460 212" style="width:100%;max-width:620px;display:block;margin:6px 0">${SCENES.vp230({m:'rx'})}</svg>
+    <ol><li>Red probe on the <b>RX</b> header pin.</li><li>Black probe on chip <b>leg 4</b>: same side as the dot, the far end.</li></ol>
+    <p class="ok">✅ Beeps.</p>
+    <p>TX ↔ leg 1 and RX ↔ leg 4 both beeping means the labels are right.</p>` },
+  { t:'Jumper on: about 120 Ω', dial:'200R', mode:'ohm', lcd:{v:'120.3', u:'Ω'}, expect:'115–125',
+    scene:{k:'vp230', m:'ohm'}, cap:'Probes on the two screw terminals, jumper on', html:`
+    <svg viewBox="0 0 460 212" style="width:100%;max-width:620px;display:block;margin:6px 0">${SCENES.vp230({m:'ohm'})}</svg>
+    <ol><li>Dial on <b>200Ω</b>.</li><li>Red on the <b>CANH</b> screw, black on <b>CANL</b>.</li></ol>
+    <p class="ok">✅ About 120 (115–125).</p>
+    <p>This is the terminator. The car already has its own two, so ours must come off.</p>` },
+  { t:'Jumper off: OL', dial:'200R', mode:'ohm', lcd:{v:'0L', u:'Ω'}, expect:'OL or a large number',
+    scene:{k:'vp230', m:'ohm', jumper:false}, cap:'Same probes, jumper pulled off', html:`
+    <svg viewBox="0 0 460 212" style="width:100%;max-width:620px;display:block;margin:6px 0">${SCENES.vp230({m:'ohm', jumper:false})}</svg>
+    <ol><li>Pull the <b>yellow jumper</b> straight off (fingers or small pliers). Keep it; you won't need it.</li><li>Measure CANH ↔ CANL again.</li></ol>
+    <p class="ok">✅ OL, or a much bigger number than 120.</p>
+    <p><span class="bad">Still about 120:</span> the terminator isn't controlled by the jumper on your board. Stop and tell me.</p>` },
+  { t:'Solder the safety wire: TX → 3.3V', dial:'off', leads:false, scene:{k:'vp230', view:'back', solder:true, m:'solder'}, cap:'Back of the board', html:`
+    <svg viewBox="0 0 460 212" style="width:100%;max-width:620px;display:block;margin:6px 0">${SCENES.vp230({view:'back', solder:true, m:'solder'})}</svg>
+    <ol>
+      <li>Turn the board over. Each header pin comes through as a <b>round solder pad</b>. Turned over top-to-bottom, the order is reversed: TX, RX, GND, 3.3V.
+        <b>Not sure which pad is which?</b> Beep each pad to the pin on the front.</li>
+      <li>Cut a 2–3 cm piece of <b>insulated</b> wire; strip about 3 mm at each end; tin the ends with a little solder.</li>
+      <li>Solder one end to the <b>TX</b> pad and the other to the <b>3.3V</b> pad. Route it <b>around</b> the GND and RX pads, not across them.</li>
+      <li>Keep solder off the <b>GND</b> and <b>RX</b> pads in between. A small blob that touches two pads is a short.</li>
+    </ol>
+    <p><b>Why:</b> TX is the chip's transmit input. Held at 3.3V it means "stay quiet", so the module can never send anything onto the car's bus.</p>` },
+  { t:'Check the wire', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'3.3V↔TX beep · TX↔GND, TX↔RX silent',
+    scene:{k:'vp230', view:'back', solder:true, m:'check'}, cap:'After soldering, let it cool first', html:`
+    <svg viewBox="0 0 460 212" style="width:100%;max-width:620px;display:block;margin:6px 0">${SCENES.vp230({view:'back', solder:true, m:'check'})}</svg>
+    <table>
+      <tr><th>Probes on</th><th>Expect</th></tr>
+      <tr><td><b>3.3V ↔ TX</b></td><td class="ok">beep (the wire works)</td></tr>
+      <tr><td><b>TX ↔ GND</b></td><td class="ok">silent, OL</td></tr>
+      <tr><td><b>TX ↔ RX</b></td><td class="ok">silent, OL</td></tr>
+      <tr><td><b>3.3V ↔ GND</b></td><td>silent, or a short chirp that stops (the board's capacitor charging). A steady beep is a short.</td></tr>
+    </table>
+    <p><span class="bad">Any steady beep where it should be silent:</span> a solder bridge. Don't power it; send me a photo.</p>` },
+  { t:'Done: what next', dial:'off', html:`
+    <p>The module is ready: labels checked, terminator off, can never transmit.</p>
+    <p>Send me the three readings (TX↔leg 1, RX↔leg 4, jumper on/off) and the wire check, or a photo of the back.</p>
+    <p>Next: <b>flash the ESP32</b> from the PC (README, Setup 1), then the 3 jumper wires: module 3.3V → ESP32 3V3, GND → GND, RX → G4. G21 stays empty.</p>` },
+ ]},
+ { id:'checks', name:'6. Project checks 1–13', steps:[
   { t:'Check 1: module labels and the TX wire', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'beeps',
     scene:{k:'two', a:'module TX pin', b:'chip leg 1 (dot)', note:'then RX pin ↔ chip leg 4; after soldering: 3.3V ↔ TX'}, html:`
     <ul>

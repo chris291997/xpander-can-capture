@@ -34,6 +34,7 @@ Tick them off in the [Order checklist](#order-checklist).
    wire on the back from **TX to 3.3V**, and **pull the yellow jumper off**
    ([Termination](#termination-the-120-ω-jumper)). Multimeter: 3.3V to TX beeps; CANH to CANL reads about 120 Ω with the
    jumper on and no longer 120 Ω with it off.
+   Step by step with drawings: [multimeter page, "Prepare the CAN module" tab](docs/multimeter.html#canmod).
    New to the multimeter? See the [Multimeter guide](#multimeter-guide) (checks 1–2).
 2. **Flash the ESP32** from the PC with Arduino IDE ([Setup 1](#1-flash-the-esp32-once-from-the-pc)).
    The Serial Monitor shows `ready` and a status line every second.

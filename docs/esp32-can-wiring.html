@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESP32 ↔ CAN module wiring (your boards)</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --ink:#1b1f24; --muted:#5c6670; --line:#d9dee3; }
+  body.dark { --bg:#12161b; --panel:#1b2128; --ink:#e7ebef; --muted:#9aa5b1; --line:#2c3540; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; gap:16px; padding:14px 22px; border-bottom:1px solid var(--line); background:var(--panel); }
+  header h1 { font-size:19px; margin:0; flex:1; }
+  header a { color:inherit; }
+  button { font:inherit; padding:6px 12px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--ink); cursor:pointer; }
+  main { display:grid; grid-template-columns:minmax(0, 1.55fr) minmax(320px, 1fr); gap:20px; padding:20px; }
+  @media (max-width: 1100px) { main { grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; }
+  svg { width:100%; height:auto; display:block; }
+  table { border-collapse:collapse; width:100%; margin:8px 0 14px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:13px; color:var(--muted); }
+  .sw { display:inline-block; width:22px; height:8px; border-radius:4px; vertical-align:middle; margin-right:6px; }
+  .warn { background:#fff4e6; border:1px solid #f5c48a; border-radius:8px; padding:10px 12px; color:#7a4100; }
+  body.dark .warn { background:#2b2116; border-color:#6b4a1f; color:#ffd8a8; }
+  .ok { color:#2b8a3e; font-weight:600; }
+  body.dark .ok { color:#69db7c; }
+  .bad { color:#c92a2a; font-weight:600; }
+  body.dark .bad { color:#ff8787; }
+  #missing { display:none; }
+  ol li, ul li { margin:4px 0; }
+  code { background:rgba(127,127,127,.15); padding:1px 5px; border-radius:4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ESP32 ↔ CAN module: wiring on your two boards</h1>
+  <a href="capture-diagram.html">Capture diagram</a>
+  <a href="multimeter.html#canmod">Prepare the module</a>
+  <button id="theme">Dark mode</button>
+</header>
+<main>
+  <section class="card">
+    <p id="missing" class="warn">The board photos aren't here (they're kept out of git, so they only show on the PC where they were saved: <code>docs/parts/</code>). The wires and labels below still show where everything goes.</p>
+    <svg id="dia" viewBox="0 0 2130 1420" role="img" aria-label="Wiring between the CAN module and the ESP32"></svg>
+  </section>
+  <section class="card">
+    <h2 style="margin-top:0">3 jumper wires, that's all</h2>
+    <p>Female-to-female Dupont wires. <b>ESP32 unplugged from USB while you wire.</b></p>
+    <table>
+      <tr><th>Wire</th><th>CAN module pin</th><th>ESP32 pin</th><th>Where on the ESP32</th></tr>
+      <tr><td><span class="sw" style="background:#e03131"></span>1</td><td><b>3.3V</b></td><td><b>3V3</b></td><td>Left column, <b>1st pin from the top</b> (next to EN)</td></tr>
+      <tr><td><span class="sw" style="background:#212529;outline:2px solid #adb5bd"></span>2</td><td><b>GND</b></td><td><b>GND</b></td><td>Right column, <b>1st pin from the top</b> (next to G23)</td></tr>
+      <tr><td><span class="sw" style="background:#f59f00"></span>3</td><td><b>RX</b></td><td><b>G4</b></td><td>Right column, <b>13th from the top</b>, between G16 and G0</td></tr>
+    </table>
+    <h3>Leave these alone</h3>
+    <ul>
+      <li><b>Module TX:</b> no jumper. It's already joined to 3.3V by your wire on the back.</li>
+      <li><b>ESP32 G21</b> (right column, 6th from the top): <b>empty</b>. The firmware uses it as a dummy TX pin.</li>
+      <li><b>ESP32 TXD / RXD</b> (right column, 4th and 5th): <b>empty</b>. They're the USB serial line, not CAN. Easy to mix up with the module's TX/RX.</li>
+      <li><b>Screw terminal (CANH / CANL):</b> <b>empty</b> until the car. Then OBD pin 6 → CANH, pin 14 → CANL.</li>
+      <li><b>Yellow jumper:</b> stays <b>off</b> (it shorts CANH to CANL on this board). The "121" resistor is already removed.</li>
+    </ul>
+    <h3>Later, in the car (one more wire)</h3>
+    <p>OBD <b>pin 5</b> (signal ground, light blue) → a <b>second</b> ESP32 GND: the one in the <b>left column, 14th from the top</b> (between G12 and G13). Marked with a dashed circle.</p>
+    <h3>Check before plugging in</h3>
+    <ol>
+      <li>Count the pins again on the ESP32: 3V3 is the <b>top-left</b>, GND the <b>top-right</b>, G4 is <b>labelled G4</b>.</li>
+      <li>No wire on 5V (bottom-left). <span class="bad">5 V on the module's 3.3V pin would overload it.</span></li>
+      <li>Plug the ESP32 into the PC or the Pi. Serial Monitor at 921600: <span class="ok">state=RUNNING, buserr=0</span>.</li>
+    </ol>
+  </section>
+</main>
+<script>
+// Photo pixel positions (both photos 960 × 1280), placed at CAN (60,70) and ESP32 (1110,70).
+const CAN = { x:60, y:70 }, ESP = { x:1110, y:70 };
+const cp = (x, y) => [CAN.x + x, CAN.y + y], ep = (x, y) => [ESP.x + x, ESP.y + y];
+const P = {
+  m33: cp(430, 1085), mgnd: cp(480, 1085), mrx: cp(530, 1085), mtx: cp(578, 1085),
+  canh: cp(435, 560), canl: cp(540, 560), jumper: cp(485, 680), r121: cp(575, 800),
+  e33: ep(207, 237), egndR: ep(700, 237), eg4: ep(700, 830), eg21: ep(700, 484),
+  etxd: ep(700, 385), erxd: ep(700, 434), egndL: ep(207, 880), e5v: ep(207, 1112),
+};
+const pts = a => a.map(p => p.join(',')).join(' ');
+function wire(path, col, under) {
+  return `<polyline points="${pts(path)}" fill="none" stroke="${under}" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+    <polyline points="${pts(path)}" fill="none" stroke="${col}" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/>`;
+}
+function ring(p, col, dashed) {
+  return `<circle cx="${p[0]}" cy="${p[1]}" r="24" fill="none" stroke="#fff" stroke-width="10"/>
+    <circle cx="${p[0]}" cy="${p[1]}" r="24" fill="none" stroke="${col}" stroke-width="6" ${dashed ? 'stroke-dasharray="10 7"' : ''}/>`;
+}
+function tag(x, y, t, col, anchor = 'start', size = 30) {
+  return `<text x="${x}" y="${y}" font-size="${size}" font-weight="800" text-anchor="${anchor}" fill="${col}"
+    stroke="#fff" stroke-width="8" paint-order="stroke" font-family="system-ui, sans-serif">${t}</text>`;
+}
+const RED = '#e03131', BLK = '#212529', YEL = '#f59f00', GRY = '#868e96', BLU = '#1971c2';
+let s = '';
+s += `<rect x="0" y="0" width="2130" height="1420" fill="#e9ecef"/>`;
+s += `<image href="parts/can-mine.png" x="${CAN.x}" y="${CAN.y}" width="960" height="1280"/>`;
+s += `<image href="parts/esp32-mine.png" x="${ESP.x}" y="${ESP.y}" width="960" height="1280"/>`;
+s += tag(CAN.x + 20, CAN.y + 50, 'CAN module (SN65HVD230 / VP230)', BLU, 'start', 34);
+s += tag(ESP.x + 940, ESP.y + 50, 'ESP32 38-pin', BLU, 'end', 34);
+// wires: 3.3V goes round the top so nothing crosses
+s += wire([P.m33, [P.m33[0], 1395], [30, 1395], [30, 30], [1270, 30], [1270, P.e33[1]], P.e33], RED, '#fff');
+s += wire([P.mgnd, [P.mgnd[0], 1380], [2105, 1380], [2105, P.egndR[1]], P.egndR], BLK, '#adb5bd');
+s += wire([P.mrx, [P.mrx[0], 1362], [1880, 1362], [1880, P.eg4[1]], P.eg4], YEL, '#fff');
+// pin rings
+s += ring(P.m33, RED) + ring(P.mgnd, BLK) + ring(P.mrx, YEL) + ring(P.mtx, GRY, true);
+s += ring(P.e33, RED) + ring(P.egndR, BLK) + ring(P.eg4, YEL);
+s += ring(P.eg21, GRY, true) + ring(P.egndL, GRY, true);
+// labels: module
+s += tag(P.mtx[0] + 34, P.mtx[1] - 40, 'TX: no wire', '#495057');
+s += tag(P.mtx[0] + 34, P.mtx[1] - 8, '(joined to 3.3V', '#495057', 'start', 24) + tag(P.mtx[0] + 34, P.mtx[1] + 20, 'on the back)', '#495057', 'start', 24);
+s += tag(P.m33[0] - 34, P.m33[1] - 40, '① 3.3V', RED, 'end') + tag(P.mrx[0], P.mrx[1] + 70, '③ RX', '#b36b00', 'middle');
+s += tag(P.mgnd[0], P.mgnd[1] - 44, '② GND', BLK, 'middle');
+s += tag(P.canl[0] + 70, P.canl[1] - 10, 'CANH / CANL:', '#495057') + tag(P.canl[0] + 70, P.canl[1] + 24, 'empty until the car', '#495057', 'start', 24);
+s += tag(P.jumper[0] + 90, P.jumper[1] + 10, 'jumper OFF', '#c92a2a');
+s += `<line x1="${P.r121[0] - 22}" y1="${P.r121[1] - 22}" x2="${P.r121[0] + 22}" y2="${P.r121[1] + 22}" stroke="#c92a2a" stroke-width="7"/>
+      <line x1="${P.r121[0] + 22}" y1="${P.r121[1] - 22}" x2="${P.r121[0] - 22}" y2="${P.r121[1] + 22}" stroke="#c92a2a" stroke-width="7"/>`;
+s += tag(P.r121[0] + 40, P.r121[1] + 10, '"121" removed', '#c92a2a', 'start', 26);
+// labels: ESP32
+s += tag(P.e33[0] + 40, P.e33[1] + 60, '① 3V3', RED);
+s += tag(P.egndR[0] - 40, P.egndR[1] + 60, '② GND', BLK, 'end');
+s += tag(P.eg4[0] - 40, P.eg4[1] + 10, '③ G4', '#b36b00', 'end');
+s += tag(P.eg21[0] - 40, P.eg21[1] + 10, 'G21: empty', '#495057', 'end', 26);
+s += tag(P.egndL[0] + 40, P.egndL[1] + 10, 'spare GND: OBD pin 5 later', '#495057', 'start', 24);
+s += tag(P.e5v[0] + 40, P.e5v[1] + 10, '5V: never', '#c92a2a', 'start', 24);
+document.getElementById('dia').innerHTML = s;
+// photo missing? (e.g. on GitHub Pages)
+const probe = new Image();
+probe.onerror = () => { document.getElementById('missing').style.display = 'block'; };
+probe.src = 'parts/esp32-mine.png';
+// theme shared with the other pages
+const tb = document.getElementById('theme');
+function applyTheme(t) { document.body.classList.toggle('dark', t === 'dark'); tb.textContent = t === 'dark' ? 'Light mode' : 'Dark mode'; }
+applyTheme(localStorage.getItem('diagramTheme') || 'light');
+tb.onclick = () => { const t = document.body.classList.contains('dark') ? 'light' : 'dark'; localStorage.setItem('diagramTheme', t); applyTheme(t); };
+</script>
+</body>
+</html>

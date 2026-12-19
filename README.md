@@ -261,6 +261,9 @@ first closes the current clip and unmounts the SSD, then shuts down, all within 
 **Multimeter:** `docs/multimeter.html`: how to use the ANENG SZ304, a home test of the HW-688, and
 the dial setting for every check.
 
+**ESP32 ↔ CAN module:** `docs/esp32-can-wiring.html`: the 3 jumper wires drawn on photos of the
+actual boards (the photos stay on the PC in `docs/parts/`, which is git-ignored).
+
 **Power box:** `docs/power-box.html`: what goes inside the box (Box X5, 148 × 96 × 52 mm) and what
 stays outside, with every wire, a top view to scale, the holes (H1–H5) and a checklist before closing the lid.
 

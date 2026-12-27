@@ -25,11 +25,13 @@ GROUPS = [
             ("Idle", "rpm:idle"), ("1500", "rpm:1500"), ("2000", "rpm:2000"),
             ("2500", "rpm:2500"), ("3000", "rpm:3000"),
         ]),
-        ("Coolant temperature (start on a cold engine, let it idle)", "Tap how many bars the temperature gauge shows: at the start, then each time a bar is added.", [
-            (f"{n} bar" + ("s" if n != 1 else ""), f"temp:{n}bars") for n in range(0, 9)
+        ("Coolant temperature: the C–H bar (start on a cold engine, let it idle)", "Tap how full the bar looks: at the start, then each time it grows.", [
+            ("Empty (at C)", "temp:empty"), ("1/4", "temp:quarter"), ("1/2", "temp:half"),
+            ("3/4", "temp:3quarter"), ("Full (at H)", "temp:full"),
         ]),
-        ("Fuel gauge", "Tap how many bars the fuel gauge shows now. At the fuel station: tap before and after refuelling (ignition ON).", [
-            (f"{n} bar" + ("s" if n != 1 else ""), f"fuel:{n}bars") for n in range(0, 9)
+        ("Fuel: the E–F bar", "Tap how full the bar looks now. At the fuel station: tap before and after refuelling (ignition ON).", [
+            ("Empty (at E)", "fuel:empty"), ("1/4", "fuel:quarter"), ("1/2", "fuel:half"),
+            ("3/4", "fuel:3quarter"), ("Full (at F)", "fuel:full"),
         ]),
     ]),
     ("DRIVING", "Only the passenger taps. Driver: eyes on the road.", [
@@ -41,6 +43,7 @@ GROUPS = [
         ("Accelerator", "Pressing = foot on the gas. Coasting = foot off the gas and off the brake.", [
             ("Pressing gas", "drive:accel"), ("Coasting", "drive:coast"),
         ]),
+        ("Average km/L (centre display)", "Type it in the box at the bottom when it changes, e.g. kml:16.2", []),
     ]),
 ]
 

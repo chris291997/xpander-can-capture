@@ -920,6 +920,22 @@ Expect `ESP32 on /dev/ttyUSB0` and status lines. "No CAN frames" is normal at th
 
 ## Capture session in the car (about 30 minutes)
 
+> **Update: the OBD port is silent.** In the car, OBD pins 6/14 read a steady 2.5 V and
+> `capture.py --check` saw 0 frames and 0 errors at 500 and 250 kbps. On Mitsubishis the OBD port
+> is a separate *diagnosis-only* CAN line behind the ETACS gateway: it only answers scan-tool
+> requests and never carries the body traffic. A live **body CAN pair** was found behind the dash
+> instead (ignition ON: CAN-H about 2.78 V, CAN-L about 2.21 V). Capture there:
+>
+> - Wiring: [capture diagram, "Body CAN behind the dash"](docs/capture-diagram.html#s4) and the
+>   [ESP32 photo page](docs/esp32-can-wiring.html#body). Needles back-probed into the two wires
+>   (nothing cut) → CANH / CANL screws; a chassis bolt → ESP32 GND (left column, 14th); the Pi on
+>   the power bank. No OBD plug.
+> - Body networks often run below 500 kbps, so firmware 2 adds 83.3 and 100 kbps. Reflash
+>   `can_sniffer.ino`, then in the car run `python3 capture.py --scan` to find the speed, and
+>   `python3 capture.py --kbps <speed>` for the guided session.
+>
+> The OBD steps below are kept for reference.
+
 1. Park. All doors closed, lights off.
 2. **Ignition OFF.** With the cable **unplugged**: check pins 4, 5, 6, 14, 16 with the multimeter,
    then wire it up (fuse in the red wire). Keep the red wire and the HW-688 away from the CAN

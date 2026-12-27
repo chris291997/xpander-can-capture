@@ -10,31 +10,37 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-# (section title, hint, [(button text, label), ...])
-SECTIONS = [
-    ("Lights (parked, engine running)", "Headlights ON and left on, then toggle only the high beam.", [
-        ("Headlights ON", "headlights:on"), ("Headlights OFF", "headlights:off"),
-        ("High beam ON", "high_beam:on"), ("High beam OFF", "high_beam:off"),
-        ("Flash ON", "flash:on"), ("Flash OFF", "flash:off"),
+# (part title, part intro, [(section title, hint, [(button text, label), ...]), ...])
+GROUPS = [
+    ("PARKED", "Car in P, handbrake ON. Do the action first, then tap its button.", [
+        ("Lights (engine running)", "Headlights ON and leave them on, then switch only the high beam on and off.", [
+            ("Headlights ON", "headlights:on"), ("Headlights OFF", "headlights:off"),
+            ("High beam ON", "high_beam:on"), ("High beam OFF", "high_beam:off"),
+            ("Flash ON", "flash:on"), ("Flash OFF", "flash:off"),
+        ]),
+        ("Brake pedal (ignition ON is enough)", "Press the pedal and hold it, tap Pressed. Let go, tap Released. Repeat 3 times.", [
+            ("Brake pressed", "brake:on"), ("Brake released", "brake:off"),
+        ]),
+        ("RPM (engine running)", "Hold the rev counter at each speed for about 5 seconds, then tap.", [
+            ("Idle", "rpm:idle"), ("1500", "rpm:1500"), ("2000", "rpm:2000"),
+            ("2500", "rpm:2500"), ("3000", "rpm:3000"),
+        ]),
+        ("Coolant temperature (start on a cold engine, let it idle)", "Cold: needle at the bottom. Rising: it starts to move. Middle: where it normally sits.", [
+            ("Cold (bottom)", "temp:cold"), ("Rising", "temp:rising"), ("Middle (warm)", "temp:middle"),
+        ]),
     ]),
-    ("RPM (parked, in P)", "Hold each speed about 5 s, then tap.", [
-        ("Idle", "rpm:idle"), ("1500", "rpm:1500"), ("2000", "rpm:2000"),
-        ("2500", "rpm:2500"), ("3000", "rpm:3000"),
+    ("DRIVING", "Only the passenger taps. Driver: eyes on the road.", [
+        ("Speed", "Tap the speedometer reading when the speed is steady for a few seconds.", [
+            ("0", "speed:0"), ("10", "speed:10"), ("20", "speed:20"), ("30", "speed:30"),
+            ("40", "speed:40"), ("50", "speed:50"), ("60", "speed:60"), ("70", "speed:70"),
+            ("80", "speed:80"), ("90", "speed:90"), ("100", "speed:100"),
+        ]),
+        ("Accelerator", "Pressing = foot on the gas. Coasting = foot off the gas and off the brake.", [
+            ("Pressing gas", "drive:accel"), ("Coasting", "drive:coast"),
+        ]),
     ]),
-    ("Coolant temperature (start on a cold engine)", "Cold: needle at the bottom. Rising: it starts to move. Middle: where it normally sits.", [
-        ("Cold (bottom)", "temp:cold"), ("Rising", "temp:rising"), ("Middle (warm)", "temp:middle"),
-    ]),
-    ("Speed (passenger taps, when the speed is steady)", "Driver: eyes on the road.", [
-        ("0", "speed:0"), ("10", "speed:10"), ("20", "speed:20"), ("30", "speed:30"),
-        ("40", "speed:40"), ("50", "speed:50"), ("60", "speed:60"), ("70", "speed:70"),
-        ("80", "speed:80"), ("90", "speed:90"), ("100", "speed:100"),
-    ]),
-    ("Driving events", "", [
-        ("Brake ON", "brake:on"), ("Brake OFF", "brake:off"),
-        ("Accelerating", "drive:accel"), ("Coasting", "drive:coast"),
-    ]),
-    ("Fuel", "Before and after refuelling, ignition ON.", [
-        ("Before refuel", "fuel:before"), ("After refuel", "fuel:after"),
+    ("AT THE FUEL STATION", "Ignition ON for a minute before and after refuelling.", [
+        ("Fuel", "", [("Before refuel", "fuel:before"), ("After refuel", "fuel:after")]),
     ]),
 ]
 
@@ -49,10 +55,12 @@ def clean_label(text):
 
 def page_html():
     parts = []
-    for title, hint, buttons in SECTIONS:
-        btns = "".join(f'<button data-l="{label}">{text}</button>' for text, label in buttons)
-        hint_html = f"<p>{hint}</p>" if hint else ""
-        parts.append(f"<section><h2>{title}</h2>{hint_html}<div class=g>{btns}</div></section>")
+    for group, intro, sections in GROUPS:
+        parts.append(f"<div class=grp><h1>{group}</h1><p>{intro}</p></div>")
+        for title, hint, buttons in sections:
+            btns = "".join(f'<button data-l="{label}">{text}</button>' for text, label in buttons)
+            hint_html = f"<p>{hint}</p>" if hint else ""
+            parts.append(f"<section><h2>{title}</h2>{hint_html}<div class=g>{btns}</div></section>")
     return PAGE.replace("{{SECTIONS}}", "".join(parts))
 
 
@@ -63,6 +71,8 @@ PAGE = """<!DOCTYPE html><html><head><meta charset=utf-8>
 body{margin:0;background:#111;color:#eee;font:16px system-ui,sans-serif}
 header{position:sticky;top:0;background:#1f2933;padding:10px 12px;border-bottom:1px solid #333}
 #st{font-size:13px;color:#9fb3c8}#last{font-weight:700;margin-top:4px;color:#7ee787;min-height:20px}
+.grp{margin:18px 0 0;padding:10px 12px;background:#0b3d2e;border-top:2px solid #2ea043;border-bottom:2px solid #2ea043}
+.grp h1{font-size:18px;margin:0;letter-spacing:.06em;color:#7ee787}.grp p{margin:2px 0 0;color:#cfe9d8}
 section{padding:8px 12px}h2{font-size:15px;margin:10px 0 2px;color:#ffd166}p{margin:0 0 6px;font-size:13px;color:#aaa}
 .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
 button{font:inherit;font-weight:700;padding:16px 6px;border-radius:10px;border:1px solid #3b4b5b;background:#24323f;color:#fff}

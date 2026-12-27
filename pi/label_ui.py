@@ -6,6 +6,7 @@ Standard library only.
 """
 import json
 import re
+import subprocess
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -82,8 +83,14 @@ PAGE = """<!DOCTYPE html><html><head><meta charset=utf-8>
 *{box-sizing:border-box}
 body{margin:0;background:#0d1117;color:#e6edf3;font:16px system-ui,sans-serif}
 header{position:sticky;top:0;z-index:2;background:#161b22;border-bottom:1px solid #30363d}
-.top{padding:8px 12px 6px}#st{font-size:12px;color:#8b949e}
-#last{font-weight:700;font-size:15px;margin-top:2px;color:#7ee787;min-height:20px}
+.top{padding:8px 12px 6px}.trow{display:flex;align-items:center;gap:10px}
+#temp{flex:0 0 auto;font-size:15px;font-weight:800;padding:5px 11px;border-radius:999px;background:#21262d;color:#8b949e}
+#last{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+footer{position:fixed;left:0;right:0;bottom:0;z-index:2;background:#161b22;border-top:1px solid #30363d;padding:6px 12px}
+#st{font-size:12px;color:#8b949e}body{padding-bottom:64px}
+#temp.ok{background:#0f3d24;color:#7ee787}#temp.warm{background:#4a3500;color:#ffd166}#temp.hot{background:#5c1414;color:#ff8c8c}
+#tnote{font-size:12px;color:#ff8c8c}
+#last{font-weight:700;font-size:15px;color:#7ee787;min-height:20px}
 nav{display:flex;gap:6px;overflow-x:auto;padding:0 10px 10px;scrollbar-width:none}nav::-webkit-scrollbar{display:none}
 .tab{flex:0 0 auto;font:inherit;font-size:14px;font-weight:700;padding:9px 13px;border-radius:999px;border:2px solid #30363d;background:#21262d;color:#c9d1d9}
 .tab.parked{border-color:#238636}.tab.driving{border-color:#bb6b00}
@@ -99,8 +106,9 @@ h2{font-size:19px;margin:8px 0 4px}.how{margin:0 0 12px;font-size:14px;line-heig
 .go{font:inherit;font-weight:700;padding:0 18px;border-radius:12px;border:1px solid #1f6feb;background:#1f6feb;color:#fff}
 #stop{font:inherit;font-weight:700;width:100%;min-height:60px;margin-top:28px;border-radius:12px;border:1px solid #da3633;background:#6e1b1b;color:#fff}
 </style></head><body>
-<header><div class=top><div id=st>connecting...</div><div id=last></div></div><nav>{{TABS}}</nav></header>
+<header><div class=top><div class=trow><span id=temp title="Pi CPU temperature">Pi --</span><div id=last></div></div><div id=tnote></div></div><nav>{{TABS}}</nav></header>
 {{PANES}}
+<footer><div id=st>connecting...</div></footer>
 <script>
 const $=q=>document.querySelector(q), $$=q=>document.querySelectorAll(q);
 function show(i){$$('.tab').forEach(t=>t.classList.toggle('on',t.dataset.t==i));$$('.pane').forEach(p=>p.classList.toggle('on',p.dataset.p==i));
@@ -119,14 +127,49 @@ $$('.go').forEach(g=>g.onclick=()=>{const i=g.previousElementSibling;if(i.value)
 const stop=$('#stop');if(stop)stop.onclick=async()=>{if(!confirm('Stop and save the recording?'))return;
   await fetch('/stop',{method:'POST'});$('#st').textContent='Stopped. The log is saved on the Pi.';clearInterval(t);};
 async function poll(){try{const j=await (await fetch('/status')).json();
-  $('#st').textContent=j.status+'  |  '+j.marks+' marks';}catch(e){$('#st').textContent='Pi not reachable';}}
+  $('#st').textContent=j.status+'  |  '+j.marks+' marks';
+  const pi=j.pi||{},tc=pi.temp,el=$('#temp'),th=pi.throttled;
+  el.textContent=tc==null?'Pi --':('Pi '+tc.toFixed(0)+'\u00b0C');
+  el.className=tc==null?'':(tc>=80?'hot':tc>=70?'warm':'ok');
+  $('#tnote').textContent=th&&th.now?'Pi is slowing down from heat or low power right now':
+    th&&th.under_voltage?'Low power supply voltage seen: use a stronger 5 V supply':
+    th&&th.since_boot?'Pi got too hot earlier (since it started)':(tc>=80?'Too hot: give the Pi air or shade':'');
+  }catch(e){$('#st').textContent='Pi not reachable';}}
 const t=setInterval(poll,1000);poll();
 </script></body></html>"""
+
+
+THERMAL = "/sys/class/thermal/thermal_zone0/temp"
+
+
+def pi_health(thermal=THERMAL):
+    """CPU temperature in C (None off a Pi) and whether it has throttled since boot."""
+    temp = None
+    try:
+        with open(thermal) as f:
+            temp = round(int(f.read().strip()) / 1000, 1)
+    except (OSError, ValueError):
+        pass
+    throttled = None
+    try:
+        out = subprocess.run(["vcgencmd", "get_throttled"], capture_output=True, text=True, timeout=2).stdout
+        bits = int(out.strip().split("=")[1], 16)
+        # 0x8 soft temp limit now, 0x2 throttled now, 0x80000 / 0x20000 / 0x40000 since boot
+        throttled = {"now": bool(bits & 0xE), "since_boot": bool(bits & 0xE0000), "under_voltage": bool(bits & 0x10001)}
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        pass
+    return {"temp": temp, "throttled": throttled}
 
 
 def make_server(rec, port, stop_event):
     """rec needs .mark(label) and .status(); stop_event is set by the Stop button."""
     marks = {"n": 0}
+    health = {"at": 0.0, "v": {"temp": None, "throttled": None}}
+
+    def cached_health():
+        if time.monotonic() - health["at"] > 3:  # vcgencmd is cheap, but no need every second
+            health["v"], health["at"] = pi_health(), time.monotonic()
+        return health["v"]
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -145,7 +188,7 @@ def make_server(rec, port, stop_event):
             if self.path == "/":
                 self._send(200, page_html(), "text/html; charset=utf-8")
             elif self.path == "/status":
-                self._send(200, json.dumps({"status": rec.status(), "marks": marks["n"]}))
+                self._send(200, json.dumps({"status": rec.status(), "marks": marks["n"], "pi": cached_health()}))
             else:
                 self._send(404, "{}")
 

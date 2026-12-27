@@ -28,6 +28,14 @@ class LabelUi(unittest.TestCase):
         self.assertEqual(label_ui.clean_label("a<b>c;rm"), "abcrm")
         self.assertEqual(label_ui.clean_label("::"), "")
 
+    def test_pi_health_reads_temperature(self):
+        import tempfile, os
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "temp")
+            open(p, "w").write("67250\n")
+            self.assertEqual(label_ui.pi_health(p)["temp"], 67.2)
+            self.assertIsNone(label_ui.pi_health(os.path.join(d, "missing"))["temp"])
+
     def test_buttons_mark_and_stop(self):
         rec, stop = FakeRec(), threading.Event()
         server = label_ui.make_server(rec, 0, stop)
@@ -41,6 +49,7 @@ class LabelUi(unittest.TestCase):
             self.assertEqual(r, {"ok": True, "label": "speed:40"})
             st = json.loads(urllib.request.urlopen(base + "/status").read())
             self.assertEqual(st["marks"], 1)
+            self.assertIn("temp", st["pi"])
             urllib.request.urlopen(urllib.request.Request(base + "/stop", data=b""))
             self.assertTrue(stop.is_set())
             self.assertEqual(rec.marks, ["speed:40"])

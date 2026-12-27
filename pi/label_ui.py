@@ -172,6 +172,47 @@ def rename_log(log_dir, name, new_text):
     return new
 
 
+def _git(log_dir, *args, timeout=60):
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")  # never hang waiting for a password
+    r = subprocess.run(["git", "-C", log_dir, *args], capture_output=True, text=True, timeout=timeout, env=env)
+    return r.returncode, (r.stdout + r.stderr).strip()
+
+
+def push_logs(log_dir, current=None):
+    """Commit every new, renamed or deleted log in log_dir and push it.
+    The recording still running is left out. Returns {"ok", "added", "deleted", "message"}."""
+    try:
+        code, _ = _git(log_dir, "rev-parse", "--is-inside-work-tree")
+        if code:
+            return {"ok": False, "message": "the logs folder is not a git repo"}
+        _git(log_dir, "add", "-A", "--", "*.log", "*.log.gz")
+        if current:
+            _git(log_dir, "reset", "-q", "--", os.path.basename(current))
+        _, staged = _git(log_dir, "diff", "--cached", "--name-status")
+        rows = [l.split("\t") for l in staged.splitlines() if l.strip()]
+        added = sum(1 for r in rows if r[0][0] in "AMR")
+        deleted = sum(1 for r in rows if r[0][0] == "D")
+        if rows:
+            msg = f"Logs from the Pi: {added} new or changed, {deleted} deleted"
+            code, out = _git(log_dir, "commit", "-q", "-m", msg)
+            if code:
+                return {"ok": False, "message": "commit failed: " + out[-300:]}
+        code, out = _git(log_dir, "pull", "-q", "--rebase", timeout=120)  # e.g. FINDINGS.md pushed from the PC
+        if code:
+            _git(log_dir, "rebase", "--abort")
+            return {"ok": False, "message": "could not pull first: " + out[-300:]}
+        code, out = _git(log_dir, "push", "-q", timeout=180)
+        if code:
+            return {"ok": False, "message": "push failed (internet? gh login?): " + out[-300:]}
+        note = "" if rows else "No log changes; "
+        return {"ok": True, "added": added, "deleted": deleted,
+                "message": note + f"pushed: {added} new or changed, {deleted} deleted"}
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "message": "git took too long (no internet?)"}
+    except OSError as e:
+        return {"ok": False, "message": str(e)}
+
+
 def delete_log(log_dir, name, current=None):
     p = _checked(log_dir, name)
     if current and os.path.abspath(p) == os.path.abspath(current):
@@ -201,7 +242,7 @@ def page_html():
         stop = '<button id=stop>Stop and save the recording</button>' if name == "Other" else ""
         if name == "Logs":
             own = ('<div id=cur></div><div class=row><input id=nm placeholder="e.g. night lights" autocapitalize=off>'
-                   '<button class=go id=nmgo>Name it</button></div><div id=logs class=logs>loading...</div>')
+                   '<button class=go id=nmgo>Name it</button></div><button id=push>Push to GitHub</button><div id=pushmsg></div><div id=logs class=logs>loading...</div>')
         tag = {"parked": "PARKED", "driving": "DRIVING", "other": ""}[kind]
         badge = f'<span class="badge {kind}">{tag}</span>' if tag else ""
         rpt = f'<p class=rep><b>Repeat:</b> {REPEAT[name]}</p>' if name in REPEAT else ""
@@ -234,6 +275,8 @@ nav{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:0 8px 8px}
 .badge.parked{background:#0f3d24;color:#7ee787}.badge.driving{background:#4a2a00;color:#ffb757}
 h2{font-size:19px;margin:8px 0 4px}.how{margin:0 0 12px;font-size:14px;line-height:1.4;color:#9da7b3}
 .rep{margin:-4px 0 12px;padding:8px 10px;border-radius:10px;background:#3a2e05;border:1px solid #6b5408;color:#ffe08a;font-size:14px;line-height:1.35}
+#push{font:inherit;font-weight:700;width:100%;min-height:54px;margin-top:14px;border-radius:12px;border:1px solid #2ea043;background:#1a4d2a;color:#fff}
+#push:disabled{opacity:.6}#pushmsg{margin-top:8px;font-size:14px;min-height:18px}#pushmsg.ok{color:#7ee787}#pushmsg.err{color:#ff8c8c}
 .logs{margin-top:16px;display:flex;flex-direction:column;gap:8px}
 .lg{padding:10px;border-radius:12px;background:#161b22;border:1px solid #30363d}.lg.cur{border-color:#2ea043}
 .lg .nm{font-weight:700;word-break:break-all}.lg .meta{font-size:12px;color:#8b949e;margin:2px 0 8px}
@@ -277,6 +320,12 @@ async function loadLogs(){const box=$('#logs');if(!box)return;
 const nmgo=$('#nmgo');if(nmgo)nmgo.onclick=async()=>{const i=$('#nm');const j=await (await fetch('/logs')).json();
   const c=j.logs.find(l=>l.current);if(!c)return;const r=await post('/logs/rename',{name:c.name,to:i.value});
   if(!r.ok)alert(r.error);else i.value='';loadLogs();};
+const pushb=$('#push');if(pushb)pushb.onclick=async()=>{
+  if(!confirm('Push to GitHub? New logs are uploaded and deleted logs are removed from the repo. The recording still running is left out.'))return;
+  const m=$('#pushmsg');pushb.disabled=true;pushb.textContent='Pushing...';m.className='';m.textContent='';
+  try{const r=await (await fetch('/logs/push',{method:'POST'})).json();m.className=r.ok?'ok':'err';m.textContent=(r.ok?'\u2713 ':'\u2717 ')+r.message;}
+  catch(e){m.className='err';m.textContent='\u2717 no answer from the Pi';}
+  pushb.disabled=false;pushb.textContent='Push to GitHub';loadLogs();};
 if($('.tab.on')&&$('.tab.on').textContent==='Logs')loadLogs();
 show(localStorage.getItem('tab')||0);
 async function mark(l,btn){
@@ -378,6 +427,13 @@ def make_server(rec, port, stop_event, log_dir=None):
                 counts[label] = counts.get(label, 0) + 1
                 print(f"  {time.strftime('%H:%M:%S')} marked {label}   ({rec.status()})", flush=True)
                 self._send(200, json.dumps({"ok": True, "label": label}))
+            elif self.path == "/logs/push":
+                if not log_dir:
+                    self._send(400, json.dumps({"ok": False, "message": "no log folder"}))
+                else:
+                    r = push_logs(log_dir, getattr(rec, "path", None))
+                    print(f"  {time.strftime('%H:%M:%S')} push: {r['message']}", flush=True)
+                    self._send(200 if r["ok"] else 400, json.dumps(r))
             elif self.path in ("/logs/rename", "/logs/delete"):
                 try:
                     req = json.loads(body or "{}")

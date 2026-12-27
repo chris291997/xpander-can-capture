@@ -62,13 +62,14 @@ class LogsTab(unittest.TestCase):
             self.assertTrue(j["logs"][0]["current"])
             self.assertFalse(post("/logs/delete", {"name": "capture-20261228-090000.log.gz"})["ok"])
             r = post("/logs/rename", {"name": "capture-20261228-090000.log.gz", "to": "wipers"})
-            self.assertEqual(r["name"], "capture-20261228-090000-wipers.log.gz")
-            self.assertEqual(os.path.basename(rec.path), r["name"])  # recorder follows the rename
+            self.assertFalse(r["ok"])  # no renaming while it is still recording
             self.assertTrue(post("/logs/delete", {"name": "capture-20261227-171201.log"})["ok"])
             self.assertIn("stop the recording first", post("/logs/push", {})["message"])
             urllib.request.urlopen(urllib.request.Request(base + "/rec/stop", data=b""))
             j = json.loads(urllib.request.urlopen(base + "/logs").read())
             self.assertIsNone(j["current"])  # stopped: nothing is "recording now" any more
+            r = post("/logs/rename", {"name": "capture-20261228-090000.log.gz", "to": "wipers"})
+            self.assertEqual(r["name"], "capture-20261228-090000-wipers.log.gz")  # fine once stopped
             self.assertEqual(sorted(os.listdir(self.d)), ["capture-20261228-090000-wipers.log.gz", "notes.txt"])
         finally:
             server.shutdown()

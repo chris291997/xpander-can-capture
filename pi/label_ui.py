@@ -92,7 +92,7 @@ TABS = [
     ("km/L", "driving", "Average km/L · passenger types",
      "Reset the AVG before the drive if you can. Type the AVG from the centre display each time it changes, e.g. kml:12.4", [], True),
     ("Logs", "other", "Recordings on the Pi",
-     "Name this recording, or rename and delete saved ones. Names keep their date and time at the front.", [], False),
+     "Start and stop recordings, then rename, delete or push the saved ones. Names keep their date and time at the front.", [], False),
     ("Other", "other", "Your own label, and finish",
      "Type group:state, e.g. kml:16.2 or wipers:on. Stop the recording on the Logs tab.", [], True),
 ]
@@ -241,8 +241,7 @@ def page_html():
                '<button class=go>Mark</button></div>') if box else ""
         stop = ""
         if name == "Logs":
-            own = ('<div id=recbox><div id=cur></div><button id=recbtn></button></div><div class=row><input id=nm placeholder="e.g. night lights" autocapitalize=off>'
-                   '<button class=go id=nmgo>Name it</button></div><button id=push disabled>Push to GitHub</button><div id=pushmsg></div><div id=logs class=logs>loading...</div>')
+            own = ('<div id=recbox><div id=cur></div><button id=recbtn></button></div><button id=push disabled>Push to GitHub</button><div id=pushmsg></div><div id=logs class=logs>loading...</div>')
         tag = {"parked": "PARKED", "driving": "DRIVING", "other": ""}[kind]
         badge = f'<span class="badge {kind}">{tag}</span>' if tag else ""
         rpt = f'<p class=rep><b>Repeat:</b> {REPEAT[name]}</p>' if name in REPEAT else ""
@@ -310,21 +309,17 @@ async function post(u,o){const r=await fetch(u,{method:'POST',body:JSON.stringif
 async function loadLogs(){const box=$('#logs');if(!box)return;
   try{const j=await (await fetch('/logs')).json();
     $('#cur').innerHTML=j.current?('Recording now: <b>'+j.current+'</b>'):'Not recording. Every log is closed and safe to push. Tap Start recording to begin.';
-    $('#nm').disabled=$('#nmgo').disabled=!j.current;
     box.innerHTML=j.logs.length?'':'No logs yet.';
     j.logs.forEach(l=>{const d=document.createElement('div');d.className='lg'+(l.current?' cur':'');
-      d.innerHTML='<div class=nm></div><div class=meta></div><button class=rn>Rename</button>'+(l.current?'':'<button class=del>Delete</button>');
+      d.innerHTML='<div class=nm></div><div class=meta></div>'+(l.current?'':'<button class=rn>Rename</button><button class=del>Delete</button>');
       d.querySelector('.nm').textContent=l.name;
       d.querySelector('.meta').textContent=kb(l.size)+'  \u00b7  '+new Date(l.mtime*1000).toLocaleString()+(l.current?'  \u00b7  recording now':'');
-      d.querySelector('.rn').onclick=async()=>{const t=prompt('New name (date and time stay at the front):','');if(t===null)return;
+      const rn=d.querySelector('.rn');if(rn)rn.onclick=async()=>{const t=prompt('New name (date and time stay at the front):','');if(t===null)return;
         const r=await post('/logs/rename',{name:l.name,to:t});if(!r.ok)alert(r.error);loadLogs();};
       const del=d.querySelector('.del');if(del)del.onclick=async()=>{if(!confirm('Delete '+l.name+'? This cannot be undone.'))return;
         const r=await post('/logs/delete',{name:l.name});if(!r.ok)alert(r.error);loadLogs();};
       box.appendChild(d);});
   }catch(e){box.textContent='Could not load the list.';}}
-const nmgo=$('#nmgo');if(nmgo)nmgo.onclick=async()=>{const i=$('#nm');const j=await (await fetch('/logs')).json();
-  const c=j.logs.find(l=>l.current);if(!c)return;const r=await post('/logs/rename',{name:c.name,to:i.value});
-  if(!r.ok)alert(r.error);else i.value='';loadLogs();};
 const pushb=$('#push');if(pushb)pushb.onclick=async()=>{
   if(!confirm('Push to GitHub? New logs are uploaded and deleted logs are removed from the repo. The recording still running is left out.'))return;
   const m=$('#pushmsg');pushb.disabled=true;pushb.textContent='Pushing...';m.className='';m.textContent='';
@@ -483,9 +478,9 @@ def make_server(rec, port, log_dir=None, new_path=None):
                         raise ValueError("no log folder")
                     cur = current()
                     if self.path == "/logs/rename":
-                        new = rename_log(log_dir, req.get("name", ""), str(req.get("to", "")))
                         if cur and os.path.basename(cur) == req.get("name"):
-                            rec.path = os.path.join(os.path.dirname(cur), new)
+                            raise ValueError("this recording is still running: stop it first")
+                        new = rename_log(log_dir, req.get("name", ""), str(req.get("to", "")))
                         self._send(200, json.dumps({"ok": True, "name": new}))
                     else:
                         delete_log(log_dir, req.get("name", ""), cur)

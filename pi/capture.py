@@ -8,6 +8,7 @@ mark each time you press Enter.
     python3 capture.py --free          # type your own labels instead
     python3 capture.py --check         # desk test: show what the ESP32 sends
     python3 capture.py --scan          # try 500/250/125/100/83.3 kbps, report which one hears frames
+    python3 capture.py --kbps 500 --web   # label by tapping buttons on the phone (http://<pi-ip>:8080)
 
 Log format (one line each, times in seconds on the Pi's clock):
     F <t> <esp_ms> <ID> <DLC> <DATA>   a CAN frame
@@ -234,12 +235,31 @@ def run_scan(rec):
         print("\nNo frames at any speed. Check ignition ON and the CANH/CANL connections.")
 
 
+def pi_addresses():
+    try:
+        import subprocess
+        out = subprocess.run(["hostname", "-I"], capture_output=True, text=True, timeout=3).stdout
+        return [a for a in out.split() if "." in a]
+    except Exception:
+        return []
+
+
+def run_web(rec, port):
+    import label_ui
+    addrs = pi_addresses() or ["<pi-ip>"]
+    print("\nOpen on the phone (Chrome): " + "  or  ".join(f"http://{a}:{port}" for a in addrs))
+    print("Tap the buttons to mark. 'Stop and save' on the page (or Ctrl+C here) ends the recording.\n")
+    label_ui.run(rec, port)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", help="serial port (default: first /dev/ttyUSB*)")
     ap.add_argument("--kbps", type=int, default=500, choices=[83, 100, 125, 250, 500, 1000],
                     help="bus speed (83 = 83.3 kbps)")
     ap.add_argument("--scan", action="store_true", help="try every speed, nothing saved")
+    ap.add_argument("--web", action="store_true", help="label by tapping buttons on a phone web page")
+    ap.add_argument("--port", type=int, default=8080, help="port for --web (default 8080)")
     ap.add_argument("--free", action="store_true", help="type your own labels")
     ap.add_argument("--check", action="store_true", help="desk test, nothing saved")
     ap.add_argument("--out", default="captures", help="folder for capture logs")
@@ -263,6 +283,8 @@ def main():
             run_scan(rec)
         elif args.check:
             run_check(rec)
+        elif args.web:
+            run_web(rec, args.port)
         elif args.free:
             run_free(rec)
         else:

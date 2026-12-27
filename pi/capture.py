@@ -113,6 +113,7 @@ class Recorder:
         self.ser.dtr = False
         self.ser.rts = False
         self.ser.open()
+        self.path = path  # the web page can rename it while recording (Linux keeps the open file)
         self.out = open_log_for_writing(path) if path else None
         self.status_lines = 0
         self.lock = threading.Lock()
@@ -268,12 +269,12 @@ def pi_addresses():
         return []
 
 
-def run_web(rec, port):
+def run_web(rec, port, log_dir):
     import label_ui
     addrs = pi_addresses() or ["<pi-ip>"]
     print("\nOpen on the phone (Chrome): " + "  or  ".join(f"http://{a}:{port}" for a in addrs))
     print("Tap the buttons to mark. 'Stop and save' on the page (or Ctrl+C here) ends the recording.\n")
-    label_ui.run(rec, port)
+    label_ui.run(rec, port, log_dir)
 
 
 def main():
@@ -308,7 +309,7 @@ def main():
         elif args.check:
             run_check(rec)
         elif args.web:
-            run_web(rec, args.web_port)
+            run_web(rec, args.web_port, args.out)
         elif args.free:
             run_free(rec)
         else:
@@ -318,8 +319,8 @@ def main():
     finally:
         rec.close()
     if path:
-        print(f"\nSaved {path}  ({rec.frames} frames)")
-        print(f"Next: python3 analyze.py {path}")
+        print(f"\nSaved {rec.path}  ({rec.frames} frames)")
+        print(f"Next: python3 analyze.py {rec.path}")
 
 
 if __name__ == "__main__":

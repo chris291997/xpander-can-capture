@@ -5,6 +5,7 @@ The Pi serves one page on the phone hotspot. Each button writes a mark
 Standard library only.
 """
 import json
+import os
 import re
 import subprocess
 import threading
@@ -90,6 +91,8 @@ TABS = [
      ], False),
     ("km/L", "driving", "Average km/L · passenger types",
      "Reset the AVG before the drive if you can. Type the AVG from the centre display each time it changes, e.g. kml:12.4", [], True),
+    ("Logs", "other", "Recordings on the Pi",
+     "Name this recording, or rename and delete saved ones. Names keep their date and time at the front.", [], False),
     ("Other", "other", "Your own label, and finish",
      "Type group:state, e.g. kml:16.2 or wipers:on. Stop and save when you are done.", [], True),
 ]
@@ -119,6 +122,63 @@ TARGET = {"Lights": 3, "Cabin": 3, "Seatbelt": 3, "Horn": 3, "AC": 2, "ASC": 3,
 LABEL_TARGET = {"ac:on": 3, "ac:off": 3, "recirc:on": 3, "recirc:off": 3, "rear_fan:on": 3, "rear_fan:off": 3,
                 "defog:on": 3, "defog:off": 3, "seat_pass:occupied": 2, "seat_pass:empty": 2}
 
+_LOG_NAME = re.compile(r"^[A-Za-z0-9._-]+\.log(\.gz)?$")
+_STAMP = re.compile(r"^(capture-\d{8}-\d{6})")
+
+
+def log_slug(text):
+    """A recording name made file-safe: 'Night lights 2' -> 'night-lights-2'."""
+    s = re.sub(r"[^a-z0-9_-]+", "-", text.strip().lower()).strip("-_")
+    return s[:40]
+
+
+def _log_ext(name):
+    return ".log.gz" if name.endswith(".log.gz") else ".log"
+
+
+def list_logs(log_dir, current=None):
+    """Saved recordings, newest first."""
+    out = []
+    for name in os.listdir(log_dir) if os.path.isdir(log_dir) else []:
+        p = os.path.join(log_dir, name)
+        if _LOG_NAME.match(name) and os.path.isfile(p):
+            st = os.stat(p)
+            out.append({"name": name, "size": st.st_size, "mtime": st.st_mtime,
+                        "current": bool(current) and os.path.abspath(p) == os.path.abspath(current)})
+    return sorted(out, key=lambda x: x["name"], reverse=True)
+
+
+def _checked(log_dir, name):
+    if not _LOG_NAME.match(name or ""):
+        raise ValueError("not a log file name")
+    p = os.path.join(log_dir, name)
+    if not os.path.isfile(p):
+        raise ValueError("no such log")
+    return p
+
+
+def rename_log(log_dir, name, new_text):
+    """Rename keeping the capture-<date>-<time> prefix; returns the new file name."""
+    old = _checked(log_dir, name)
+    m = _STAMP.match(name)
+    prefix = m.group(1) if m else name[: -len(_log_ext(name))]
+    slug = log_slug(new_text)
+    new = prefix + ("-" + slug if slug else "") + _log_ext(name)
+    if new == name:
+        return new
+    if os.path.exists(os.path.join(log_dir, new)):
+        raise ValueError("a log with that name already exists")
+    os.rename(old, os.path.join(log_dir, new))
+    return new
+
+
+def delete_log(log_dir, name, current=None):
+    p = _checked(log_dir, name)
+    if current and os.path.abspath(p) == os.path.abspath(current):
+        raise ValueError("this recording is still running: stop it first")
+    os.remove(p)
+
+
 _LABEL_OK = re.compile(r"[^a-z0-9_.:+-]")
 
 
@@ -138,7 +198,10 @@ def page_html():
                        for text, label in buttons)
         own = ('<div class=row><input class=own placeholder="kml:16.2" autocapitalize=off>'
                '<button class=go>Mark</button></div>') if box else ""
-        stop = '<button id=stop>Stop and save the recording</button>' if kind == "other" else ""
+        stop = '<button id=stop>Stop and save the recording</button>' if name == "Other" else ""
+        if name == "Logs":
+            own = ('<div id=cur></div><div class=row><input id=nm placeholder="e.g. night lights" autocapitalize=off>'
+                   '<button class=go id=nmgo>Name it</button></div><div id=logs class=logs>loading...</div>')
         tag = {"parked": "PARKED", "driving": "DRIVING", "other": ""}[kind]
         badge = f'<span class="badge {kind}">{tag}</span>' if tag else ""
         rpt = f'<p class=rep><b>Repeat:</b> {REPEAT[name]}</p>' if name in REPEAT else ""
@@ -162,8 +225,8 @@ footer{position:fixed;left:0;right:0;bottom:0;z-index:2;background:#161b22;borde
 #temp.ok{background:#0f3d24;color:#7ee787}#temp.warm{background:#4a3500;color:#ffd166}#temp.hot{background:#5c1414;color:#ff8c8c}
 #tnote{font-size:12px;color:#ff8c8c}
 #last{font-weight:700;font-size:15px;color:#7ee787;min-height:20px}
-nav{display:flex;gap:6px;overflow-x:auto;padding:0 10px 10px;scrollbar-width:none}nav::-webkit-scrollbar{display:none}
-.tab{flex:0 0 auto;font:inherit;font-size:14px;font-weight:700;padding:9px 13px;border-radius:999px;border:2px solid #30363d;background:#21262d;color:#c9d1d9}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:0 8px 8px}
+.tab{min-width:0;font:inherit;font-size:13px;font-weight:700;padding:8px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:10px;border:2px solid #30363d;background:#21262d;color:#c9d1d9}
 .tab.parked{border-color:#238636}.tab.driving{border-color:#bb6b00}
 .tab.on.parked{background:#238636;color:#fff}.tab.on.driving{background:#bb6b00;color:#fff}.tab.on.other{background:#30363d;color:#fff}
 .pane{display:none;padding:12px}.pane.on{display:block}
@@ -171,6 +234,11 @@ nav{display:flex;gap:6px;overflow-x:auto;padding:0 10px 10px;scrollbar-width:non
 .badge.parked{background:#0f3d24;color:#7ee787}.badge.driving{background:#4a2a00;color:#ffb757}
 h2{font-size:19px;margin:8px 0 4px}.how{margin:0 0 12px;font-size:14px;line-height:1.4;color:#9da7b3}
 .rep{margin:-4px 0 12px;padding:8px 10px;border-radius:10px;background:#3a2e05;border:1px solid #6b5408;color:#ffe08a;font-size:14px;line-height:1.35}
+.logs{margin-top:16px;display:flex;flex-direction:column;gap:8px}
+.lg{padding:10px;border-radius:12px;background:#161b22;border:1px solid #30363d}.lg.cur{border-color:#2ea043}
+.lg .nm{font-weight:700;word-break:break-all}.lg .meta{font-size:12px;color:#8b949e;margin:2px 0 8px}
+.lg button{font:inherit;font-size:14px;font-weight:700;padding:8px 14px;border-radius:10px;border:1px solid #3b4b5b;background:#21303e;color:#fff;margin-right:8px}
+.lg button.del{border-color:#da3633;background:#4a1515}#cur{font-size:14px;color:#9da7b3}#cur b{color:#7ee787;word-break:break-all}
 .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px}
 .b{font:inherit;font-size:17px;font-weight:700;min-height:64px;padding:8px 6px;border-radius:12px;border:1px solid #3b4b5b;background:#21303e;color:#fff}
 .b{position:relative;padding-bottom:20px}
@@ -187,8 +255,29 @@ h2{font-size:19px;margin:8px 0 4px}.how{margin:0 0 12px;font-size:14px;line-heig
 <script>
 const $=q=>document.querySelector(q), $$=q=>document.querySelectorAll(q);
 function show(i){$$('.tab').forEach(t=>t.classList.toggle('on',t.dataset.t==i));$$('.pane').forEach(p=>p.classList.toggle('on',p.dataset.p==i));
-  localStorage.setItem('tab',i);const t=$('.tab.on');if(t)t.scrollIntoView({inline:'center',block:'nearest'});}
-$$('.tab').forEach(t=>t.onclick=()=>show(t.dataset.t));
+  localStorage.setItem('tab',i);window.scrollTo(0,0);}
+$$('.tab').forEach(t=>t.onclick=()=>{show(t.dataset.t);if(t.textContent==='Logs')loadLogs();});
+const kb=n=>n>1e6?(n/1e6).toFixed(1)+' MB':Math.max(1,Math.round(n/1e3))+' kB';
+async function post(u,o){const r=await fetch(u,{method:'POST',body:JSON.stringify(o)});return r.json();}
+async function loadLogs(){const box=$('#logs');if(!box)return;
+  try{const j=await (await fetch('/logs')).json();
+    $('#cur').innerHTML=j.current?('Recording now: <b>'+j.current+'</b>'):'Not recording (check/scan mode).';
+    $('#nm').disabled=$('#nmgo').disabled=!j.current;
+    box.innerHTML=j.logs.length?'':'No logs yet.';
+    j.logs.forEach(l=>{const d=document.createElement('div');d.className='lg'+(l.current?' cur':'');
+      d.innerHTML='<div class=nm></div><div class=meta></div><button class=rn>Rename</button>'+(l.current?'':'<button class=del>Delete</button>');
+      d.querySelector('.nm').textContent=l.name;
+      d.querySelector('.meta').textContent=kb(l.size)+'  \u00b7  '+new Date(l.mtime*1000).toLocaleString()+(l.current?'  \u00b7  recording now':'');
+      d.querySelector('.rn').onclick=async()=>{const t=prompt('New name (date and time stay at the front):','');if(t===null)return;
+        const r=await post('/logs/rename',{name:l.name,to:t});if(!r.ok)alert(r.error);loadLogs();};
+      const del=d.querySelector('.del');if(del)del.onclick=async()=>{if(!confirm('Delete '+l.name+'? This cannot be undone.'))return;
+        const r=await post('/logs/delete',{name:l.name});if(!r.ok)alert(r.error);loadLogs();};
+      box.appendChild(d);});
+  }catch(e){box.textContent='Could not load the list.';}}
+const nmgo=$('#nmgo');if(nmgo)nmgo.onclick=async()=>{const i=$('#nm');const j=await (await fetch('/logs')).json();
+  const c=j.logs.find(l=>l.current);if(!c)return;const r=await post('/logs/rename',{name:c.name,to:i.value});
+  if(!r.ok)alert(r.error);else i.value='';loadLogs();};
+if($('.tab.on')&&$('.tab.on').textContent==='Logs')loadLogs();
 show(localStorage.getItem('tab')||0);
 async function mark(l,btn){
   try{const r=await fetch('/mark',{method:'POST',body:l});const j=await r.json();
@@ -239,8 +328,9 @@ def pi_health(thermal=THERMAL):
     return {"temp": temp, "throttled": throttled}
 
 
-def make_server(rec, port, stop_event):
-    """rec needs .mark(label) and .status(); stop_event is set by the Stop button."""
+def make_server(rec, port, stop_event, log_dir=None):
+    """rec needs .mark(label) and .status() (and .path for the Logs tab);
+    stop_event is set by the Stop button; log_dir enables the Logs tab."""
     marks = {"n": 0}
     counts = {}  # label -> taps this recording
     health = {"at": 0.0, "v": {"temp": None, "throttled": None}}
@@ -266,13 +356,17 @@ def make_server(rec, port, stop_event):
         def do_GET(self):
             if self.path == "/":
                 self._send(200, page_html(), "text/html; charset=utf-8")
+            elif self.path == "/logs":
+                cur = getattr(rec, "path", None)
+                logs = list_logs(log_dir, cur) if log_dir else []
+                self._send(200, json.dumps({"logs": logs, "current": os.path.basename(cur) if cur else None}))
             elif self.path == "/status":
                 self._send(200, json.dumps({"status": rec.status(), "marks": marks["n"], "counts": counts, "pi": cached_health()}))
             else:
                 self._send(404, "{}")
 
         def do_POST(self):
-            length = min(int(self.headers.get("Content-Length") or 0), 200)
+            length = min(int(self.headers.get("Content-Length") or 0), 500)
             body = self.rfile.read(length).decode("utf-8", "replace")
             if self.path == "/mark":
                 label = clean_label(body)
@@ -284,6 +378,22 @@ def make_server(rec, port, stop_event):
                 counts[label] = counts.get(label, 0) + 1
                 print(f"  {time.strftime('%H:%M:%S')} marked {label}   ({rec.status()})", flush=True)
                 self._send(200, json.dumps({"ok": True, "label": label}))
+            elif self.path in ("/logs/rename", "/logs/delete"):
+                try:
+                    req = json.loads(body or "{}")
+                    if not log_dir:
+                        raise ValueError("no log folder")
+                    cur = getattr(rec, "path", None)
+                    if self.path == "/logs/rename":
+                        new = rename_log(log_dir, req.get("name", ""), str(req.get("to", "")))
+                        if cur and os.path.basename(cur) == req.get("name"):
+                            rec.path = os.path.join(os.path.dirname(cur), new)
+                        self._send(200, json.dumps({"ok": True, "name": new}))
+                    else:
+                        delete_log(log_dir, req.get("name", ""), cur)
+                        self._send(200, json.dumps({"ok": True}))
+                except (ValueError, OSError) as e:
+                    self._send(400, json.dumps({"ok": False, "error": str(e)}))
             elif self.path == "/stop":
                 stop_event.set()
                 self._send(200, json.dumps({"ok": True}))
@@ -295,10 +405,10 @@ def make_server(rec, port, stop_event):
     return server
 
 
-def run(rec, port=8080):
+def run(rec, port=8080, log_dir=None):
     """Serve the label page until the Stop button or Ctrl+C."""
     stop = threading.Event()
-    server = make_server(rec, port, stop)
+    server = make_server(rec, port, stop, log_dir)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         while not stop.wait(0.5):

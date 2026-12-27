@@ -94,7 +94,7 @@ TABS = [
     ("Logs", "other", "Recordings on the Pi",
      "Name this recording, or rename and delete saved ones. Names keep their date and time at the front.", [], False),
     ("Other", "other", "Your own label, and finish",
-     "Type group:state, e.g. kml:16.2 or wipers:on. Stop and save when you are done.", [], True),
+     "Type group:state, e.g. kml:16.2 or wipers:on. Stop the recording on the Logs tab.", [], True),
 ]
 
 # How often to do each tab's actions (shown in a highlighted box on the tab).
@@ -239,10 +239,10 @@ def page_html():
                        for text, label in buttons)
         own = ('<div class=row><input class=own placeholder="kml:16.2" autocapitalize=off>'
                '<button class=go>Mark</button></div>') if box else ""
-        stop = '<button id=stop>Stop and save the recording</button>' if name == "Other" else ""
+        stop = ""
         if name == "Logs":
-            own = ('<div id=cur></div><div class=row><input id=nm placeholder="e.g. night lights" autocapitalize=off>'
-                   '<button class=go id=nmgo>Name it</button></div><button id=push>Push to GitHub</button><div id=pushmsg></div><div id=logs class=logs>loading...</div>')
+            own = ('<div id=recbox><div id=cur></div><button id=recbtn></button></div><div class=row><input id=nm placeholder="e.g. night lights" autocapitalize=off>'
+                   '<button class=go id=nmgo>Name it</button></div><button id=push disabled>Push to GitHub</button><div id=pushmsg></div><div id=logs class=logs>loading...</div>')
         tag = {"parked": "PARKED", "driving": "DRIVING", "other": ""}[kind]
         badge = f'<span class="badge {kind}">{tag}</span>' if tag else ""
         rpt = f'<p class=rep><b>Repeat:</b> {REPEAT[name]}</p>' if name in REPEAT else ""
@@ -290,9 +290,14 @@ h2{font-size:19px;margin:8px 0 4px}.how{margin:0 0 12px;font-size:14px;line-heig
 .b:active,.b.hit{background:#1f6feb;border-color:#1f6feb}
 .row{display:flex;gap:8px;margin-top:14px}.row input{flex:1;min-width:0;font:inherit;padding:14px;border-radius:12px;border:1px solid #3b4b5b;background:#010409;color:#fff}
 .go{font:inherit;font-weight:700;padding:0 18px;border-radius:12px;border:1px solid #1f6feb;background:#1f6feb;color:#fff}
-#stop{font:inherit;font-weight:700;width:100%;min-height:60px;margin-top:28px;border-radius:12px;border:1px solid #da3633;background:#6e1b1b;color:#fff}
+#recbox{padding:12px;border-radius:12px;background:#161b22;border:1px solid #30363d;margin-bottom:12px}
+#recbtn{font:inherit;font-weight:700;width:100%;min-height:54px;margin-top:10px;border-radius:12px;color:#fff}
+#recbtn.stop{border:1px solid #da3633;background:#6e1b1b}#recbtn.start{border:1px solid #2ea043;background:#1a4d2a}
+#rec{cursor:pointer;flex:0 0 auto;font-size:13px;font-weight:800;padding:5px 9px;border-radius:999px;background:#21262d;color:#8b949e}
+#rec.on{background:#5c1414;color:#ff8c8c}#rec.on::before{content:'\u25cf ';animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}body.stopped .b{opacity:.45}
 </style></head><body>
-<header><div class=top><div class=trow><span id=temp title="Pi CPU temperature">Pi --</span><div id=last></div></div><div id=tnote></div></div><nav>{{TABS}}</nav></header>
+<header><div class=top><div class=trow><span id=temp title="Pi CPU temperature">Pi --</span><span id=rec>...</span><div id=last></div></div><div id=tnote></div></div><nav>{{TABS}}</nav></header>
 {{PANES}}
 <footer><div id=st>connecting...</div></footer>
 <script>
@@ -304,7 +309,7 @@ const kb=n=>n>1e6?(n/1e6).toFixed(1)+' MB':Math.max(1,Math.round(n/1e3))+' kB';
 async function post(u,o){const r=await fetch(u,{method:'POST',body:JSON.stringify(o)});return r.json();}
 async function loadLogs(){const box=$('#logs');if(!box)return;
   try{const j=await (await fetch('/logs')).json();
-    $('#cur').innerHTML=j.current?('Recording now: <b>'+j.current+'</b>'):'Not recording (check/scan mode).';
+    $('#cur').innerHTML=j.current?('Recording now: <b>'+j.current+'</b>'):'Not recording. Every log is closed and safe to push. Tap Start recording to begin.';
     $('#nm').disabled=$('#nmgo').disabled=!j.current;
     box.innerHTML=j.logs.length?'':'No logs yet.';
     j.logs.forEach(l=>{const d=document.createElement('div');d.className='lg'+(l.current?' cur':'');
@@ -338,10 +343,19 @@ async function mark(l,btn){
 }
 $$('.b').forEach(b=>b.onclick=()=>mark(b.dataset.l,b));
 $$('.go').forEach(g=>g.onclick=()=>{const i=g.previousElementSibling;if(i.value)mark(i.value,g);i.value='';});
-const stop=$('#stop');if(stop)stop.onclick=async()=>{if(!confirm('Stop and save the recording?'))return;
-  await fetch('/stop',{method:'POST'});$('#st').textContent='Stopped. The log is saved on the Pi.';clearInterval(t);};
+let recording=null;
+function setRec(on){if(on===recording)return;recording=on;
+  const r=$('#rec');r.className=on?'on':'';r.textContent=on?'REC':'\u25a0 STOPPED';document.body.classList.toggle('stopped',!on);
+  const b=$('#recbtn');if(b){b.className=on?'stop':'start';b.textContent=on?'Stop recording':'Start recording';}
+  const p=$('#push');if(p){p.disabled=on;p.textContent=on?'Push to GitHub (stop the recording first)':'Push to GitHub';}
+  loadLogs();}
+$('#rec').onclick=()=>{const t=[...$$('.tab')].find(x=>x.textContent==='Logs');if(t)t.click();};
+const recbtn=$('#recbtn');if(recbtn)recbtn.onclick=async()=>{
+  if(recording&&!confirm('Stop the recording? The log is closed and saved.'))return;
+  recbtn.disabled=true;const r=await (await fetch(recording?'/rec/stop':'/rec/start',{method:'POST'})).json();
+  recbtn.disabled=false;if(!r.ok)alert(r.error);recording=null;poll();};
 async function poll(){try{const j=await (await fetch('/status')).json();
-  $('#st').textContent=j.status+'  |  '+j.marks+' marks';
+  $('#st').textContent=j.status+'  |  '+j.marks+' marks';setRec(!!j.recording);
   const c=j.counts||{};$$('.b').forEach(b=>{const n=c[b.dataset.l]||0,g=+b.dataset.g;
     b.querySelector('.n').textContent=n+'/'+g;b.classList.toggle('some',n>0&&n<g);b.classList.toggle('done',n>=g);});
   const pi=j.pi||{},tc=pi.temp,el=$('#temp'),th=pi.throttled;
@@ -377,11 +391,17 @@ def pi_health(thermal=THERMAL):
     return {"temp": temp, "throttled": throttled}
 
 
-def make_server(rec, port, stop_event, log_dir=None):
-    """rec needs .mark(label) and .status() (and .path for the Logs tab);
-    stop_event is set by the Stop button; log_dir enables the Logs tab."""
+def make_server(rec, port, log_dir=None, new_path=None):
+    """rec needs .mark(label) and .status(); for the Logs tab also .path, .recording,
+    .stop_recording() and .start_recording(path). new_path() names a new recording."""
     marks = {"n": 0}
     counts = {}  # label -> taps this recording
+
+    def recording():
+        return getattr(rec, "recording", True)
+
+    def current():
+        return getattr(rec, "path", None) if recording() else None
     health = {"at": 0.0, "v": {"temp": None, "throttled": None}}
 
     def cached_health():
@@ -406,11 +426,12 @@ def make_server(rec, port, stop_event, log_dir=None):
             if self.path == "/":
                 self._send(200, page_html(), "text/html; charset=utf-8")
             elif self.path == "/logs":
-                cur = getattr(rec, "path", None)
+                cur = current()
                 logs = list_logs(log_dir, cur) if log_dir else []
                 self._send(200, json.dumps({"logs": logs, "current": os.path.basename(cur) if cur else None}))
             elif self.path == "/status":
-                self._send(200, json.dumps({"status": rec.status(), "marks": marks["n"], "counts": counts, "pi": cached_health()}))
+                self._send(200, json.dumps({"status": rec.status(), "marks": marks["n"], "counts": counts, "pi": cached_health(),
+                                            "recording": recording()}))
             else:
                 self._send(404, "{}")
 
@@ -418,6 +439,9 @@ def make_server(rec, port, stop_event, log_dir=None):
             length = min(int(self.headers.get("Content-Length") or 0), 500)
             body = self.rfile.read(length).decode("utf-8", "replace")
             if self.path == "/mark":
+                if not recording():
+                    self._send(400, json.dumps({"ok": False, "error": "not recording: tap Start recording on the Logs tab"}))
+                    return
                 label = clean_label(body)
                 if not label:
                     self._send(400, json.dumps({"ok": False, "error": "empty label"}))
@@ -427,11 +451,29 @@ def make_server(rec, port, stop_event, log_dir=None):
                 counts[label] = counts.get(label, 0) + 1
                 print(f"  {time.strftime('%H:%M:%S')} marked {label}   ({rec.status()})", flush=True)
                 self._send(200, json.dumps({"ok": True, "label": label}))
+            elif self.path in ("/rec/stop", "/stop"):
+                if hasattr(rec, "stop_recording"):
+                    rec.stop_recording()
+                    print(f"  {time.strftime('%H:%M:%S')} recording stopped: {getattr(rec, 'path', '')}", flush=True)
+                self._send(200, json.dumps({"ok": True}))
+            elif self.path == "/rec/start":
+                if recording():
+                    self._send(400, json.dumps({"ok": False, "error": "already recording"}))
+                elif not (new_path and hasattr(rec, "start_recording")):
+                    self._send(400, json.dumps({"ok": False, "error": "can't start from here"}))
+                else:
+                    rec.start_recording(new_path())
+                    counts.clear()
+                    marks["n"] = 0
+                    print(f"  {time.strftime('%H:%M:%S')} recording to {rec.path}", flush=True)
+                    self._send(200, json.dumps({"ok": True, "name": os.path.basename(rec.path)}))
             elif self.path == "/logs/push":
-                if not log_dir:
+                if recording():
+                    self._send(400, json.dumps({"ok": False, "message": "stop the recording first"}))
+                elif not log_dir:
                     self._send(400, json.dumps({"ok": False, "message": "no log folder"}))
                 else:
-                    r = push_logs(log_dir, getattr(rec, "path", None))
+                    r = push_logs(log_dir)
                     print(f"  {time.strftime('%H:%M:%S')} push: {r['message']}", flush=True)
                     self._send(200 if r["ok"] else 400, json.dumps(r))
             elif self.path in ("/logs/rename", "/logs/delete"):
@@ -439,7 +481,7 @@ def make_server(rec, port, stop_event, log_dir=None):
                     req = json.loads(body or "{}")
                     if not log_dir:
                         raise ValueError("no log folder")
-                    cur = getattr(rec, "path", None)
+                    cur = current()
                     if self.path == "/logs/rename":
                         new = rename_log(log_dir, req.get("name", ""), str(req.get("to", "")))
                         if cur and os.path.basename(cur) == req.get("name"):
@@ -450,9 +492,6 @@ def make_server(rec, port, stop_event, log_dir=None):
                         self._send(200, json.dumps({"ok": True}))
                 except (ValueError, OSError) as e:
                     self._send(400, json.dumps({"ok": False, "error": str(e)}))
-            elif self.path == "/stop":
-                stop_event.set()
-                self._send(200, json.dumps({"ok": True}))
             else:
                 self._send(404, "{}")
 
@@ -461,14 +500,13 @@ def make_server(rec, port, stop_event, log_dir=None):
     return server
 
 
-def run(rec, port=8080, log_dir=None):
-    """Serve the label page until the Stop button or Ctrl+C."""
-    stop = threading.Event()
-    server = make_server(rec, port, stop, log_dir)
+def run(rec, port=8080, log_dir=None, new_path=None):
+    """Serve the label page until Ctrl+C (stopping a recording keeps the page up)."""
+    server = make_server(rec, port, log_dir, new_path)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        while not stop.wait(0.5):
-            pass
+        while True:
+            time.sleep(1)
     finally:
         server.shutdown()
         server.server_close()

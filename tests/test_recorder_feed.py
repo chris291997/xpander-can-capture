@@ -40,5 +40,26 @@ class FeedTest(unittest.TestCase):
             r.out.close()
 
 
+class StopStartTest(unittest.TestCase):
+    def test_stop_closes_and_start_opens_a_new_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = bare_recorder(os.path.join(d, "a.log"))
+            r.path = os.path.join(d, "a.log")
+            r._feed(b"1 425 8 0000021000000000\n", 1.0)
+            r.stop_recording()
+            self.assertFalse(r.recording)
+            r._feed(b"2 425 8 0000021000000000\n", 2.0)  # bus keeps arriving: not written
+            r.mark("x:y")
+            self.assertEqual(open(os.path.join(d, "a.log")).read().count("\n"), 1)
+            b = os.path.join(d, "b.log.gz")
+            self.assertTrue(r.start_recording(b))
+            self.assertFalse(r.start_recording(os.path.join(d, "c.log.gz")))  # already recording
+            r._feed(b"3 315 8 0011223344556677\n", 3.0)
+            r.stop_recording()
+            import analyze
+            self.assertEqual([l.split()[3] for l in analyze.read_log_lines(b)], ["315"])
+            self.assertEqual(r.path, b)
+
+
 if __name__ == "__main__":
     unittest.main()

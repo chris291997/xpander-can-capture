@@ -6,7 +6,10 @@ import label_ui  # noqa: E402
 
 class Rec:
     def __init__(self, path):
-        self.path, self.marks = path, []
+        self.path, self.marks, self.recording = path, [], True
+
+    def stop_recording(self):
+        self.recording = False
 
     def mark(self, label):
         self.marks.append(label)
@@ -42,8 +45,8 @@ class LogsTab(unittest.TestCase):
 
     def test_endpoints_and_running_log_is_protected(self):
         cur = os.path.join(self.d, "capture-20261228-090000.log.gz")
-        rec, stop = Rec(cur), threading.Event()
-        server = label_ui.make_server(rec, 0, stop, self.d)
+        rec = Rec(cur)
+        server = label_ui.make_server(rec, 0, self.d)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         base = f"http://127.0.0.1:{server.server_address[1]}"
 
@@ -62,6 +65,10 @@ class LogsTab(unittest.TestCase):
             self.assertEqual(r["name"], "capture-20261228-090000-wipers.log.gz")
             self.assertEqual(os.path.basename(rec.path), r["name"])  # recorder follows the rename
             self.assertTrue(post("/logs/delete", {"name": "capture-20261227-171201.log"})["ok"])
+            self.assertIn("stop the recording first", post("/logs/push", {})["message"])
+            urllib.request.urlopen(urllib.request.Request(base + "/rec/stop", data=b""))
+            j = json.loads(urllib.request.urlopen(base + "/logs").read())
+            self.assertIsNone(j["current"])  # stopped: nothing is "recording now" any more
             self.assertEqual(sorted(os.listdir(self.d)), ["capture-20261228-090000-wipers.log.gz", "notes.txt"])
         finally:
             server.shutdown()

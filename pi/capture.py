@@ -86,6 +86,11 @@ def is_frame(parts):
     return len(data) == 2 * n and set(data) <= HEX
 
 
+def new_log_path(out_dir):
+    """Default name: capture-<date>-<time>.log.gz (rename it from the page)."""
+    return os.path.join(out_dir, time.strftime("capture-%Y%m%d-%H%M%S.log.gz"))
+
+
 def open_log_for_writing(path):
     """Compressed (.gz, ~10x smaller) or plain text, by file name."""
     if path.endswith(".gz"):
@@ -125,9 +130,30 @@ class Recorder:
         self.thread.start()
 
     def _write(self, line):
-        if self.out:
-            with self.lock:
+        with self.lock:  # check inside the lock: stop_recording() may close the file meanwhile
+            if self.out:
                 self.out.write(line)
+
+    @property
+    def recording(self):
+        return self.out is not None
+
+    def stop_recording(self):
+        """Close the log (everything written is kept); keep reading the bus."""
+        with self.lock:
+            if self.out:
+                self.out.close()
+                self.out = None
+
+    def start_recording(self, path):
+        """Begin a new log file. Ignored if already recording."""
+        with self.lock:
+            if self.out:
+                return False
+            self.out = open_log_for_writing(path)
+            self.path = path
+            self.frames, self.ids = 0, set()
+            return True
 
     def _run(self):
         # Read whatever is waiting in one call. pyserial's readline() reads one byte per
@@ -153,9 +179,10 @@ class Recorder:
             self.last_status = text[1:].strip()
             self._write(f"I {t:.4f} {self.last_status}\n")
             self.status_lines += 1
-            if self.out and self.status_lines % 5 == 0:  # ESP32 sends one a second
+            if self.status_lines % 5 == 0:  # ESP32 sends one a second
                 with self.lock:
-                    self.out.flush()  # gzip sync point: a power cut loses at most ~5 s
+                    if self.out:
+                        self.out.flush()  # gzip sync point: a power cut loses at most ~5 s
             return
         parts = text.split()
         if not is_frame(parts):
@@ -177,8 +204,7 @@ class Recorder:
         self.running = False
         self.thread.join(timeout=2)
         self.ser.close()
-        if self.out:
-            self.out.close()
+        self.stop_recording()
 
 
 def countdown(seconds, rec):
@@ -270,11 +296,12 @@ def pi_addresses():
 
 
 def run_web(rec, port, log_dir):
+    """Stop / start recordings and push from the page; Ctrl+C here quits."""
     import label_ui
     addrs = pi_addresses() or ["<pi-ip>"]
     print("\nOpen on the phone (Chrome): " + "  or  ".join(f"http://{a}:{port}" for a in addrs))
-    print("Tap the buttons to mark. 'Stop and save' on the page (or Ctrl+C here) ends the recording.\n")
-    label_ui.run(rec, port, log_dir)
+    print("Tap the buttons to mark. Stop / start recordings and push on the page's Logs tab. Ctrl+C here quits.\n")
+    label_ui.run(rec, port, log_dir, new_path=lambda: new_log_path(log_dir))
 
 
 def main():
@@ -297,12 +324,14 @@ def main():
     path = None
     if not (args.check or args.scan):
         os.makedirs(args.out, exist_ok=True)
-        path = os.path.join(args.out, time.strftime("capture-%Y%m%d-%H%M%S.log.gz"))
+        if not args.web:  # --web starts stopped: tap "Start recording" on the page
+            path = new_log_path(args.out)
 
     rec = Recorder(port, path)
     time.sleep(0.3)
     rec.send(f"b{args.kbps}")
-    print(f"ESP32 on {port}, {args.kbps} kbps, listen-only." + (f" Saving to {path}" if path else ""))
+    print(f"ESP32 on {port}, {args.kbps} kbps, listen-only." + (f" Saving to {path}" if path else "")
+          + (" Not recording yet: tap Start recording on the page." if args.web else ""))
     try:
         if args.scan:
             run_scan(rec)
@@ -318,8 +347,8 @@ def main():
         print("\nStopped.")
     finally:
         rec.close()
-    if path:
-        print(f"\nSaved {rec.path}  ({rec.frames} frames)")
+    if rec.path:
+        print(f"\nLast recording: {rec.path}")
         print(f"Next: python3 analyze.py {rec.path}")
 
 

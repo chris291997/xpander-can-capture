@@ -259,7 +259,7 @@ def main():
                     help="bus speed (83 = 83.3 kbps)")
     ap.add_argument("--scan", action="store_true", help="try every speed, nothing saved")
     ap.add_argument("--web", action="store_true", help="label by tapping buttons on a phone web page")
-    ap.add_argument("--port", type=int, default=8080, help="port for --web (default 8080)")
+    ap.add_argument("--web-port", type=int, default=8080, help="port for --web (default 8080)")
     ap.add_argument("--free", action="store_true", help="type your own labels")
     ap.add_argument("--check", action="store_true", help="desk test, nothing saved")
     ap.add_argument("--out", default="captures", help="folder for capture logs")
@@ -284,7 +284,7 @@ def main():
         elif args.check:
             run_check(rec)
         elif args.web:
-            run_web(rec, args.port)
+            run_web(rec, args.web_port)
         elif args.free:
             run_free(rec)
         else:

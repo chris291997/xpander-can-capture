@@ -68,8 +68,8 @@
     <p>The OBD port is silent (it sits behind the ETACS gateway), so the rig listens on the <b>body CAN pair</b> you found behind the dash instead.</p>
     <table>
       <tr><th>From</th><th>Goes to</th></tr>
-      <tr><td><span class="sw" style="background:#2b8a3e"></span><b>CAN-H</b> (≈ 2.78 V), needle back-probe</td><td>Module screw terminal <b>CANH</b> (left screw)</td></tr>
-      <tr><td><span class="sw" style="background:repeating-linear-gradient(90deg,#2b8a3e 0 6px,#fff 6px 9px)"></span><b>CAN-L</b> (≈ 2.21 V), needle back-probe</td><td>Module screw terminal <b>CANL</b> (right screw)</td></tr>
+      <tr><td><span class="sw" style="background:#2b8a3e"></span><b>CAN-H</b> · <b>yellow</b> (≈ 2.78 V), needle back-probe</td><td>Module screw terminal <b>CANH</b> (left screw)</td></tr>
+      <tr><td><span class="sw" style="background:repeating-linear-gradient(90deg,#2b8a3e 0 6px,#fff 6px 9px)"></span><b>CAN-L</b> · <b>violet</b> (≈ 2.21 V), needle back-probe</td><td>Module screw terminal <b>CANL</b> (right screw)</td></tr>
       <tr><td><span class="sw" style="background:#4dabf7"></span><b>Chassis bolt</b> (bare metal)</td><td>ESP32 <b>GND</b>, the <b>second</b> one: <b>left column, 14th from the top</b> (between G12 and G13)</td></tr>
     </table>
     <p>Back-probe = slide a thin needle into the connector from the wire side, alongside the wire, until it touches the metal contact. The connector stays plugged in and nothing is cut. Insert the needles with the <b>ignition OFF</b> and tape them so they can’t slip or touch each other. No OBD plug, no Wago: the chassis bolt replaces OBD pin 5.</p>
@@ -163,8 +163,8 @@ if (car) {
   s += ring(P.canh, GRN) + ring(P.canl, GRN) + ring(P.egndL, LBL);
   s += `<rect x="${P.canh[0] - 70}" y="${TOP - 78}" width="360" height="56" rx="10" fill="#fff" stroke="#495057" stroke-width="4"/>`;
   s += tag(P.canh[0] + 110, TOP - 39, body ? 'body CAN needles' : 'from the OBD plug', '#495057', 'middle', 28);
-  s += tag(P.canh[0] - 18, TOP + 60, body ? '2.78 V' : 'pin 6', GRN, 'end', 28) + tag(P.canh[0] - 18, TOP + 92, 'CAN-H', GRN, 'end', 24);
-  s += tag(P.canl[0] + 18, TOP + 60, body ? '2.21 V' : 'pin 14', GRN, 'start', 28) + tag(P.canl[0] + 18, TOP + 92, 'CAN-L', GRN, 'start', 24);
+  s += tag(P.canh[0] - 18, TOP + 60, body ? 'yellow' : 'pin 6', GRN, 'end', 28) + tag(P.canh[0] - 18, TOP + 92, 'CAN-H', GRN, 'end', 24);
+  s += tag(P.canl[0] + 18, TOP + 60, body ? 'violet' : 'pin 14', GRN, 'start', 28) + tag(P.canl[0] + 18, TOP + 92, 'CAN-L', GRN, 'start', 24);
   s += tag(930, TOP - 18, body ? 'chassis GND' : 'pin 5 · signal GND', LBL, 'middle', 26);
   s += tag(P.egndL[0] + 40, P.egndL[1] + 10, body ? 'GND ← chassis bolt' : 'GND ← OBD pin 5', LBL, 'start', 26);
   s += tag(P.egndL[0] + 40, P.egndL[1] + 40, body ? '(bare metal on the dash)' : '(via the Wago)', LBL, 'start', 22);

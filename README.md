@@ -924,7 +924,8 @@ Expect `ESP32 on /dev/ttyUSB0` and status lines. "No CAN frames" is normal at th
 > `capture.py --check` saw 0 frames and 0 errors at 500 and 250 kbps. On Mitsubishis the OBD port
 > is a separate *diagnosis-only* CAN line behind the ETACS gateway: it only answers scan-tool
 > requests and never carries the body traffic. A live **body CAN pair** was found behind the dash
-> instead (ignition ON: CAN-H about 2.78 V, CAN-L about 2.21 V). Capture there:
+> instead: **CAN-H yellow** (about 2.78 V with the ignition ON) and **CAN-L violet** (about 2.21 V).
+> Capture there:
 >
 > - Wiring: [capture diagram, "Body CAN behind the dash"](docs/capture-diagram.html#s4) and the
 >   [ESP32 photo page](docs/esp32-can-wiring.html#body). Needles back-probed into the two wires

@@ -120,24 +120,35 @@ class Recorder:
                 self.out.write(line)
 
     def _run(self):
+        # Read whatever is waiting in one call. pyserial's readline() reads one byte per
+        # system call, which at ~1,900 frames/s kept a CPU core busy and heated the Pi.
+        buf = b""
         while self.running:
-            raw = self.ser.readline()
-            if not raw:
-                continue
-            t = time.monotonic()
-            text = raw.decode("ascii", "replace").strip()
-            if not text:
-                continue
-            if text.startswith("#"):
-                self.last_status = text[1:].strip()
-                self._write(f"I {t:.4f} {self.last_status}\n")
-                continue
-            parts = text.split()
-            if not is_frame(parts):
-                continue  # garbled line (e.g. the boot message at start-up)
-            self.frames += 1
-            self.ids.add(parts[1])
-            self._write(f"F {t:.4f} {text}\n")
+            chunk = self.ser.read(self.ser.in_waiting or 1)
+            if chunk:
+                buf = self._feed(buf + chunk, time.monotonic())
+
+    def _feed(self, buf, t):
+        """Handle every complete line in buf; return the unfinished tail."""
+        *lines, tail = buf.split(b"\n")
+        for raw in lines:
+            self._line(raw, t)
+        return tail[-4096:]  # a line never gets this long; guards against garbage with no newline
+
+    def _line(self, raw, t):
+        text = raw.decode("ascii", "replace").strip()
+        if not text:
+            return
+        if text.startswith("#"):
+            self.last_status = text[1:].strip()
+            self._write(f"I {t:.4f} {self.last_status}\n")
+            return
+        parts = text.split()
+        if not is_frame(parts):
+            return  # garbled line (e.g. the boot message at start-up)
+        self.frames += 1
+        self.ids.add(parts[1])
+        self._write(f"F {t:.4f} {text}\n")
 
     def send(self, command):
         self.ser.write((command + "\n").encode())

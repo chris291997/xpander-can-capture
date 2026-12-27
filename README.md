@@ -961,11 +961,14 @@ Expect `ESP32 on /dev/ttyUSB0` and status lines. "No CAN frames" is normal at th
    the OBD port.
    **Never leave it plugged in with the car off**: pin 16 drains the battery.
 
-The capture is saved in `pi/captures/capture-<date>-<time>.log`.
+The capture is saved in `pi/captures/capture-<date>-<time>.log.gz`: compressed, about 6x smaller
+(~40 MB per hour of driving), so long drives stay under GitHub's 100 MB file limit. If the power
+is cut mid-recording, everything up to the last ~5 seconds is kept.
+To read it yourself: `zcat capture-<date>-<time>.log.gz | less`.
 
 ## Analyse
 ```
-python3 analyze.py captures/capture-<date>-<time>.log --ids
+python3 analyze.py captures/capture-<date>-<time>.log.gz --ids
 ```
 For each group it lists the best bits, for example:
 ```

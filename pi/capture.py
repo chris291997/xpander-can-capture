@@ -17,6 +17,7 @@ Log format (one line each, times in seconds on the Pi's clock):
 """
 import argparse
 import glob
+import gzip
 import os
 import sys
 import threading
@@ -85,6 +86,13 @@ def is_frame(parts):
     return len(data) == 2 * n and set(data) <= HEX
 
 
+def open_log_for_writing(path):
+    """Compressed (.gz, ~10x smaller) or plain text, by file name."""
+    if path.endswith(".gz"):
+        return gzip.open(path, "wt", compresslevel=6, encoding="ascii", errors="replace")
+    return open(path, "w", buffering=1 << 16)
+
+
 def find_port():
     ports = sorted(glob.glob("/dev/ttyUSB*")) + sorted(glob.glob("/dev/ttyACM*"))
     return ports[0] if ports else None
@@ -105,7 +113,8 @@ class Recorder:
         self.ser.dtr = False
         self.ser.rts = False
         self.ser.open()
-        self.out = open(path, "w", buffering=1 << 16) if path else None
+        self.out = open_log_for_writing(path) if path else None
+        self.status_lines = 0
         self.lock = threading.Lock()
         self.frames = 0
         self.ids = set()
@@ -142,6 +151,10 @@ class Recorder:
         if text.startswith("#"):
             self.last_status = text[1:].strip()
             self._write(f"I {t:.4f} {self.last_status}\n")
+            self.status_lines += 1
+            if self.out and self.status_lines % 5 == 0:  # ESP32 sends one a second
+                with self.lock:
+                    self.out.flush()  # gzip sync point: a power cut loses at most ~5 s
             return
         parts = text.split()
         if not is_frame(parts):
@@ -283,7 +296,7 @@ def main():
     path = None
     if not (args.check or args.scan):
         os.makedirs(args.out, exist_ok=True)
-        path = os.path.join(args.out, time.strftime("capture-%Y%m%d-%H%M%S.log"))
+        path = os.path.join(args.out, time.strftime("capture-%Y%m%d-%H%M%S.log.gz"))
 
     rec = Recorder(port, path)
     time.sleep(0.3)

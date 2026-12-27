@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Find which CAN message bits follow each action you marked in a capture.
 
-    python3 analyze.py captures/capture-20261213-190000.log
+    python3 analyze.py captures/capture-20261213-190000.log.gz   (or a plain .log)
 
 For each group of marks (door_fl, headlights, ...) it looks at the few seconds
 after every mark and lists the bits that
@@ -12,6 +12,7 @@ Bits that also change at other times (counters, checksums, sensors) rank lower.
 """
 import argparse
 import bisect
+import gzip
 import sys
 from collections import defaultdict
 
@@ -178,14 +179,27 @@ def print_results(results):
                   f"  blinks when {on_state}  [{tag}]")
 
 
+def read_log_lines(path):
+    """Lines of a capture log, plain or .gz. A .gz cut short (power lost while
+    recording) is read up to where it stops, with a warning."""
+    if not path.endswith(".gz"):
+        with open(path) as f:
+            yield from f
+        return
+    with gzip.open(path, "rt", encoding="ascii", errors="replace") as f:
+        try:
+            yield from f
+        except (EOFError, gzip.BadGzipFile, OSError) as e:
+            print(f"warning: {path} ends early ({e}); using what was saved", file=sys.stderr)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("log")
     ap.add_argument("--top", type=int, default=5, help="candidates per group")
     ap.add_argument("--ids", action="store_true", help="also list every ID seen")
     args = ap.parse_args()
-    with open(args.log) as f:
-        cap = parse(f)
+    cap = parse(read_log_lines(args.log))
     n = sum(len(v) for v in cap.times.values())
     print(f"{n} frames, {len(cap.times)} IDs, {len(cap.marks)} marks")
     if not n:

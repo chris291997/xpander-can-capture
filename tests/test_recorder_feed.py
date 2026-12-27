@@ -9,7 +9,7 @@ def bare_recorder(path):
     r = capture.Recorder.__new__(capture.Recorder)
     r.out = open(path, "w")
     r.lock = threading.Lock()
-    r.frames, r.ids, r.last_status = 0, set(), ""
+    r.frames, r.ids, r.last_status, r.status_lines = 0, set(), "", 0
     return r
 
 

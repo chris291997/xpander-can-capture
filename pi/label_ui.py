@@ -27,6 +27,18 @@ TABS = [
          ("Front cabin ON", "cabin_front:on"), ("Front cabin OFF", "cabin_front:off"),
          ("Rear cabin ON", "cabin_rear:on"), ("Rear cabin OFF", "cabin_rear:off"),
      ], False),
+    ("Seatbelt", "parked", "Seatbelts · ignition ON",
+     "Buckle, wait about 3 s, tap. Unbuckle, wait, tap. 3 times each. "
+     "Passenger: someone must sit in the seat, or the car won't warn for it.", [
+         ("Driver buckled", "belt_driver:on"), ("Driver unbuckled", "belt_driver:off"),
+         ("Passenger buckled", "belt_pass:on"), ("Passenger unbuckled", "belt_pass:off"),
+         ("Passenger sits down", "seat_pass:occupied"), ("Passenger gets out", "seat_pass:empty"),
+     ], False),
+    ("Horn", "parked", "Horn · ignition ON",
+     "Press and hold about 1 s, tap Horn ON while holding (or right after), let go, tap OFF. 3 times. "
+     "Short presses are fine: mind the neighbours.", [
+         ("Horn ON", "horn:on"), ("Horn OFF", "horn:off"),
+     ], False),
     ("Wipers", "parked", "Wipers · ignition ON",
      "Wet the windscreen first (washer or water): wipers on dry glass wear the blades. "
      "Set each position, wait about 3 s, tap. Then OFF. 2 times each.", [

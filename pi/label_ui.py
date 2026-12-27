@@ -39,6 +39,16 @@ TABS = [
      "Short presses are fine: mind the neighbours.", [
          ("Horn ON", "horn:on"), ("Horn OFF", "horn:off"),
      ], False),
+    ("AC", "parked", "AC · engine running",
+     "Change one control at a time, wait about 5 s (the compressor needs a moment), then tap. "
+     "2-3 times each. Skip what your panel doesn't have.", [
+         ("AC button ON", "ac:on"), ("AC button OFF", "ac:off"),
+         ("Fan OFF", "fan:0"), ("Fan 1", "fan:1"), ("Fan 2", "fan:2"), ("Fan 3", "fan:3"), ("Fan 4", "fan:4"),
+         ("Temp coldest", "ac_temp:cold"), ("Temp middle", "ac_temp:mid"), ("Temp hottest", "ac_temp:hot"),
+         ("Recirculate ON", "recirc:on"), ("Recirculate OFF", "recirc:off"),
+         ("Rear blower ON", "rear_fan:on"), ("Rear blower OFF", "rear_fan:off"),
+         ("Defog ON", "defog:on"), ("Defog OFF", "defog:off"),
+     ], False),
     ("Wipers", "parked", "Wipers · ignition ON",
      "Wet the windscreen first (washer or water): wipers on dry glass wear the blades. "
      "Set each position, wait about 3 s, tap. Then OFF. 2 times each.", [

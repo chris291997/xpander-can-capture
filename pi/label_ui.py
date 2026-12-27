@@ -21,6 +21,12 @@ TABS = [
          ("Flash ON", "flash:on"), ("Flash OFF", "flash:off"),
          ("Fog light ON", "fog:on"), ("Fog light OFF", "fog:off"),
      ], False),
+    ("Cabin", "parked", "Cabin lights · ignition ON, doors closed",
+     "Doors closed so only the switch changes the light. Use the switch on each lamp: ON, wait about 3 s, tap. "
+     "Then OFF, tap. 3 times each, one lamp at a time.", [
+         ("Front cabin ON", "cabin_front:on"), ("Front cabin OFF", "cabin_front:off"),
+         ("Rear cabin ON", "cabin_rear:on"), ("Rear cabin OFF", "cabin_rear:off"),
+     ], False),
     ("Wipers", "parked", "Wipers · ignition ON",
      "Wet the windscreen first (washer or water): wipers on dry glass wear the blades. "
      "Set each position, wait about 3 s, tap. Then OFF. 2 times each.", [

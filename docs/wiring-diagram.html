@@ -32,7 +32,7 @@
 <body>
 <main>
   <h1>Xpander HUD: installed system wiring</h1>
-  <p class="lead">One diagram for the permanent install. Pick a stage: parts that aren't part of that stage are hidden, and nothing moves. <b>Hover over any wire or part</b> for what it does and why. The panel on the right has the <b>step-by-step wiring and testing guide</b> for the selected stage. The capture rig is in <a href="capture-diagram.html">capture-diagram.html</a>; where each part sits in the car is in <a href="wiring-layout.html">wiring-layout.html</a>; what goes inside the power box is in <a href="power-box.html">power-box.html</a>.</p>
+  <p class="lead">One diagram for the permanent install. Pick a stage: parts that aren't part of that stage are hidden, and nothing moves. <b>Hover over any wire or part</b> for what it does and why. The panel on the right has the <b>step-by-step wiring and testing guide</b> for the selected stage. CAN comes from the <b>body CAN wires behind the dash</b> (CAN-H <b>yellow</b>, CAN-L <b>violet</b>); the OBD port isn’t used (it’s a silent diagnosis-only line behind a gateway). The capture rig is in <a href="capture-diagram.html">capture-diagram.html</a>; where each part sits in the car is in <a href="wiring-layout.html">wiring-layout.html</a>; what goes inside the power box is in <a href="power-box.html">power-box.html</a>.</p>
   <div class="bar" id="bar"></div>
   <div class="work">
     <div><svg id="dia"></svg><div class="legend" id="legend"></div></div>
@@ -50,6 +50,9 @@
 <script src="wiring-guide.js"></script>
 <script>
 const S123 = [1, 2, 3], S23 = [2, 3], S3 = [3], S12 = [1, 2];
+// The body CAN pair behind the dash: CAN-H is a yellow wire, CAN-L a violet one. Page-local colours (diagram-lib.js is shared).
+COL.canh = '#e0ac00'; COL.canl = '#7048e8';
+Object.assign(DARK, { '#e0ac00':'#f5c542', '#7048e8':'#9775fa' });
 const STAGES = [
   { n:1, name:'Stage 1 · Pi + CAN reader + GPS / compass + safe shutdown' },
   { n:2, name:'Stage 2 · + DFRobot screen' },
@@ -107,13 +110,13 @@ const M = {
 
     { id:'pi', st:S123, x:880, y:420, w:340, h:520, title:'Raspberry Pi 4B', sub:'SD card read-only (overlay file system)', ty:52, fill:'#eef8f0',
       draw(g, p, s) {
-        const used = { 1:COL.v33, 5:COL.sig, 6:COL.lgnd, 8:COL.gps, 9:COL.lgnd, 10:COL.gps, 15:COL.i2c, 16:COL.i2c };
+        const used = { 1:COL.v33, 5:COL.sig, 6:COL.lgnd, 7:COL.sig, 8:COL.gps, 9:COL.lgnd, 10:COL.gps, 14:COL.lgnd, 15:COL.i2c, 16:COL.i2c, 17:COL.v33 };
         piHeader(g, HX, HY, used);
-        el('text', { x:HX + 15, y:HY + 10 * 26 + 25, 'text-anchor':'middle', 'font-size':10.5, fill:'#555' }, g, 'GPIO header, pins 1–20');
+        el('text', { x:HX + 15, y:HY - 32, 'text-anchor':'middle', 'font-size':10.5, fill:'#555' }, g, 'GPIO header, pins 1–20');
       },
       pins:[{ at:[940, 420, 't', 'USB-C power', COL.v5] }, { st:S23, at:[1160, 420, 't', 'DSI', COL.dsi] },
             { st:S3, at:[1220, 880, 'r', 'USB 3 (blue)', COL.usb] },
-            { at:[960, 940, 'b', 'USB 2', COL.usb] }, { st:S3, at:[1120, 940, 'b', 'USB 2', COL.usb] }] },
+            { at:[960, 940, 'b', '', COL.usb] }, { st:S3, at:[1120, 940, 'b', 'USB 2', COL.usb] }] },
 
     { id:'scr', st:S23, x:1300, y:60, w:300, h:170, title:'DFRobot 8.8″ screen', sub:'Pi bolted to its back',
       draw(g, p) { el('rect', { x:p.x + 150, y:p.y + 70, width:136, height:84, rx:4, fill:'#0b0f14' }, g);
@@ -133,16 +136,29 @@ const M = {
     { id:'c2', st:S3, x:1170, y:1160, w:170, h:100, title:'Rear camera', sub:'via active USB ext. ~5 m', ty:42, badgeAt:[162, 92], pins:[{ at:[1255, 1160, 't', 'USB', COL.usb] }] },
     { id:'c3', st:S3, x:1360, y:1160, w:170, h:100, title:'Cabin camera', sub:'infrared', ty:42, badgeAt:[162, 92], pins:[{ at:[1445, 1160, 't', 'USB', COL.usb] }] },
 
-    { id:'obd', st:S123, x:40, y:960, w:300, h:300, title:'OBD2 port', sub:'data only: no power taken',
-      draw(g, p) { obdFace(g, p.x + 30, p.y + 180, { 5:COL.sgnd, 6:COL.canh, 14:COL.canl });
-                   el('text', { x:p.x + 14, y:p.y + 66, 'font-size':10.5, fill:'#666' }, g, 'pins 4 and 16: not used'); },
-      pins:[{ at:[340, 1040, 'r', '6 · CAN-H', COL.canh] }, { at:[340, 1080, 'r', '14 · CAN-L', COL.canl] }, { at:[340, 1120, 'r', '5 · signal GND', COL.sgnd] }] },
+    { id:'bcan', st:S123, x:40, y:960, w:300, h:300, title:'Body CAN wires', sub:'behind the dash · cluster / screen wiring',
+      draw(g, p) {
+        el('text', { x:190, y:1029, 'font-size':11.5, 'font-weight':700, fill:'#111' }, g, 'CAN-H · yellow');
+        el('text', { x:190, y:1069, 'font-size':11.5, 'font-weight':700, fill:'#111' }, g, 'CAN-L · violet');
+        const L = ['Ignition on, to chassis:', 'yellow ≈ 2.78 V', 'violet ≈ 2.21 V', '500 kbps · listen-only', '', 'Non-cutting T-taps, or', 'solder + heat-shrink.', 'Never scotch-locks.', 'Branch twisted, < 30 cm.'];
+        L.forEach((t, i) => el('text', { x:180, y:1108 + i * 15, 'font-size':10.5, fill:i < 3 ? '#111' : '#666', 'font-weight':i < 3 ? 700 : 400 }, g, t));
+        el('text', { x:62, y:1252, 'font-size':10.5, fill:'#666' }, g, 'factory twisted pair · dots = T-taps');
+      } },
+    { id:'dht', st:S123, x:690, y:770, w:150, h:165, title:'DHT11', sub:'cabin temp + humidity', ty:24,
+      draw(g, p) {
+        el('rect', { x:p.x + 14, y:p.y + 50, width:46, height:60, rx:4, fill:'#4dabf7', stroke:'#1c7ed6' }, g);
+        for (let i = 0; i < 4; i++) el('line', { x1:p.x + 20, y1:p.y + 62 + i * 12, x2:p.x + 54, y2:p.y + 62 + i * 12, stroke:'#1864ab', 'stroke-width':2 }, g);
+        el('circle', { cx:p.x + 72, cy:p.y + 56, r:4, fill:'#e03131' }, g);
+        el('text', { x:p.x + 80, y:p.y + 60, 'font-size':10.5, fill:'#666' }, g, 'LED');
+        el('text', { x:p.x + 14, y:p.y + 132, 'font-size':10.5, fill:'#666' }, g, '3.3 V only, never 5 V');
+      },
+      pins:[{ at:[840, 790, 'r', 'DATA', COL.sig] }, { at:[840, 858, 'r', 'VCC', COL.v33] }, { at:[840, 922, 'r', 'GND', COL.lgnd] }] },
     { id:'sn', st:S123, x:420, y:990, w:220, h:200, title:'SN65HVD230 (VP230)', sub:'jumper OFF · "121" removed',
       pins:[{ at:[420, 1040, 'l', 'CANH (screw)', COL.canh] }, { at:[420, 1080, 'l', 'CANL (screw)', COL.canl] },
             { at:[640, 1040, 'r', '3.3V', COL.v33] }, { at:[640, 1080, 'r', 'GND', COL.lgnd] }, { at:[640, 1120, 'r', 'RX', COL.sig] }, { at:[640, 1160, 'r', 'TX', COL.v33] }] },
     { id:'esp', st:S123, x:720, y:990, w:230, h:200, title:'ESP32', sub:'listen-only firmware',
       pins:[{ at:[720, 1040, 'l', '3V3', COL.v33] }, { at:[720, 1080, 'l', 'GND', COL.lgnd] }, { at:[720, 1120, 'l', 'G4', COL.sig] },
-            { at:[720, 1165, 'l', 'GND (2nd pin)', COL.sgnd] }, { at:[900, 990, 't', 'USB-C', COL.usb] }] },
+            { at:[720, 1165, 'l', 'GND (2nd pin)', COL.pgnd] }, { at:[900, 990, 't', 'USB-C', COL.usb] }] },
   ],
   wires:[
     // power
@@ -176,9 +192,11 @@ const M = {
     { st:S3, c:COL.usb, pts:[[1190, 1110], [1190, 1135], [1255, 1135], [1255, 1160]] },
     { st:S3, c:COL.usb, pts:[[1280, 1110], [1280, 1135], [1445, 1135], [1445, 1160]] },
     // CAN chain
-    { st:S123, c:COL.canh, pts:[[340, 1040], [420, 1040]] },
-    { st:S123, c:COL.canl, dash:'7 5', pts:[[340, 1080], [420, 1080]] },
-    { st:S123, c:COL.sgnd, pts:[[340, 1120], [365, 1120], [365, 1230], [695, 1230], [695, 1165], [720, 1165]], label:[530, 1230, 'pin 5 → ESP32 GND'] },
+    { st:S123, c:COL.canh, width:5, pts:[[110, 1010], [110, 1240]] },
+    { st:S123, c:COL.canl, width:5, dash:'7 5', pts:[[150, 1010], [150, 1240]] },
+    { st:S123, c:COL.canh, width:4.5, pts:[[110, 1040], [420, 1040]], dots:[[110, 1040]] },
+    { st:S123, c:COL.canl, width:4.5, dash:'7 5', pts:[[150, 1080], [420, 1080]], dots:[[150, 1080]] },
+    { st:S123, c:COL.pgnd, pts:[[720, 1165], [695, 1165], [695, 1215]], gnd:[[695, 1215]] },
     { st:S123, c:COL.v33, pts:[[640, 1040], [720, 1040]], dots:[[665, 1040]] },
     { st:S123, c:COL.lgnd, pts:[[640, 1080], [720, 1080]] },
     { st:S123, c:COL.sig, pts:[[640, 1120], [720, 1120]] },
@@ -186,6 +204,10 @@ const M = {
     // compass (I²C bus 6) to header pins 15 and 16
     { st:S123, c:COL.i2c, pts:[[1330, 776], [1300, 776], [1300, 906], [1000, 906], [1000, pinXY(15)[1]], [pinXY(15)[0] - 10, pinXY(15)[1]]] },
     { st:S123, c:COL.i2c, pts:[[1330, 796], [1285, 796], [1285, pinXY(16)[1]], [pinXY(16)[0] + 10, pinXY(16)[1]]] },
+    // DHT11 to header pins 7, 17, 14
+    { st:S123, c:COL.sig, pts:[[840, 790], [862, 790], [862, pinXY(7)[1]], [pinXY(7)[0] - 10, pinXY(7)[1]]] },
+    { st:S123, c:COL.v33, pts:[[840, 858], [pinXY(17)[0] - 10, 858]] },
+    { st:S123, c:COL.lgnd, pts:[[840, 922], [1090, 922], [1090, pinXY(14)[1]], [pinXY(14)[0] + 10, pinXY(14)[1]]] },
   ],
   notes:[
     { st:S123, x:pinXY(1)[0] - 16, y:pinXY(1)[1] + 4, a:'end', text:'pin 1 · 3V3', b:1, c:'#111' },
@@ -196,15 +218,19 @@ const M = {
     { st:S123, x:pinXY(9)[0] - 16, y:754 - 6, a:'end', text:'pin 9 · GND', b:1, c:'#111' },
     { st:S123, x:pinXY(15)[0] - 40, y:pinXY(15)[1] - 6, a:'end', text:'pin 15 · SDA (GPIO22)', b:1, c:'#111' },
     { st:S123, x:pinXY(16)[0] + 16, y:pinXY(16)[1] - 6, text:'16 · SCL (GPIO23)', b:1, c:'#111' },
+    { st:S123, x:pinXY(7)[0] - 16, y:pinXY(7)[1] - 6, a:'end', text:'pin 7 · GPIO4', b:1, c:'#111' },
+    { st:S123, x:990, y:852, a:'end', text:'pin 17 · 3V3', b:1, c:'#111' },
+    { st:S123, x:1096, y:pinXY(14)[1] - 6, text:'14 · GND', b:1, c:'#111' },
+    { st:S123, x:968, y:960, text:'USB 2', b:1, c:'#111' },
     { st:[1], x:1012, y:140, text:'USB 2: screen, from Stage 2', c:'#999' },
-    { x:40, y:36, text:'Every orange ground symbol is the same chassis ground bolt (ring terminal on bare metal behind the dash).', size:12.5, c:'#333', b:1 },
+    { x:40, y:36, text:'Every orange ground symbol is the same chassis ground (ring terminal on bare metal behind the dash). The OBD port is not used.', size:12.5, c:'#333', b:1 },
   ],
 };
 
 // ---------- hover explanations ----------
 const WIRE_IDS = ['aon', 'aon', 'sw12', 'accsig', 'accsig', 'gcv', 'grl', 'grl', 'gop', 'p5pi', 'p5scr', 'p5hub', 'dsi',
   'gpsv', 'gpsg', 'gpstx', 'gpsrx', 'opout', 'opgnd', 'usbesp', 'usbssd', 'usbhub', 'cam1', 'cam2', 'cam3',
-  'canh', 'canl', 'sgnd', 'v33', 'lgnd', 'crx', 'ctx', 'cmpsda', 'cmpscl'];
+  'harn', 'harn', 'canh', 'canl', 'cgnd', 'v33', 'lgnd', 'crx', 'ctx', 'cmpsda', 'cmpscl', 'dhtd', 'dhtv', 'dhtg'];
 if (WIRE_IDS.length !== M.wires.length) console.error('WIRE_IDS does not match the wire list', WIRE_IDS.length, M.wires.length);
 M.wires.forEach((w, i) => { w.id = WIRE_IDS[i]; });
 
@@ -240,12 +266,12 @@ M.tips = {
     h:'<p>The Pi needs to know when the key turns off, but its GPIO pins only accept 3.3 V; 12 V would destroy them instantly.</p><p>Inside the PC817 is a tiny LED and a light sensor with <b>no electrical connection between them</b>. The car’s 12 V lights the LED; the sensor switches the Pi’s own 3.3 V signal. The car side and the Pi side never touch, so spikes on the car’s wiring can’t reach the Pi.</p><p><b>Key on:</b> the LED lights, the output transistor conducts and pulls OUT1 to GND (LOW). <b>Key off:</b> the transistor lets go and the Pi’s own built-in 1.8 kΩ pull-up on GPIO3 makes pin 5 HIGH (3.3 V).</p><p>The output side’s VCC terminal is left <b>unconnected</b>: the Pi’s pull-up is all it needs, so no wire on this board carries any voltage to the Pi at all. OUT1 can only ever connect pin 5 to ground.</p><p><b>Terminal names differ between boards.</b> If yours has <i>IN1 + G</i>: ACC → IN1, chassis → G (as drawn). If it has <i>VCC + GND + IN1</i> on the input side: ACC → VCC, IN1 → chassis ground. Either way, channel 1’s LED must light with the key on. Send a photo of both sides when it arrives.</p>',
     warn:'Isolation check before it touches the Pi, meter on beep: input-side G/GND to output-side GND must NOT beep. With 12 V on the input, OUT1 to output GND beeps; without it, silent.' },
   pi: s => ({ k:'Part · the computer', t:'Raspberry Pi 4B',
-    facts:[['Power', 'USB-C from converter USB 1'], ['Inputs', 'CAN data (ESP32 on USB 2), GPS (pins 8 / 10), compass (pins 15 / 16), key-off signal (pin 5)'], ['Outputs', (s >= 2 ? 'screen (DSI)' : 'nothing yet: set up over SSH') + (s === 3 ? ', video to the SSD' : '')]],
+    facts:[['Power', 'USB-C from converter USB 1'], ['Inputs', 'CAN data (ESP32 on USB 2), GPS (pins 8 / 10), compass (pins 15 / 16), key-off signal (pin 5), cabin temperature + humidity (DHT11 on pin 7)'], ['Outputs', (s >= 2 ? 'screen (DSI)' : 'nothing yet: set up over SSH') + (s === 3 ? ', video to the SSD' : '')]],
     h:'<p>The brain of the HUD. It reads the car’s CAN data (doors, locks, lamps) from the ESP32, its position from the GPS, and draws the dashboard on the screen.</p><p>The <b>GPIO header</b> (the black block with numbered pins) is where small signal wires connect. Coloured pins are used; grey ones are free.</p><p>It always gets to shut down cleanly thanks to the relay, and the SD card also runs <b>read-only</b> (overlay file system) as a second safety net in case power is ever cut unexpectedly.</p>' }),
   scr: { k:'Part · display (Stage 2)', t:'DFRobot 8.8″ bar screen (1920 × 480)',
     facts:[['Video', 'DSI flat ribbon from the Pi'], ['Power', 'USB-C from converter USB 2'], ['Mounting', 'Pi bolted to its back']],
     h:'<p>The wide, short screen that shows the HUD on the dashboard. The Pi sends the picture over the DSI ribbon (the same kind of connector the official Pi touchscreen uses), and the screen gets its power separately from the converter so it doesn’t load the Pi.</p>',
-    warn:'Check whether the screen also uses any GPIO header pins for power or touch. The GPS uses pins 1, 6, 8 and 10, and must not clash.' },
+    warn:'Check whether the screen also uses any GPIO header pins for power or touch. Pins 1, 5, 6, 7, 8, 9, 10, 14, 15, 16 and 17 are already in use (GPS, compass, shutdown signal, DHT11) and must not clash.' },
   gps: { k:'Part · position (Stage 1)', t:'BN-880 GPS module',
     facts:[['Where', 'on the dash top, flat, sticker up, printed arrow pointing forward'], ['GPS wires', 'VCC, GND, TX, RX to Pi pins 1, 6, 10, 8'], ['Compass wires', 'SDA, SCL to Pi pins 15, 16 (I²C bus 6)']],
     h:'<p>Receives GPS, GLONASS and BeiDou satellites and tells the Pi where the car is, about 2–5 m accurate. It sends a stream of text lines (NMEA) over a serial link at 9600 baud; <code>gpsd</code> on the Pi reads them.</p><p>It also has a <b>compass</b> chip (QMC5883L or HMC5883L) on its SDA / SCL wires. GPS only knows which way the car faces while it’s moving; the compass knows it even when parked or crawling. See the SDA and SCL wires for how it’s used.</p>',
@@ -260,14 +286,24 @@ M.tips = {
   c1: { k:'Part · camera (Stage 3)', t:'Front camera', h:'<p>A USB camera with built-in <b>H.264</b> encoding, so it sends ready-compressed video and the Pi doesn’t have to do the heavy work. Mounted behind the windscreen near the mirror, 1080p.</p>' },
   c2: { k:'Part · camera (Stage 3)', t:'Rear camera', h:'<p>Same type as the front camera, mounted at the rear window. Normal USB cables only work up to about 5 m, so it connects through an <b>active</b> USB extension cable that boosts the signal.</p>' },
   c3: { k:'Part · camera (Stage 3)', t:'Cabin camera', h:'<p>Points inside the car. Choose an <b>infrared (night vision)</b> model so it still records at night without any visible light.</p>' },
-  obd: { k:'Part · car’s data port', t:'OBD2 port (data only)',
-    facts:[['Used', 'pin 6 CAN-H, pin 14 CAN-L, pin 5 signal ground'], ['Not used', 'pin 16 (+12 V) and pin 4 (chassis ground)']],
-    h:'<p>The standard diagnostic socket under the dash. Pins 6 and 14 carry the car’s CAN bus: the network the car’s computers use to talk to each other, including the body computer that knows about the doors and lights.</p><p>In the permanent install the OBD port is used <b>only for data</b>. Power comes from the fuse box instead, where it’s properly fused and switched by the key.</p>' },
+  bcan: { k:'Part · car’s body network', t:'Body CAN wires behind the dash (yellow / violet)',
+    facts:[['Where', 'behind the dash, in the harness at the instrument cluster / infotainment screen'], ['CAN-H', '<b>yellow</b> wire, about 2.78 V to chassis with the ignition on'], ['CAN-L', '<b>violet</b> wire, about 2.21 V'], ['Speed', '500 kbps, read listen-only']],
+    h:'<p>The body CAN bus is the network the body computer, the cluster and the screen use to talk to each other, including the door, lock and lamp messages the HUD shows. Its two wires run as a <b>twisted pair</b>: CAN-H yellow, CAN-L violet.</p>'
+      + '<p><b>How to tap it for good:</b> a <b>non-cutting T-tap</b> (Posi-Tap style: it pierces with a pin and clamps, without cutting strands) on each wire, or strip a short window, wrap and <b>solder</b> the branch on and cover it with <b>heat-shrink</b>. The factory wire stays in one piece.</p>'
+      + '<p>Keep the branch to the module <b>short (under about 30 cm) and twisted</b>, like the factory pair.</p>'
+      + '<p>The OBD port isn’t used: it turned out to be a silent diagnosis-only line behind a gateway (0 frames), so the HUD reads the body CAN directly.</p>',
+    warn:'Never use scotch-lock / insulation-displacement “quick splice” taps: their blade cuts strands of these thin wires, and a broken CAN wire can bring up warning lights. Confirm the colours with the meter (2.78 V / 2.21 V, key on) before tapping. Yellow <i>connectors</i> and yellow-sleeved looms belong to the airbags: the CAN-H wire is a single yellow wire in a normal harness, not those.' },
+  dht: { k:'Part · cabin sensor (Stage 1)', t:'DHT11 temperature + humidity sensor',
+    facts:[['Pins', 'VCC → pin 17 (3.3 V), DATA → pin 7 (GPIO 4), GND → pin 14'], ['Pi setup', '<code>dtoverlay=dht11,gpiopin=4</code> in <code>/boot/firmware/config.txt</code>'], ['Range', '0–50 °C ±2 °C, 20–90 % RH ±5 %'], ['Board', '3-pin module: pull-up resistor and red power LED already on it']],
+    h:'<p>Gives the HUD the <b>cabin temperature and humidity</b>. The module has its own pull-up resistor on DATA, so it wires straight to the Pi with no extra parts.</p>'
+      + '<p>The Pi’s kernel driver reads it: after the overlay and a reboot, the values appear in <code>/sys/bus/iio/devices/iio:device0/</code> as <code>in_temp_input</code> (29000 = 29.0 °C) and <code>in_humidityrelative_input</code> (65000 = 65 %). A read occasionally fails with a timeout; the software just reads again (at most about once every 2 s).</p>'
+      + '<p><b>Where:</b> in a shaded spot in the cabin where air moves, <b>away from the Pi</b> (it’s warm), the AC vents and direct sun. A metre of Dupont / thin wire to the Pi is fine.</p>',
+    warn:'Power it from <b>3.3 V only</b> (pin 17), never 5 V: on 5 V its DATA line would carry 5 V into GPIO 4 and damage the Pi.' },
   sn: { k:'Part · CAN translator', t:'SN65HVD230 (VP230) CAN transceiver module',
-    facts:[['Car side', 'CANH and CANL in the blue screw terminal'], ['ESP32 side', '3.3V, GND, RX (data out), TX (tied to 3.3V)'], ['120 Ω', 'jumper OFF (it shorts CANH–CANL), "121" removed'], ['GND pins', 'only one: OBD pin 5 goes to the ESP32 instead']],
+    facts:[['Car side', 'CANH ← yellow, CANL ← violet, in the blue screw terminal'], ['ESP32 side', '3.3V, GND, RX (data out), TX (tied to 3.3V)'], ['120 Ω', 'jumper OFF (it shorts CANH–CANL), "121" removed'], ['GND pins', 'only one, to the ESP32; the ESP32 goes to chassis ground']],
     h:'<p>The CAN bus uses two wires with a voltage <i>difference</i> between them. This chip reads that difference and turns it into a simple 3.3 V on/off signal (RX) the ESP32 can read.</p><p><b>TX is tied to 3.3V</b> (short wire on the back): TX is the “send” input, and holding it at 3.3 V keeps the chip permanently silent. The car’s network cannot be disturbed, even by a software bug.</p><p>The <b>yellow jumper</b> switches in a 120 Ω terminator. The car’s bus already has its own at each end, so the jumper stays off.</p>' },
   esp: { k:'Part · CAN reader', t:'ESP32 (listen-only firmware)',
-    facts:[['From the module', '3.3V → 3V3, GND → GND, RX → G4'], ['OBD pin 5', 'on a second GND pin'], ['To the Pi', 'USB-C (power in, data out)'], ['G21', 'not connected: no transmit wire exists']],
+    facts:[['From the module', '3.3V → 3V3, GND → GND, RX → G4'], ['Ground', 'a second GND pin → chassis ground (same ground as the Pi power)'], ['To the Pi', 'USB-C (power in, data out)'], ['G21', 'not connected: no transmit wire exists']],
     h:'<p>A small microcontroller with a built-in CAN controller. It decodes every message on the bus (ID + data bytes), and passes them to the Pi over USB. The Pi picks out the door, lock and lamp bits found during the capture.</p><p>It runs in <b>listen-only mode</b>: it never acknowledges or sends anything. Together with the module’s TX tied high and no G21 wire, that makes three separate guarantees that nothing is ever sent to the car.</p><p>It gets its power from the Pi through the same USB cable.</p>' },
 
   // ---- wires ----
@@ -316,23 +352,28 @@ M.tips = {
     h:'<p>Ground for the optocoupler’s Pi side. It is deliberately <b>separate</b> from the car’s chassis ground on the other side of the opto: the two sides are linked only by light inside the chip.</p>' },
   usbesp: { k:'Wire · USB data', t:'ESP32 USB-C → Pi USB 2',
     facts:[['Cable', 'round USB data cable, about 1.5 m'], ['Carries', 'CAN messages to the Pi, 5 V power to the ESP32']],
-    h:'<p>The ESP32 sits near the OBD port; the Pi sits behind the screen. This one round cable carries the decoded CAN messages up to the Pi and power down to the ESP32 and SN65HVD230.</p>',
+    h:'<p>The ESP32 sits behind the dash next to the CAN tap; the Pi sits behind the screen. This one round cable carries the decoded CAN messages up to the Pi and power down to the ESP32 and SN65HVD230.</p>',
     warn:'It must be a <b>data</b> cable. Many cheap USB-C cables are charge-only and won’t work.' },
   usbssd: { k:'Wire · USB data (Stage 3)', t:'Pi USB 3 (blue) → SSD', h:'<p>The blue ports are USB 3, about 10 times faster than the black USB 2 ports. Recording three video streams needs that speed.</p>' },
   usbhub: { k:'Wire · USB data (Stage 3)', t:'Pi USB 2 → hub USB in', h:'<p>Data link between the Pi and the hub. Cameras are USB 2 devices, so a black USB 2 port is fine; the blue USB 3 port is kept for the SSD.</p>' },
   cam1: { k:'Wire · USB data (Stage 3)', t:'Hub port 1 → front camera', h:'<p>Carries the front camera’s compressed H.264 video to the Pi through the hub, and powers the camera.</p>' },
   cam2: { k:'Wire · USB data (Stage 3)', t:'Hub port 2 → rear camera', h:'<p>Runs to the back of the car, about 5 m, so it needs an <b>active</b> USB extension cable with a built-in signal booster. A plain extension that long won’t work reliably.</p>' },
   cam3: { k:'Wire · USB data (Stage 3)', t:'Hub port 3 → cabin camera', h:'<p>Carries the cabin camera’s video. Short run: the camera sits near the mirror.</p>' },
-  canh: { k:'Wire · CAN data', t:'OBD pin 6 (CAN-H) → module screw terminal CANH',
-    facts:[['Signal', 'CAN high, 500 kbps, idles at about 2.5 V'], ['Cable', 'twisted together with CAN-L']],
-    h:'<p>One of the two wires of the car’s CAN bus. The car’s computers send messages as a voltage <i>difference</i> between CAN-H and CAN-L, which makes it immune to electrical noise.</p><p>Keep CAN-H and CAN-L twisted together all the way: that’s what keeps the noise immunity.</p>',
-    warn:'Data only. Never connect it to anything with power: 12 V here could damage the car’s modules.' },
-  canl: { k:'Wire · CAN data', t:'OBD pin 14 (CAN-L) → module screw terminal CANL',
-    facts:[['Signal', 'CAN low, the mirror of CAN-H'], ['Cable', 'twisted together with CAN-H']],
+  harn: { k:'Car wiring · body CAN', t:'Factory CAN pair: yellow CAN-H, violet CAN-L',
+    facts:[['Where', 'behind the dash, at the instrument cluster / infotainment wiring'], ['Ignition on', 'yellow ≈ 2.78 V, violet ≈ 2.21 V to chassis']],
+    h:'<p>The car’s own twisted pair. It stays in one piece: the dots are the two taps where the short branch to the module joins it.</p>',
+    warn:'Don’t cut it and don’t use scotch-locks: non-cutting T-taps, or solder + heat-shrink.' },
+  canh: { k:'Wire · CAN data', t:'Yellow wire (CAN-H) → module screw terminal CANH',
+    facts:[['Signal', 'CAN high, 500 kbps, about 2.78 V to chassis with the ignition on'], ['Tap', 'non-cutting T-tap (Posi-Tap style), or soldered + heat-shrink'], ['Branch', 'under about 30 cm, twisted together with CAN-L']],
+    h:'<p>One of the two wires of the body CAN bus. The car’s computers send messages as a voltage <i>difference</i> between CAN-H and CAN-L, which makes it immune to electrical noise.</p><p>Keep the branch short and twisted with the violet one: that’s what keeps the noise immunity, and a long untwisted stub can disturb the bus.</p>',
+    warn:'Data only. Never connect it to anything with power: 12 V here could damage the car’s modules. Never a scotch-lock: it cuts strands.' },
+  canl: { k:'Wire · CAN data', t:'Violet wire (CAN-L) → module screw terminal CANL',
+    facts:[['Signal', 'CAN low, the mirror of CAN-H, about 2.21 V with the ignition on'], ['Tap', 'same as CAN-H'], ['Branch', 'twisted together with CAN-H']],
     h:'<p>The second CAN wire. When a bit is sent, CAN-H rises and CAN-L falls by the same amount; the transceiver reads the gap between them.</p>',
     warn:'Data only. Never connect it to anything with power.' },
-  sgnd: { k:'Wire · signal ground', t:'OBD pin 5 (signal ground) → ESP32 GND (a second GND pin)',
-    h:'<p>The module has only one GND pin, used by the ESP32 ground wire, so pin 5 lands on another ESP32 GND pin: they’re all joined inside the ESP32, so it reaches the module the same way.</p><p>The car’s clean reference ground for data. It lets the transceiver measure the CAN voltages relative to the same 0 V the car’s modules use. This is not a power ground: pin 4 (chassis ground) isn’t used in the permanent install.</p>' },
+  cgnd: { k:'Wire · ground', t:'ESP32 GND (a second GND pin) → chassis ground',
+    facts:[['Cable', 'thin black wire + ring terminal (or the same bolt as the other grounds)'], ['Why', 'a common 0 V for the CAN reader, the car and the Pi']],
+    h:'<p>The module has only one GND pin, used by the ESP32 ground wire, so this ground lands on another ESP32 GND pin: they’re all joined inside the ESP32, so it reaches the module the same way.</p><p>The transceiver measures the CAN voltages against its own ground, so that ground must be the car’s. It’s the same common ground as the Pi’s power (the converter’s IN− goes to chassis too, and the ESP32 is grounded through its USB cable as well); this short wire just gives the CAN reader a direct, clean path.</p>' },
   v33: { k:'Wire · 3.3 V power', t:'Module 3.3V ↔ ESP32 3V3',
     h:'<p>The ESP32 powers the transceiver from its 3.3 V regulator, so the CAN chip’s signals are exactly 3.3 V logic, matching the ESP32’s pins. The dot is a junction: the same 3.3 V also feeds the TX safety wire.</p>' },
   lgnd: { k:'Wire · logic ground', t:'Module GND (its only GND) ↔ ESP32 GND',
@@ -345,6 +386,15 @@ M.tips = {
 };
 
 Object.assign(M.tips, {
+  dhtd: { k:'Wire · sensor data', t:'DHT11 DATA → Pi pin 7 (GPIO 4)',
+    facts:[['Signal', '3.3 V single-wire data, read by the <code>dht11</code> kernel overlay'], ['Pull-up', 'on the DHT11 board already']],
+    h:'<p>The Pi starts a reading by pulling this line low for a moment; the DHT11 answers with 40 bits: humidity, temperature and a checksum. The kernel driver does the timing, so the HUD just reads two files.</p><p>Pin 7 (GPIO 4) is free and is the overlay’s default pin: <code>dtoverlay=dht11,gpiopin=4</code>.</p>' },
+  dhtv: { k:'Wire · 3.3 V power', t:'Pi pin 17 (3.3 V) → DHT11 VCC',
+    facts:[['Carries', 'about 1 mA (a little more while measuring) plus the red LED']],
+    h:'<p>Powers the sensor from the Pi’s second 3.3 V pin (pin 1 already feeds the GPS). Because the module’s pull-up goes to its own VCC, running it on 3.3 V keeps the DATA line at 3.3 V, safe for the Pi.</p>',
+    warn:'Never 5 V: DATA would then carry 5 V into GPIO 4.' },
+  dhtg: { k:'Wire · logic ground', t:'DHT11 GND → Pi pin 14 (GND)',
+    h:'<p>The sensor’s ground, on a free GND pin of the header (pins 6 and 9 are taken by the GPS and the optocoupler).</p>' },
   cmpsda: { k:'Wire · compass data (I²C)', t:'GPS SDA → Pi pin 15 (GPIO22)',
     facts:[['Bus', 'I²C bus 6: <code>dtoverlay=i2c6</code>'], ['Carries', 'compass readings (the magnetic field in 3 axes)'], ['Chip', 'QMC5883L (address 0x0D) or HMC5883L (0x1E)']],
     h:'<p>SDA is the <b>data</b> line of the I²C bus. The Pi asks the compass chip for a reading and the answer comes back on this wire, many times a second.</p><p><b>Why the compass:</b> GPS only knows the direction the car faces while it’s moving (above about 5–10 km/h). The compass knows it even when parked, starting off or crawling in traffic.</p><p><b>Why pins 15 / 16 and not the usual I²C pins 3 / 5:</b> pin 5 (GPIO3) is the shutdown signal, and it must stay there because it’s the only pin that can wake a halted Pi. The Pi 4 has spare I²C buses; bus 6 uses pins 15 and 16.</p><p><b>Pull-ups:</b> I²C needs a resistor from each line up to 3.3 V. Pins 15 / 16 have none on the Pi, so they must come from the BN-880. Most compass boards have them, but check (see the Stage 1 notes): if missing, add two 4.7 kΩ resistors to pin 1. Either way nothing can exceed 3.3 V, because the BN-880 runs on 3.3 V.</p>' },
@@ -373,13 +423,16 @@ const CONN = [
   R(S123, 'GPS', 'Pi <b>pin 10</b> (RXD)', 'GPS <b>TX</b>', COL.gps, ''),
   R(S123, 'GPS', 'Pi <b>pin 15</b> (GPIO22, I²C-6 SDA)', 'GPS <b>SDA</b> (compass)', COL.i2c, 'same JST → Dupont cable'),
   R(S123, 'GPS', 'Pi <b>pin 16</b> (GPIO23, I²C-6 SCL)', 'GPS <b>SCL</b> (compass)', COL.i2c, ''),
-  R(S123, 'CAN reader', 'OBD <b>pin 6</b> (CAN-H)', 'Module screw terminal <b>CANH</b>', COL.canh, 'twisted pair with pin 14'),
-  R(S123, 'CAN reader', 'OBD <b>pin 14</b> (CAN-L)', 'Module screw terminal <b>CANL</b>', COL.canl, '', '7 5'),
-  R(S123, 'CAN reader', 'OBD <b>pin 5</b> (signal GND)', 'ESP32 <b>GND</b> (a second GND pin)', COL.sgnd, 'Dupont / soldered'),
+  R(S123, 'CAN reader', 'Body CAN <b>CAN-H</b> · <b>yellow</b> wire (≈ 2.78 V), behind the dash', 'Module screw terminal <b>CANH</b>', COL.canh, 'non-cutting T-tap or solder + heat-shrink; twisted with CAN-L, under 30 cm'),
+  R(S123, 'CAN reader', 'Body CAN <b>CAN-L</b> · <b>violet</b> wire (≈ 2.21 V)', 'Module screw terminal <b>CANL</b>', COL.canl, 'same; never a scotch-lock', '7 5'),
+  R(S123, 'CAN reader', 'ESP32 <b>GND</b> (a second GND pin)', 'chassis ground', COL.pgnd, 'thin black wire, ring terminal'),
   R(S123, 'CAN reader', 'Module <b>3.3V</b>', 'ESP32 <b>3V3</b>', COL.v33, 'Dupont / soldered'),
   R(S123, 'CAN reader', 'Module <b>GND</b> (its only GND)', 'ESP32 <b>GND</b>', COL.lgnd, ''),
   R(S123, 'CAN reader', 'Module <b>RX</b>', 'ESP32 <b>G4</b>', COL.sig, ''),
   R(S123, 'CAN reader', 'Module <b>TX</b>', 'Module <b>3.3V</b>', COL.v33, 'short wire on the back: can never transmit'),
+  R(S123, 'Cabin sensor', 'Pi <b>pin 17</b> (3V3)', 'DHT11 <b>VCC</b>', COL.v33, 'Dupont / thin wire. Never 5 V'),
+  R(S123, 'Cabin sensor', 'Pi <b>pin 7</b> (GPIO 4)', 'DHT11 <b>DATA</b>', COL.sig, '<code>dtoverlay=dht11,gpiopin=4</code>'),
+  R(S123, 'Cabin sensor', 'Pi <b>pin 14</b> (GND)', 'DHT11 <b>GND</b>', COL.lgnd, ''),
   R(S123, 'USB data', 'ESP32 <b>USB-C</b>', 'Pi <b>USB 2</b>', COL.usb, 'round USB data cable ~1.5 m'),
   R(S3, 'USB data', 'Pi <b>USB 3</b> (blue)', '<b>SSD</b>', COL.usb, ''),
   R(S3, 'USB data', 'Pi <b>USB 2</b>', 'Hub <b>USB in</b>', COL.usb, ''),
@@ -388,9 +441,9 @@ const CONN = [
 const fz = r => `<span class="fz" style="background:${FUSECOL[r]}"></span>`;
 const FUSES = {};
 for (const n of [1, 2, 3]) FUSES[n] = [
-  `${fz('5 A')}<b>Slot #13 (room lamp, always-on) add-a-fuse: 5 A</b> (tan). Feeds the relay → converter → ${['Pi, ESP32, GPS', 'Pi, screen, ESP32, GPS', 'everything, about 3 A at full load'][n - 1]}.`,
+  `${fz('5 A')}<b>Slot #13 (room lamp, always-on) add-a-fuse: 5 A</b> (tan). Feeds the relay → converter → ${['Pi, ESP32, GPS, DHT11', 'Pi, screen, ESP32, GPS, DHT11', 'everything, about 3 A at full load'][n - 1]}.`,
   `${fz('2 A')}<b>Slot #5 (empty USB slot; or #2) ACC add-a-fuse: 2 A</b> (grey), or <b>3 A</b> (violet) from your fuse set. Carries only the “key on” signal to the relay trigger and the optocoupler (a few mA).`];
-const COMMON_FUSE = 'No inline fuse holder here: that one is only for the capture rig (OBD pin 16). In this install the add-a-fuses hold the fuses. Add-a-fuse in #13: the car’s 15 A in the lower position, our fuse on top. In #5 the lower position stays empty (no car fuse there). Use the “Mini” add-a-fuse; it must sit fully in and feel snug.';
+const COMMON_FUSE = 'No inline fuse holder here. In this install the add-a-fuses hold the fuses. Add-a-fuse in #13: the car’s 15 A in the lower position, our fuse on top. In #5 the lower position stays empty (no car fuse there). Use the “Mini” add-a-fuse; it must sit fully in and feel snug.';
 const NOTES = {
   1:['Key on: relay closes, everything boots. Key off: opto tells the Pi → Pi shuts down cleanly → 90 s later the relay cuts the power.',
      'Shutdown signal: key on = pin 5 LOW, key off = HIGH. A script shuts down after 10 s of key off (not the instant <code>gpio-shutdown</code> overlay: ACC can drop while cranking). A halted Pi 4 wakes when pin 5 goes LOW, so the key coming back within the 90 s starts it again.',
@@ -403,10 +456,12 @@ const NOTES = {
      'GPS: <code>raspi-config</code> serial hardware on, login console off; <code>dtoverlay=disable-bt</code>; gpsd at 9600 baud.',
      'Compass: <code>dtoverlay=i2c6</code>, then <code>i2cdetect -y 6</code> shows 0x0D (QMC5883L) or 0x1E (HMC5883L). Mount flat, arrow forward; calibrate with one slow full circle.',
      'Compass pull-ups: pins 15 / 16 have none on the Pi. With the BN-880 powered and SDA / SCL not yet on the Pi, SDA and SCL to GND should read about 3.3 V (its own pull-ups). If they read 0 V, add a 4.7 kΩ resistor from each to pin 1 (3.3 V).',
-     'SN65HVD230 (VP230): jumper off and “121” resistor removed (no 120 Ω), TX wired to 3.3V. OBD pins 4 and 16 are not connected.',
+     'SN65HVD230 (VP230): jumper off and “121” resistor removed (no 120 Ω), TX wired to 3.3V. ESP32’s second GND pin to chassis ground.',
+     'Body CAN: CAN-H = <b>yellow</b> (≈ 2.78 V key on), CAN-L = <b>violet</b> (≈ 2.21 V), 500 kbps, listen-only. Non-cutting T-taps or solder + heat-shrink, never scotch-locks; branch twisted and under 30 cm. The OBD port is not used (silent behind a gateway).',
+     'DHT11: VCC → pin 17 (3.3 V, never 5 V), DATA → pin 7 (GPIO 4), GND → pin 14; <code>dtoverlay=dht11,gpiopin=4</code> in <code>/boot/firmware/config.txt</code>. Mount it shaded, away from the Pi, vents and sun.',
      'Standby drain from the relay: about 20 mA (≈0.5 Ah per day).'],
   2:['Pi bolted to the back of the screen; the DSI ribbon stays short and flat.',
-     'Before wiring, check the screen doesn’t also need GPIO header pins already in use (1, 5, 6, 8, 9, 10, 15, 16).',
+     'Before wiring, check the screen doesn’t also need GPIO header pins already in use (1, 5, 6, 7, 8, 9, 10, 14, 15, 16, 17).',
      'Shutdown works the same: key off → clean shutdown → power cut 90 s later.'],
   3:['On key off the Pi now also closes the current clip and unmounts the SSD before shutting down.',
      'SSD: ext4, 1–3 minute .ts clips, fsck at boot.',
@@ -416,7 +471,8 @@ const NOTES = {
 let CUR = 1;
 function show(stage) {
   CUR = stage;
-  document.getElementById('legend').innerHTML = legendHTML();
+  document.getElementById('legend').innerHTML = legendHTML().replace('>CAN-H<', '>CAN-H · yellow wire<').replace('>CAN-L<', '>CAN-L · violet wire<')
+    .replace(/<span><svg width="34" height="10"><line [^>]*\/><\/svg>Signal ground \(OBD pin 5\)<\/span>/, '');
   drawDiagram(document.getElementById('dia'), M, stage);
   document.querySelectorAll('#bar button').forEach(b => b.classList.toggle('on', +b.dataset.s === stage));
   let html = '<tr><th></th><th>From</th><th>To</th><th>Wire</th></tr>', grp = '', i = 0;

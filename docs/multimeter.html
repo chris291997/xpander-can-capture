@@ -81,7 +81,7 @@
         <ol>
           <li>Leads <b>always</b> in <b>COM</b> (black) and <b>VΩHz</b> (red). Never use the <b>10A</b> or <b>BAT/mA</b> sockets in this project: touching a voltage with the red lead there is a short circuit through the meter.</li>
           <li><b>Voltage:</b> dial on <b>20V</b> with <b>DC</b> on the display. Not <b>12V BAT</b>: that's a battery tester that puts a load on what it measures.</li>
-          <li><b>Beep and Ω only on things with no power</b> (adapter unplugged, cable out of the car).</li>
+          <li><b>Beep and Ω only on things with no power</b> (adapter unplugged; in the car, ignition off for a minute).</li>
           <li>Turn the dial only with the probes <b>off</b> the circuit.</li>
           <li>Never let one probe tip touch <b>two</b> pins or screws at once.</li>
         </ol>
@@ -244,8 +244,8 @@ const SCENES = {
       + probe(166, 112, 60, 20, RED) + probe(292, 112, 400, 20, BLK)
       + txt(166, 176, '+5 V', 'pt') + txt(292, 176, 'GND', 'pt') + txt(166, 190, '(outer contact)', 'pts') + txt(292, 190, '(outer contact)', 'pts')
       + txt(230, 207, (o && o.title) || 'never touch the two middle contacts', 'pts'),
-  two: (o) => `<circle cx="120" cy="120" r="16" fill="#fcc419" stroke="#e67700" stroke-width="3"/>
-      <circle cx="340" cy="120" r="16" fill="#ced4da" stroke="#495057" stroke-width="3"/>`
+  two: (o) => `<circle cx="120" cy="120" r="16" fill="${o.ac || '#fcc419'}" stroke="${o.ac ? '#5f1f73' : '#e67700'}" stroke-width="3"/>
+      <circle cx="340" cy="120" r="16" fill="${o.bc || '#ced4da'}" stroke="${o.bc ? '#5f1f73' : '#495057'}" stroke-width="3"/>`
       + probe(120, 120, 40, 25, RED) + probe(340, 120, 420, 25, BLK)
       + txt(120, 162, o.a, 'pt') + txt(340, 162, o.b, 'pt')
       + (o.a2 ? txt(120, 180, o.a2, 'pts') : '') + (o.b2 ? txt(340, 180, o.b2, 'pts') : '')
@@ -455,7 +455,7 @@ const TABS = [
   { t:'Beep and ohms: only with the power off', dial:'beep', mode:'beep', lcd:{v:'0L', f:'•)))'}, expect:'beep = connected',
     scene:{k:'two', a:'point A', b:'point B', note:'no power anywhere in what you are testing'}, html:`
     <ul>
-      <li>Only on things with <b>no power</b>: adapter unplugged, cable out of the car, Pi off.</li>
+      <li>Only on things with <b>no power</b>: adapter unplugged, car ignition off for a minute, Pi off.</li>
       <li><span class="ok">Continuous beep</span>: the two points are connected.</li>
       <li><b>Silent and OL</b>: not connected.</li>
       <li><b>A short chirp that stops</b>: a capacitor charging up from the meter. Normal across a converter's terminals; it means "not shorted".</li>
@@ -476,7 +476,7 @@ const TABS = [
       <li>A <b>barrel-to-screw-terminal adapter</b> so you don't cut anything: search <code>DC female jack screw terminal 5.5x2.1</code> (about ₱20). Most router plugs are 5.5 × 2.1 mm.</li>
       <li>Two short wires (any of your 18 AWG).</li>
     </ul>
-    <p><b>No 12 V adapter?</b> Skip this tab: checks 5–6 in the car test the same things.</p>
+    <p><b>No 12 V adapter?</b> Skip this tab.</p>
     <p><b>Why test at home:</b> a bad converter shows up on your desk, not under the dashboard, and the Pi never sees a wrong voltage.</p>` },
   { t:'Measure the adapter first', dial:'20V', mode:'DC', lcd:{v:'12.31', u:'V', f:'DC'}, expect:'12.0–13.5 V',
     scene:{k:'barrel'}, cap:'Adapter plugged into the wall, nothing connected to its plug', html:`
@@ -731,7 +731,7 @@ const TABS = [
       <li><b>The chip</b> (middle): 8 legs. The <b>dot</b> marks <b>leg 1</b>; legs 1–4 run along the dot's side.</li>
       <li><b>The yellow jumper</b>: on this board it <b>shorts CANH to CANL</b>. Keep it <b>off</b>, always.</li>
       <li><b>The "121" resistor</b> (120 Ω terminator, right side): always connected. It gets <b>removed</b> for the car.</li>
-      <li><b>Blue screw terminal</b> (right): CANH and CANL, to OBD pins 6 and 14.</li>
+      <li><b>Blue screw terminal</b> (right): CANH and CANL, to the car's <b>yellow</b> (CAN-H) and <b>violet</b> (CAN-L) wires behind the dash.</li>
     </ul>
     <p>Nothing is powered in this whole tab: the module is on its own, not connected to anything.</p>` },
   { t:'TX pin goes to chip leg 1', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'beeps',
@@ -808,26 +808,44 @@ const TABS = [
       <li><span class="ok">✅ "121" removed: shows OL</span> (over range) or a large number. That's the state it must be in for the car.</li>
     </ul>
     <p>Step by step: the "Prepare the CAN module" tab.</p>` },
-  { t:'Check 3: identify the OBD cable wires', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'beeps on the matching wire',
-    scene:{k:'two', a:'metal pin in the OBD plug', b:'bare end of a wire'}, html:`
+  { t:'Check 3: a good chassis ground (in the car)', dial:'20V', mode:'DC', lcd:{v:'12.46', u:'V', f:'DC'}, expect:'about 12 V (12–12.8 V)',
+    scene:{k:'two', a:'12 V socket', a2:'(centre contact)', b:'chassis bolt', b2:'(bare metal on the dash)', note:'ignition ON, engine off'}, html:`
     <ul>
-      <li>One probe on a pin inside the OBD plug, the other on a bare wire end. Beep = that's the wire for that pin.</li>
-      <li>Do pins <b>4, 5, 6, 14, 16</b>. Expected: 6 green, 14 green-white, 4 orange, 5 light blue, 16 red.</li>
-      <li><b>Write down what you actually find</b>, and label each wire with tape.</li>
-    </ul>` },
-  { t:'Check 4: short check (most important)', dial:'beep', mode:'beep', lcd:{v:'0L', f:'•)))'}, expect:'silent every time',
-    scene:{k:'two', a:'red wire (pin 16)', b:'each other wire', note:'green, green-white, orange, light blue, one by one'}, html:`
-    <ul><li>Red wire against each of the others in turn.</li></ul>
-    <p><span class="ok">✅ None of them beeps.</span> <span class="bad">❌ One beeps:</span> the cable is faulty. Don't use it.</p>` },
-  { t:'Check 5: converter input (in the car)', dial:'20V', mode:'DC', lcd:{v:'12.48', u:'V', f:'DC'}, expect:'12–12.8 V (14.4 V engine on)',
-    scene:{k:'term', labels:['VIN+','VIN−'], red:0, black:1, title:'HW-688 input, cable in the OBD port, Pi not connected'}, html:`
-    <p><span class="ok">✅ 12–12.8 V</span> car off, up to 14.4 V with the engine running. <b>0 V:</b> check the fuse and connections. Minus sign: probes swapped.</p>` },
-  { t:'Check 6: converter output (in the car)', dial:'20V', mode:'DC', lcd:{v:'5.14', u:'V', f:'DC'}, expect:'5.0–5.25 V',
-    scene:{k:'term', labels:['5V','GND'], red:0, black:1, title:'HW-688 output screws'}, html:`
-    <p><span class="ok">✅ 5.0–5.25 V</span> → safe to plug in the Pi. <span class="bad">❌ Over 5.3 or under 4.9:</span> don't.</p>` },
-  { t:'Check 7 (optional): the car’s CAN termination', dial:'200R', mode:'ohm', lcd:{v:'60.2', u:'Ω'}, expect:'about 60',
-    scene:{k:'two', a:'OBD port pin 6', b:'OBD port pin 14', note:'ignition OFF, nothing plugged in; thin tips, one hole each'}, html:`
-    <p>A curiosity check: <b>about 60</b> means the car's two terminators are there. You can skip it.</p>` },
+      <li><b>Black probe</b> on the bare-metal <b>chassis bolt</b> you will use for the rig's ground.</li>
+      <li><b>Red probe</b> on the centre contact of the <b>12 V socket</b> (cigarette lighter).</li>
+    </ul>
+    <p><span class="ok">✅ About 12 V</span> (12–12.8 V): the bolt is a good ground. <b>0 V or jumping around:</b> paint or a loose bolt; try another bolt. Minus sign: probes swapped.</p>` },
+  { t:'Check 4: CAN-H, the yellow wire', dial:'20V', mode:'DC', lcd:{v:'2.78', u:'V', f:'DC'}, expect:'2.7–2.8 V',
+    scene:{k:'two', a:'yellow wire', a2:'(needle, CAN-H)', b:'chassis bolt', note:'ignition ON, engine off; behind the dash'}, html:`
+    <ol>
+      <li><b>Ignition OFF</b>: slide a needle into the <b>yellow</b> wire from the wire side of the connector (back-probe; nothing cut).</li>
+      <li><b>Ignition ON</b>, engine off. <b>Black probe</b> on the chassis bolt, <b>red probe</b> on the yellow wire's needle.</li>
+    </ol>
+    <p><span class="ok">✅ About 2.7–2.8 V</span> (you measured 2.78): a little <b>above</b> 2.5 V, as CAN-H should be while the bus is busy.</p>
+    <p><b>About 12 V:</b> wrong wire, take the needle out. <b>0 V:</b> the needle isn't touching the contact.</p>` },
+  { t:'Check 5: CAN-L, the violet wire', dial:'20V', mode:'DC', lcd:{v:'2.21', u:'V', f:'DC'}, expect:'2.2–2.3 V',
+    scene:{k:'two', a:'violet wire', a2:'(needle, CAN-L)', ac:'#9c36b5', b:'chassis bolt', note:'ignition ON, engine off; behind the dash'}, html:`
+    <ul>
+      <li>Same as check 4, with the red probe on the <b>violet</b> wire's needle.</li>
+    </ul>
+    <p><span class="ok">✅ About 2.2–2.3 V</span> (you measured 2.21): a little <b>below</b> 2.5 V. CAN-H above, CAN-L below: that's a live CAN pair.</p>
+    <p>Both exactly 2.5 V and not moving: the bus is quiet (ignition really ON?) or it's the wrong pair.</p>` },
+  { t:'Check 6: the car’s CAN termination', dial:'200R', mode:'ohm', lcd:{v:'60.2', u:'Ω'}, expect:'about 60 (50–70 is fine)',
+    scene:{k:'two', a:'yellow wire', a2:'(needle, CAN-H)', b:'violet wire', b2:'(needle, CAN-L)', bc:'#9c36b5', note:'ignition OFF and waited a minute; nothing connected to the needles'}, html:`
+    <ol>
+      <li><b>Ignition OFF</b>, then wait about a minute so the car's modules go to sleep (Ω only on things with no power).</li>
+      <li>Nothing connected to the needles yet. Dial on <b>200Ω</b>.</li>
+      <li>Red probe on the <b>yellow</b> needle, black on the <b>violet</b> needle.</li>
+    </ol>
+    <p><span class="ok">✅ About 60 Ω</span>: the bus's two 120 Ω terminators in parallel. Anything from <b>50 to 70 Ω</b> is fine.</p>
+    <p><b>About 120:</b> one terminator only (fine for listening, just note it). <b>OL:</b> a needle isn't touching. <b>Near 0:</b> the needles touch each other.</p>` },
+  { t:'Check 7: the needles reach the module', dial:'20V', mode:'DC', lcd:{v:'2.78', u:'V', f:'DC'}, expect:'CANH ≈ 2.7–2.8 V · CANL ≈ 2.2–2.3 V',
+    scene:{k:'two', a:'module CANH screw', a2:'(then the CANL screw)', b:'chassis bolt', note:'needle leads connected, ignition ON, engine off'}, html:`
+    <ul>
+      <li>Needle leads connected: yellow → module <b>CANH</b>, violet → <b>CANL</b>. Ignition <b>ON</b>, engine off.</li>
+      <li>Black probe on the <b>chassis bolt</b>; red probe on the <b>CANH</b> screw, then on the <b>CANL</b> screw.</li>
+    </ul>
+    <p><span class="ok">✅ The same as checks 4 and 5</span>: CANH about 2.7–2.8 V, CANL about 2.2–2.3 V. Then the needles make contact and the leads aren't swapped.</p>` },
   { t:'Check 8: find the two fuse slots', dial:'20V', mode:'DC', lcd:{v:'12.52', u:'V', f:'DC'}, expect:'#13: 12 V always · #5: 12 V key on only',
     scene:{k:'two', a:'fuse test point', a2:'(tiny metal spot on top)', b:'bare metal ground', b2:'(the bolt you’ll use)'}, html:`
     <ul>

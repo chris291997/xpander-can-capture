@@ -4,28 +4,32 @@ Find the **door, lock and lamp signals** on the CAN bus of a **2025 Mitsubishi X
 [Xpander HUD](../xpander-hud) dashboard can show real door status.
 
 Standard OBD2 has no door data. Mitsubishi's body computer (ETACS) handles doors and lights over
-CAN, but its message IDs aren't public. So we **listen** to the OBD port while opening each door,
-and let a script find which bits change.
+CAN, but its message IDs aren't public. So we **listen** to the **body CAN** behind the dash (the
+**yellow** and **violet** wires at the instrument cluster / infotainment wiring) while opening each
+door, and let a script find which bits change. (The OBD port isn't used: it's a silent
+diagnosis-only line, see [Capture session](#capture-session-in-the-car-about-30-minutes).)
 
 **Safety:** listen-only twice over. The ESP32 runs its CAN controller in **listen-only** mode (never
 transmits, never acknowledges), and the transceiver's transmit input (TX on the module) is **wired to 3.3V**, so
-it physically can't drive the bus even while the ESP32 boots. Pin 16 (12 V) only feeds the Pi's power converter, through a
-fuse; it never touches the CAN parts.
+it physically can't drive the bus even while the ESP32 boots. During the capture **nothing takes power
+from the car**: the Pi and the ESP32 run on a power bank.
 
 ```
- Car OBD port ──(pins 6, 14, 5)──> SN65HVD230 ──> ESP32 ──USB──> Raspberry Pi 4B <──SSH── phone (Termux)
-      └──(pins 16, 4)──[3 A fuse]──> HW-688 12V→5V ──USB-A→C──┘
+ Body CAN behind the dash
+   yellow (CAN-H) ──┐
+   violet (CAN-L) ──┴──> SN65HVD230 ──> ESP32 ──USB──> Raspberry Pi 4B <──SSH / web page── phone
+ chassis bolt ─────────────────────> ESP32 GND            └── USB-C ── power bank
 ```
 
 ---
 
 ## The plan, step by step
 
-**Current phase: 2 (preparing at home).** Nothing touches the car until Phase 3.
+**Current phase: 3 (capturing in the car).** Body CAN found and first captures analysed (doors, locks, lamps, gear); the remaining signals are being recorded with the phone label page.
 
 ### Phase 1: Buy the parts
-Everything in [Parts](#parts): ESP32, SN65HVD230 module, OBD cable, jumper wires, Wago connectors,
-fuse and holder, USB cables, and the tools (multimeter, soldering iron, tape, stripper).
+Everything in [Parts](#parts): ESP32, SN65HVD230 module, back-probe needles, jumper wires, Wago
+connectors, power bank, USB cables, and the tools (multimeter, soldering iron, tape, stripper).
 Tick them off in the [Order checklist](#order-checklist).
 
 ### Phase 2: Prepare at home (about 1–2 hours, no car)
@@ -43,27 +47,32 @@ Tick them off in the [Order checklist](#order-checklist).
 4. **Wire the ESP32 to the module:** 3 jumper wires: 3.3V → 3V3, GND → GND, RX → G4 ([Wiring](#esp32--sn65hvd230)).
 5. **Desk test** ([Setup 3](#3-desk-test)): ESP32 into the Pi, `capture.py --check` finds it.
    "No CAN frames" is expected without the car.
-6. **Prepare the OBD cable:**
-   - find the pin 4, 5, 6, 14 and 16 wires with the multimeter, then do the short check
-     ([Multimeter guide](#multimeter-guide) checks 3–4)
-   - tape off every unused wire
-   - fit the 3 A [fuse](#fuse) holder on the red wire, close to the plug
-   - fuse → HW-688 VIN+, orange → VIN− ([Power](#power-for-the-pi))
-   - join green, green-white and light blue to the module with Wago connectors
+6. **Prepare the probe leads** ([Body CAN wires](#body-can-wires-behind-the-dash)):
+   - two back-probe needles with leads: one for **yellow → module CANH**, one for **violet → module
+     CANL** (label them)
+   - a ground lead with a ring terminal or clip for a **chassis bolt → ESP32 GND** (a second GND pin)
+   - charge the **power bank** ([Power](#power-for-the-pi)); nothing is powered from the car
 
 ### Phase 3: Capture in the car (about 30–45 minutes, parked)
-1. **Ignition off.** Plug the cable into the OBD port under the dashboard.
-2. **Measure the HW-688 input and output** ([Multimeter guide](#multimeter-guide) checks 5–6):
-   about 12 V in, 5.0–5.25 V out. Then connect the Pi, and the ESP32 to the Pi.
-3. **Ignition ON, engine off.** Wait about a minute for the Pi to boot and join the hotspot.
-4. On the phone: `capture.py --check` should now show CAN messages (e.g. 40+ IDs).
-5. Run the **guided session** (`capture.py`), about 60 short steps: do the action, press Enter,
-   wait 4 seconds.
+1. **Ignition off.** Find the yellow / violet pair behind the dash and a chassis bolt. Back-probe
+   one needle into each wire (nothing cut). Check the bus termination: yellow ↔ violet about
+   **60 Ω** ([Multimeter guide](#multimeter-guide) check 6).
+2. **Ignition ON, engine off.** Check the ground bolt and the two wires ([Multimeter guide](#multimeter-guide)
+   checks 3–5): bolt ↔ 12 V socket about 12 V, yellow about 2.7–2.8 V, violet about 2.2–2.3 V.
+3. **Ignition off.** Connect the needle leads to the module (yellow → CANH, violet → CANL) and the
+   ground lead to the bolt, then the ESP32 to the Pi and the Pi to the power bank.
+4. **Ignition ON, engine off.** Check 7: the module's screws show the same voltages, so the needles
+   make contact. Wait about a minute for the Pi to boot and join the hotspot.
+   On the phone: `capture.py --kbps 500 --check` should show CAN messages (about 65 IDs, ~1,900 frames/s).
+5. Start the **web capture** (`capture.py --kbps 500 --web --out ~/xpander-can-logs`), open the page
+   on the phone, **Logs tab → Start recording**, then do each action and tap its button:
    - 20 seconds untouched
-   - each door and the tailgate opened and closed 3 times
+   - each door and the tailgate opened and closed
    - lock and unlock
    - headlights, high beam, left and right signals, hazards
-6. **Finish:** `sudo poweroff`, ignition off, unplug everything.
+   - each button counts its taps against a target
+6. **Finish:** Logs tab → **Stop recording**, Ctrl+C in Termux, `sudo poweroff`, ignition off,
+   then take the needles out.
 
 Details: [Capture session](#capture-session-in-the-car-about-30-minutes).
 
@@ -73,8 +82,8 @@ Details: [Capture session](#capture-session-in-the-car-about-30-minutes).
 3. **Three possible outcomes:**
    - **Per-door bits found** (best): exactly which door is open.
    - **Only an "any door open" bit:** the HUD can show "a door is open".
-   - **Nothing for the doors:** the gateway blocks them. Plan B is asking the ETACS module directly
-     with read-only diagnostic requests (needs more research first).
+   - **Nothing for the doors:** they're not on this body CAN pair. Plan B is asking the ETACS
+     module directly with read-only diagnostic requests (needs more research first).
 
 ### Phase 5: Confirm (about 10 minutes in the car)
 A short second session watching only the bits we found while opening and closing the doors, to
@@ -89,17 +98,19 @@ shows what goes inside and what stays outside, with the wiring, a to-scale layou
 
 | Stage | Adds | Details |
 |---|---|---|
-| **Stage 1** | Pi + CAN reader + GPS + safe shutdown (delay relay, optocoupler), permanent power. No screen yet: set up over SSH. | Steps 1, 2 and 4 below, [GPS](#stage-1-gps-bn-880), [Permanent install power](#permanent-install-power-later) |
+| **Stage 1** | Pi + CAN reader (body CAN tap) + GPS + cabin temperature / humidity (DHT11) + safe shutdown (delay relay, optocoupler), permanent power. No screen yet: set up over SSH. | Steps 1, 2 and 4 below, [CAN tap](#permanent-can-tap-stage-1), [GPS](#stage-1-gps-bn-880), [DHT11](#stage-1-cabin-temperature--humidity-dht11), [Permanent install power](#permanent-install-power-later) |
 | **Stage 2** | DFRobot 8.8″ screen + the dashboard | Step 3 below |
 | **Stage 3** | Dashcam: SSD, powered hub, 3 cameras | [Dashcam](#stage-3-dashcam-front-rear-cabin-much-later) |
 
-1. **The module's yellow jumper stays off and its "121" resistor is removed** ([Termination](#termination-the-120-ω-jumper)): no 120 Ω on the car's bus.
+1. **CAN tap:** the module stays on the body CAN pair (yellow / violet) behind the dash, now with
+   non-cutting T-taps or soldered splices instead of needles ([Permanent CAN tap](#permanent-can-tap-stage-1)).
+   **Its yellow jumper stays off and its "121" resistor is removed** ([Termination](#termination-the-120-ω-jumper)): no 120 Ω on the car's bus.
 2. **ESP32 firmware:** reads only the door, lock and lamp bits and sends them to the Pi over USB.
 3. **Dashboard on the Pi** (Stage 2): shows those states (each door, turn signals, headlights, high
-   beam) on the 8.8″ screen.
-4. **Permanent power:** 12 V from the **fuse box** and ground from the **chassis**, not from the
-   OBD port, with the **delay relay + optocoupler** so the Pi always gets to shut down cleanly when
-   the key goes off. See [Permanent install power](#permanent-install-power-later).
+   beam, cabin temperature and humidity) on the 8.8″ screen.
+4. **Permanent power:** 12 V from the **fuse box** and ground from the **chassis**, with the
+   **delay relay + optocoupler** so the Pi always gets to shut down cleanly when the key goes off.
+   See [Permanent install power](#permanent-install-power-later).
 
 (Alternative kept open: ESP32 → Bluetooth → the Xpander HUD phone app on Android Auto.)
 
@@ -208,6 +219,42 @@ accuracy while driving.
 **Bonus:** the Pi has no clock that keeps time while powered off, so GPS also sets the **correct
 time** every drive, which the dashcam clips will need.
 
+### Stage 1: Cabin temperature + humidity (DHT11)
+A **DHT11** module (already have) gives the HUD the **cabin temperature and humidity**.
+
+**The module:** a small 3-pin board with the pull-up resistor already on it and a red power LED.
+Pins **VCC / DATA / GND** (check the labels printed on the board).
+
+| DHT11 | Raspberry Pi |
+|---|---|
+| VCC | **Pin 17 (3.3 V)** |
+| DATA | **Pin 7** (GPIO 4) |
+| GND | **Pin 14** (GND) |
+
+- **Never 5 V:** the pull-up on the board pulls DATA up to VCC, so on 5 V the DATA wire would carry
+  5 V into the Pi's pin 7. On 3.3 V it's safe.
+- **No clash** with the pins already in use: pin 1 (3.3 V, GPS), pin 5 (GPIO3, shutdown signal),
+  pins 6 / 9 (GND), pins 8 / 10 (GPS serial), pins 15 / 16 (compass, I²C bus 6).
+- The red LED lights when it has power.
+
+**Pi setup (one time):** add `dtoverlay=dht11,gpiopin=4` to `/boot/firmware/config.txt` and reboot.
+Then:
+```
+cat /sys/bus/iio/devices/iio:device0/in_temp_input               # e.g. 29000 = 29.0 °C
+cat /sys/bus/iio/devices/iio:device0/in_humidityrelative_input   # relative humidity
+```
+Values are in thousandths (29000 = 29.0 °C). Supply check: [check 14](#permanent-install-checks-stage-1-later).
+
+**Where to mount it:** a **shaded** spot in the cabin, **away from the Pi** (it's warm), the **AC
+vents** and **direct sun**, so it measures the cabin air and not a nearby heat or cold source.
+
+**Range and accuracy:** **0–50 °C ±2 °C**, **20–90 % RH ±5 %**. A parked car in the sun can get
+hotter than 50 °C: that doesn't harm the sensor, the readings just aren't accurate above 50 °C (and
+the Pi is off while parked anyway).
+
+**Upgrade:** a **DHT22** is a drop-in replacement (same 3 pins, same wiring) with a wider range
+(**−40–80 °C**) and better accuracy (**±0.5 °C**).
+
 ### Stage 3: Dashcam: front, rear, cabin (much later)
 Only after Stages 1 and 2 are done: the DFRobot screen installed, the HUD working well, GPS in.
 
@@ -252,13 +299,17 @@ first closes the current clip and unmounts the SSD, then shuts down, all within 
 ### Safety throughout
 - The CAN side **can't transmit**: the firmware only listens, and the TX → 3.3V wire stops the module
   from transmitting even if the firmware fails.
-- **12 V side:** fuse at the plug, check every pin before plugging in, tape all unused wires.
-- **Plug in and unplug only with the ignition off.** Never leave it connected overnight during
-  phases 3–5.
+- **Capture (phases 3–5):** nothing is powered from the car (power bank). Push the needles in and
+  take them out **only with the ignition off**, and never leave the rig connected overnight.
+- **Yellow is CAN-H here, but yellow connectors and conduit elsewhere are airbags.** Only probe the
+  thin yellow / violet pair at the cluster / infotainment wiring, and confirm it by voltage (checks 4–5)
+  before tapping it.
+- **Permanent install:** fused at the fuse box (add-a-fuses), CAN tapped with non-cutting T-taps or
+  soldered splices, never scotch-locks.
 
 ---
 
-**Multimeter:** `docs/multimeter.html`: how to use the ANENG SZ304, a home test of the HW-688, and
+**Multimeter:** `docs/multimeter.html`: how to use the ANENG SZ304, a home test of the HW-688 (from the old OBD power plan), and
 the dial setting for every check.
 
 **ESP32 ↔ CAN module:** `docs/esp32-can-wiring.html`: the 3 jumper wires drawn on photos of the
@@ -292,15 +343,17 @@ Only the first group is needed now; the rest depend on the capture working.
 - [x] ESP32 38-pin Type-C, CP2102 (ESP-WROOM-32)
 - [x] SN65HVD230 CAN transceiver module (first order, delayed)
 - [x] SN65HVD230**DR (VP230)** module with blue screw terminal and yellow jumper (replacement, 28 × 11 × 14 mm): the docs now use this one
-- [x] OBD2 16-pin cable, **male** to bare wires
+- [x] OBD2 16-pin cable, **male** to bare wires: **no longer needed** (the OBD port is silent; CAN now comes from the body CAN behind the dash)
+- [x] 2 × back-probe needles with leads (yellow → CANH, violet → CANL) + a ground lead for a chassis bolt
 - [x] Jumper wires, female-to-female (Dupont, 20 cm)
 - [x] Wago 221 lever connectors (3-way) or a small screw terminal block
 - [x] USB-C **data** cable (ESP32 → Pi)
-- [x] Inline blade fuse holder + 3 A blade fuses
-- [x] Short, thick USB-A → USB-C cable, 50 cm or less (HW-688 → Pi)
+- [x] Inline blade fuse holder + 3 A blade fuses: **no longer needed** (only fused the OBD pin 16 power)
+- [x] Short, thick USB-A → USB-C cable, 50 cm or less (now: power bank → Pi)
+- [x] Power bank, **5 V 3 A** port (15 W or more): powers the Pi + ESP32 during the capture
 - [x] microSD 16 GB+ (only if the Pi doesn't have one)
 - [x] Raspberry Pi 4 Model B (already have)
-- [x] HW-688 12 V → 5 V converter (already have)
+- [x] HW-688 12 V → 5 V converter (already have): **no longer needed for the capture** (it ran the Pi from OBD pin 16)
 
 **Tools**
 - [x] Multimeter
@@ -311,7 +364,7 @@ Only the first group is needed now; the rest depend on the capture working.
 **Later: Stage 1 · Pi + CAN reader + GPS + safe shutdown (Phase 6)**
 - [x] XY-3606T converter (9–36 V in, 5.2 V 6 A, 4 USB-A)
 - [x] 2 × short, thick USB-A → USB-C cables (converter → Pi, converter → screen)
-- [ ] USB voltage tester (`USB voltage current tester`, about ₱100): converter output check ([check 11](#permanent-install-checks-stage-1-later)); also handy for the HW-688
+- [ ] USB voltage tester (`USB voltage current tester`, about ₱100): converter output check ([check 11](#permanent-install-checks-stage-1-later))
 - [x] 2 × add-a-fuse (match the fuse type in the fuse box): one always-on slot, one ACC slot
 - [x] Fuses for them: **5 A** (always-on, slot #13) and **2 A or 3 A** (ACC, slot #5)
 - [x] Delay-off relay, DC 6–30 V, with mode P-4 (relay, not MOSFET; Type-C or Micro USB both fine)
@@ -327,6 +380,8 @@ Only the first group is needed now; the rest depend on the capture working.
 - [x] JST 1.25 mm 6-pin to Dupont cable
 - [ ] Small plastic box (ABS/PETG, not PLA) + 3M VHB tape
 - [ ] 2 × 4.7 kΩ resistors (¼ W), **only if** the compass [pull-up check](#stage-1-gps-bn-880) reads 0 V on SDA / SCL. Cheap: fine to order a small pack anyway
+- [x] DHT11 temperature + humidity module, 3-pin with pull-up (already have) ([DHT11](#stage-1-cabin-temperature--humidity-dht11))
+- [ ] 2 × non-cutting T-taps (Posi-Tap style) for the body CAN pair, or solder + heat-shrink. **Not** scotch-locks ([CAN tap](#permanent-can-tap-stage-1))
 
 **Later: Stage 2 · screen**
 - [ ] DFRobot 8.8″ screen
@@ -343,25 +398,26 @@ Only the first group is needed now; the rest depend on the capture working.
 |---|---|---|---|---|
 | 1 | **ESP32 38-pin Type-C, CP2102** (ESP-WROOM-32) | [Shopee](https://shopee.ph/product/580325202/14223060123) | ₱250–400 | Built-in antenna (no "U" module). Pins pre-soldered. Has the CAN controller built in. |
 | 2 | **SN65HVD230DR (VP230) CAN module**, blue board with screw terminal | — | ₱80–150 | 3.3 V transceiver. Pins **3.3V, GND, RX, TX** pre-soldered; **CANH / CANL in a screw terminal**; **120 Ω terminator ("121") always connected, and the yellow jumper shorts CANH to CANL**: jumper off, remove the resistor. Only **one GND pin**. Not the 5 V MCP2551. |
-| 3 | **OBD2 16-pin cable, MALE to bare wires** | [Shopee](https://shopee.ph/product/1005972867/14397786432) | ₱100–250 | Choose the **MALE** option (pins sticking out). All 16 wires, colour chart below. |
-| 4 | Jumper wires, female-to-female (Dupont, 20 cm) | — | ₱50–100 | ESP32 ↔ module (3 wires) + OBD pin 5 → ESP32 GND (1, via a Wago) |
-| 5 | Wago 221 lever connectors (3-way) or a small screw terminal block | — | ₱100–200 | Joins the bare OBD wires to jumper wires, holds up in a car |
+| 3 | **Back-probe needles** with leads (2) + a ground lead | — | — | Slide in beside the yellow and violet wires at the back of the connector, nothing cut. Ground lead (ring terminal or clip) for a chassis bolt. |
+| 4 | Jumper wires, female-to-female (Dupont, 20 cm) | — | ₱50–100 | ESP32 ↔ module (3 wires) + chassis ground → a second ESP32 GND pin (1, via a Wago) |
+| 5 | Wago 221 lever connectors (3-way) or a small screw terminal block | — | ₱100–200 | Joins the probe / ground leads to jumper wires, holds up in a car |
 | 6 | USB-C data cable | — | ₱50–100 | ESP32 ↔ Pi (must carry data, not charge-only) |
-| 7 | **Inline blade fuse holder + 3 A blade fuses** | — | ₱50–150 | Between OBD pin 16 and the HW-688, close to the OBD plug. See [Fuse](#fuse) for the exact specs. |
-| 8 | **Short, thick USB-A to USB-C cable** (≤ 50 cm) | — | ₱80–150 | HW-688 USB-A socket → Pi 4B. Thin/long cables drop voltage. |
+| 7 | **Power bank**, 5 V 3 A port (15 W or more) | — | — | Runs the Pi (and the ESP32 through it) during the capture. Nothing from the car. |
+| 8 | **Short, thick USB-A to USB-C cable** (≤ 50 cm) | — | ₱80–150 | Power bank → Pi 4B. Thin/long cables drop voltage. |
 | 9 | microSD card 16 GB+ | — | ₱250–400 | Only if the Pi doesn't already have one |
 
-Already have: **Raspberry Pi 4 Model B**, **HW-688 12 V → 5 V step-down converter** (powers the Pi
-from the OBD port, see [Power](#power-for-the-pi)).
+Already have: **Raspberry Pi 4 Model B**. Bought for the old OBD plan and **no longer needed**: the
+OBD2 male cable, the inline fuse holder + 3 A fuses, and the HW-688 12 V → 5 V converter (they took
+power from OBD pin 16).
 
 ### Tools
 
 | Tool | Why |
 |---|---|
-| **Multimeter** (continuity/beep mode) | Confirm which wire colour is OBD pin 5, 6, 14 and 16 before connecting |
-| **Electrical tape** or heat-shrink | Insulate every unused OBD wire, **especially red (pin 16, 12 V)** |
-| **Wire stripper** | Strip the OBD wire ends |
-| **Soldering iron + solder** | The short TX → 3.3V wire on the back of the module |
+| **Multimeter** (DC volts, Ω, beep) | Confirm the yellow / violet wires and the ground bolt before connecting ([checks 3–7](#checks-in-the-car-body-can)) |
+| **Electrical tape** or heat-shrink | Insulate the needles while in place; the permanent splices |
+| **Wire stripper** | The leads and, later, the permanent CAN splice |
+| **Soldering iron + solder** | The short TX → 3.3V wire on the back of the module; optionally the permanent CAN splice |
 
 ### Software (free)
 - **Arduino IDE 2** with the **esp32 by Espressif** boards package (to flash the ESP32 once, from a PC)
@@ -378,18 +434,24 @@ ELM327 / "OBD2 Bluetooth scanner" (can't do raw CAN listening), TJA1050 or MCP25
 
 ## Wiring
 
-### OBD2 cable colours (from the seller's chart; **verify with a multimeter**)
+### Body CAN wires (behind the dash)
 
-| OBD pin | Signal | Wire colour | Connect to |
+The body CAN pair runs behind the dash at the **instrument cluster / infotainment wiring**.
+**500 kbps**, about **1,900 frames/s** from about **65 IDs**. **Verify with the multimeter** before
+connecting ([checks 3–7](#checks-in-the-car-body-can)).
+
+| Wire | Signal | Ignition ON (to chassis) | Connect to |
 |---|---|---|---|
-| **6** | CAN-H | **Green** | Module screw terminal **CANH** (bare wire straight in) |
-| **14** | CAN-L | **Green-White** | Module screw terminal **CANL** (bare wire straight in) |
-| **5** | Signal ground | **Light blue** | **ESP32 GND**, a *second* GND pin (Wago → female jumper) |
-| **4** | Chassis ground | **Orange** | HW-688 **VIN−** (power ground for the Pi) |
-| **16** | **+12 V battery, always on** | **Red** | **3 A fuse** → HW-688 **VIN+**. Nothing else. |
-| all others | — | — | Tape off individually |
+| **Yellow** | **CAN-H** | about **2.78 V** (2.7–2.8 V) | Module screw terminal **CANH** |
+| **Violet** | **CAN-L** | about **2.21 V** (2.2–2.3 V) | Module screw terminal **CANL** |
+| Chassis bolt | Ground | — | **ESP32 GND**, a *second* GND pin (Wago → female jumper) |
 
-On the **male** plug seen from the front, pin 1 is at the **top right** (the chart is drawn that way).
+Ignition OFF, yellow ↔ violet reads about **60 Ω** (50–70 Ω is fine): the car's two terminators.
+
+- **Capture:** back-probe needles slid in beside the two wires at the back of the connector
+  (nothing cut), leads to the module's screws. Pi and ESP32 on the power bank.
+- **Permanent install:** T-taps or soldered splices instead: [Permanent CAN tap](#permanent-can-tap-stage-1).
+- Drawings: [capture diagram, "In the car: body CAN"](docs/capture-diagram.html#s2), [ESP32 photo page, body CAN](docs/esp32-can-wiring.html#body).
 
 ### ESP32 ↔ SN65HVD230
 
@@ -404,10 +466,10 @@ SN65HVD230 module                ESP32 38-pin
 │ RX   ●───────┼─────────────────┼─● G4             │
 │ TX   ●──┐    │                 │                  │
 │         └─ short wire on the back to 3.3V         │
-│ CANH [screw]─┼── OBD pin 6     │                  │
-│ CANL [screw]─┼── OBD pin 14    │                  │
+│ CANH [screw]─┼── yellow (CAN-H)│                  │
+│ CANL [screw]─┼── violet (CAN-L)│                  │
 └──────────────┘                 │                  │
-                 OBD pin 5 ──────┼─● GND  (pin B)   │   ← car signal ground
+              chassis bolt ──────┼─● GND  (pin B)   │   ← car ground
                                  └──────────────────┘
 yellow jumper: OFF
 ```
@@ -418,13 +480,14 @@ yellow jumper: OFF
 | **GND** (its only GND pin) | ESP32 **GND** (any GND pin) |
 | **RX** | ESP32 **G4** |
 | **TX** | the module's own **3.3V** pin (short wire on the back), not to the ESP32 |
-| **CANH** / **CANL** (screw terminal) | OBD **pin 6** / **pin 14** |
-| — | OBD **pin 5** → a **second** ESP32 GND pin (the module has no GND on the CAN side) |
+| **CANH** / **CANL** (screw terminal) | **yellow** wire / **violet** wire |
+| — | **chassis bolt** → a **second** ESP32 GND pin (the module has no GND on the CAN side) |
 
-**Why OBD pin 5 goes to the ESP32:** the module's single GND pin is taken by the ESP32 ground
-jumper. Every GND pin on the ESP32 is joined inside the board, so pin 5 reaches the module's
-ground through the ESP32: the module, the ESP32 and the car's signal ground share one 0 V, exactly
-as needed. The 38-pin board has several GND pins (usually one on the left side between G12 and
+**Why the chassis ground goes to the ESP32:** the module's single GND pin is taken by the ESP32
+ground jumper. Every GND pin on the ESP32 is joined inside the board, so the chassis ground reaches
+the module's ground through the ESP32: the module, the ESP32 and the car share one 0 V, which the
+transceiver needs to read CAN-H and CAN-L. (On the power bank the rig has no other connection to the
+car.) The 38-pin board has several GND pins (usually one on the left side between G12 and
 G13, and two on the right side); use any free one.
 
 **Why TX goes to 3.3V (hardware listen-only):** TX is the transceiver's transmit input (called
@@ -442,73 +505,43 @@ to the chip's **leg 1** (the corner with the dot) and **RX** to **leg 4** (same 
 If a board's labels were ever swapped, tying the wrong pin to 3.3V would leave the transmit input
 floating, so this one-minute check matters.
 
-The ESP32 is powered by USB from the Pi. Nothing takes power from the car's OBD port.
+The ESP32 is powered by USB from the Pi. Nothing on the CAN side takes power from the car.
+
+### Permanent CAN tap (Stage 1)
+
+For the permanent install the module stays on the same **yellow (CAN-H) / violet (CAN-L)** pair, but
+the needles are replaced by a proper tap:
+
+- **Non-cutting T-taps** (Posi-Tap style: they pierce between the strands without cutting them), or
+  a **soldered splice**: strip a short window in the car's wire, wrap and solder the branch wire,
+  then **heat-shrink** (or tape well).
+- **Never scotch-locks** or other insulation-displacement taps: they cut strands and loosen with
+  vibration, which on a CAN wire means bus errors and warning lights.
+- **Short, twisted branch:** under **30 cm** from the tap to the module's CANH / CANL screws, the two
+  wires twisted together (like the car's own pair). Yellow → **CANH**, violet → **CANL**.
+- **Module as for the capture:** yellow jumper **off**, **"121" removed**
+  ([Termination](#termination-the-120-ω-jumper)), **TX tied to 3.3V** (listen-only).
+- **Ground:** a free ESP32 GND pin to chassis ground, as in the capture.
+- **Power:** unchanged, from the fuse box with the delay relay: [Permanent install power](#permanent-install-power-later).
+  The ESP32 runs from the Pi's USB, so it switches off with the Pi.
+- Before tapping: confirm the pair with [checks 4–6](#checks-in-the-car-body-can), and keep clear of
+  anything yellow that belongs to the airbags (yellow connectors / conduit).
 
 ### Power for the Pi
 
-**Option: power bank instead (nothing from the car).** Run the Pi from a charged power bank with a
-**5 V 3 A** port (15 W or more) and a short, thick cable. Then OBD pins **16 and 4 stay taped off**
-(each separately): no fuse, no HW-688, and the rig only takes CAN data (pins 6, 14) and signal ground
-(pin 5) from the car. After boot, `vcgencmd get_throttled` should print `throttled=0x0`; anything
-else means the bank or cable sags. Diagram: [capture diagram, "In the car, power bank"](docs/capture-diagram.html#s3).
+**Capture: power bank, nothing from the car.** Run the Pi from a charged power bank with a
+**5 V 3 A** port (15 W or more) and a short, thick USB-A → USB-C cable. The ESP32 gets its power
+over USB from the Pi. The only connections to the car are the two CAN needles and the chassis ground.
 
-The OBD-powered version:
-
-The Pi 4B runs from the OBD port through the **HW-688** step-down converter (12–24 V in, 5 V out
-on its USB-A socket and its 5V/GND screw terminal).
-
-```
-OBD pin 16 (red)    ──[ 3 A inline fuse ]──> HW-688 VIN+  (top screw terminal)
-OBD pin 4 (orange)  ───────────────────────> HW-688 VIN−
-HW-688 USB-A ──[ short USB-A → USB-C cable ]──> Pi 4B power port
-```
-
-- **Fuse:** see [Fuse](#fuse) below.
-- **Check VIN+ / VIN− on the back of the board** before tightening: the front terminal order is
-  mirrored from the back labels.
-- **Test before connecting the Pi:** with only the input connected, measure the USB socket (or the
-  5V/GND terminal) with the multimeter. Expect **5.0–5.25 V**.
 - **Once the Pi is running:** `vcgencmd get_throttled` should print `throttled=0x0`. Anything else
-  means the voltage is dropping: use a shorter, thicker cable.
-- **Pin 16 stays live with the car off.** An idle Pi 4 draws about 0.3 A at 12 V (~7 Ah per day),
-  enough to flatten the battery in a few days. **Unplug after every session.**
+  means the bank or the cable sags: use a shorter, thicker cable or a stronger bank.
 - **Always `sudo poweroff`** and wait for the Pi's green light to stop before unplugging, or the
   SD card can be corrupted.
-- **Insulate the HW-688** (tape or a small box): its underside has exposed solder that must not
-  touch metal under the dashboard.
-- Alternative without wiring: a car USB-C charger (5 V / 3 A) in the 12 V socket. It usually
-  switches off with the ignition, so it can't drain the battery.
+- Nothing is wired to the car's 12 V, so the rig can't drain the car battery.
+- Diagram: [capture diagram, "In the car: body CAN"](docs/capture-diagram.html#s2).
 
-### Fuse
-
-| Spec | What to buy | Why |
-|---|---|---|
-| Type | **Blade fuse**, "standard" (ATO/ATC) **or** "mini" (ATM) | Must match the holder: buy them together |
-| Current | **3 A** (violet). 2 A (grey) also fine. | See below |
-| Voltage | **32 V** | All automotive blade fuses are 32 V, which covers the car's 12–14.4 V |
-| How many | Pack of 3–5 | Spares in case one blows |
-
-**Holder:** an **inline blade fuse holder** of the same size (standard or mini), **16–18 AWG**
-(1–1.5 mm²) wire, ideally **waterproof** with a cap. Many come with a fuse already fitted: if it's
-10 A or higher, replace it with a 3 A one.
-
-Shopee searches: `inline blade fuse holder 18AWG` (or `mini blade fuse holder`) and
-`blade fuse 3A` (or `mini blade fuse 3A`).
-
-**Why 3 A**
-- The Pi 4 plus the ESP32 draw at most about 3 A at **5 V**. After the 12 V → 5 V conversion that's
-  only about **1.5 A at peak** on the 12 V side, and **0.5–1 A** normally.
-- 3 A leaves room for the brief surge when the Pi starts, so it won't blow in normal use.
-- On a short circuit the current jumps far above 3 A and the fuse blows instantly, protecting the
-  car's wiring.
-- **Don't go above 3 A** (5 A, 10 A): the OBD cable's wires are thin, and a bigger fuse might not
-  blow before they overheat.
-
-**Where it goes**
-```
-OBD pin 16 (red) ──[Wago]── fuse holder ── HW-688 VIN+
-```
-Put the holder **as close to the OBD plug as possible**, so almost the whole red wire is protected.
+**Permanent install:** 12 V from the fuse box through the delay relay and the XY-3606T converter:
+[Permanent install power](#permanent-install-power-later).
 
 ### Termination (the 120 Ω jumper)
 
@@ -554,8 +587,9 @@ So on this board: **jumper off, and remove the "121" resistor.** (The **"103"** 
   heats them together, then slide it off with tweezers (or heat one end, lift it, then the other).
   Don't touch the chip's legs or the "103"; if a pad lifts, that's fine, nothing else uses it.
 - **After:** the same measurement reads **OL** (or tens of kΩ through the chip). ✅
-- **Check the car** (ignition **off**, nothing plugged in): measure OBD **pin 6 to pin 14**. About
-  **60 Ω** confirms the car's own two terminators.
+- **Check the car** (ignition **off**, nothing connected to the module): measure **yellow to violet**
+  through the needles. About **60 Ω** (50–70 fine) confirms the car's own two terminators
+  ([check 6](#checks-in-the-car-body-can)).
 
 (On CANable boards the **120R** jumper really is a switch for the terminator: there you just pull it.)
 
@@ -565,12 +599,11 @@ So on this board: **jumper off, and remove the "121" resistor.** (The **"103"** 
 
 | Setup | 12 V from | Why |
 |---|---|---|
-| **Capture session** (Phase 3, temporary) | **OBD pin 16** (red wire), through the 3 A fuse | Easy: it's on the cable you're plugging in anyway. But it's **always on**, so only while you're there; unplug afterwards. |
-| **Permanent install** (Phase 6) | **Fuse box**, via two **add-a-fuses**: an **always-on** slot (5 A, the power) and an **ACC** slot (2 A, the key-on signal) | The power goes through the **delay relay**, so everything comes on with the key and goes off 90 s after it, once the Pi has shut down. OBD pin 16 would keep the Pi and screen powered with the car off and **drain the battery**. |
+| **Capture session** (Phase 3, temporary) | **Nothing from the car**: a power bank | No wiring to the car's 12 V, so nothing can drain the battery. |
+| **Permanent install** (Phase 6) | **Fuse box**, via two **add-a-fuses**: an **always-on** slot (5 A, the power) and an **ACC** slot (2 A, the key-on signal) | The power goes through the **delay relay**, so everything comes on with the key and goes off 90 s after it, once the Pi has shut down. |
 
-In the permanent setup **the OBD port supplies no power at all**, only the CAN data wires
-(pins 6, 14, 5). The ESP32 is powered over its USB cable from the Pi, so it switches off with the
-ignition too.
+The CAN wires ([Permanent CAN tap](#permanent-can-tap-stage-1)) carry data only, never power. The
+ESP32 is powered over its USB cable from the Pi, so it switches off with the ignition too.
 
 **12 V: add-a-fuse in the fuse box**
 - An add-a-fuse plugs into an existing fuse slot. It holds **the car's original fuse** (that circuit
@@ -643,7 +676,7 @@ add-a-fuse's two positions. Don't buy "Micro" (Micro2, 9 mm) or "Standard" add-a
    blue butt connector is for 16–14 AWG: fold the stripped 18 AWG end double before crimping, or
    use a red (22–18 AWG) butt connector, or solder + heat-shrink.
 6. **Route** both wires under the dash to the glovebox, zip-tied along existing harnesses, away from
-   the pedals, the steering column and anything **yellow** (airbags).
+   the pedals, the steering column and the airbag wiring (**yellow connectors / conduit**; the thin yellow CAN-H wire is the only yellow you touch).
 7. **Split with Wago 3-way connectors:**
    ```
    #13 (5 A) ─ lead ═ 18 AWG red ── Wago ─┬─> relay DC 6–30 V (+)
@@ -690,7 +723,7 @@ converter OUT ──> 5 V USB-C → Pi   and   5 V USB-C → screen
 
 **Converter:** **XY-3606T** (9–36 V in, 5.2 V / 6 A out, 4 USB-A ports, aluminium case). Use short,
 thick USB-A to USB-C cables (3 A / 20 AWG), one to the Pi and one to the screen. Check with
-`vcgencmd get_throttled` (`0x0` = power is fine). The HW-688 stays the capture-session supply.
+`vcgencmd get_throttled` (`0x0` = power is fine).
 
 **Safe shutdown:** the converter has none (buck converters never do), so the **delay relay and
 optocoupler are part of the install from the start**. The SD card also runs **read-only** (overlay
@@ -759,7 +792,7 @@ Chassis ground ──> relay GND, GND_T, optocoupler G, XY-3606T VIN−
 
 **Interactive guide for your ANENG SZ304:** [`docs/multimeter.html`](docs/multimeter.html) shows the dial
 setting, sockets and expected reading for every check below, plus a step-by-step test of the HW-688 at home
-with a 12 V wall adapter.
+with a 12 V wall adapter (only needed for the old OBD power plan).
 
 **Probes:** **black** → the socket marked **COM**; **red** → the socket marked **VΩHz** (on other meters
 VΩmA or V/Ω). On the SZ304 the dial positions are **20V** (press **SEL** until the display says **DC**),
@@ -780,7 +813,7 @@ With the tips apart (or two points that aren't connected) it's silent and shows 
 look like **0L** or **.0L**).
 
 **Two rules:**
-- **Beep and Ω modes only on things with no power** (nothing plugged into the car).
+- **Beep and Ω modes only on things with no power** (on the car: ignition off).
 - **Don't let a probe tip touch two pins at once.**
 
 ### Checks at home (nothing powered)
@@ -796,39 +829,34 @@ look like **0L** or **.0L**).
 - Remove the **"121"** resistor, then measure again. ✅ **OL** (or tens of kΩ). That's the state it
   must be in before it goes near the car. Never fit the jumper: it shorts CANH to CANL.
 
-**3. Identify the OBD cable wires**, on **beep**:
-- One probe on a **metal pin inside the OBD plug**, the other on the **bare end of a wire**. When it
-  beeps, that's the wire for that pin.
-- Do this for **pins 4, 5, 6, 14 and 16**, using the pin numbers from the seller's chart.
-- ✅ Expected: 6 = green, 14 = green-white, 4 = orange, 5 = light blue, 16 = red. **Write down what
-  you actually find**; if it differs, use your own findings.
-- Label each wire with a piece of tape.
+### Checks in the car (body CAN)
 
-**4. Short check (the most important safety check)**, on **beep**:
-- One probe on the **red wire** (pin 16), the other on each of **green, green-white, orange and
-  light blue** in turn.
-- ✅ **None of them should beep.** If one does, stop: the cable is faulty.
+The needles sit in the **yellow** (CAN-H) and **violet** (CAN-L) wires behind the dash; put the
+meter's probes on the needles. Black probe on the **chassis bolt** you'll use for the ground.
 
-### Checks in the car (with power)
+**3. Good ground**, on **DC voltage (20 V)**, ignition **ON**:
+- Black probe on the **chassis bolt**, red probe on the centre contact of the **12 V socket**.
+- ✅ About **12 V** → the bolt is a good ground.
+- A **minus sign** just means the probes are the wrong way round. ❌ **0 V** or jumping: try
+  another bolt or scrape a bare patch.
 
-**5. Converter input**, on **DC voltage (20 V)**:
-- Cable plugged into the OBD port, Pi **not** connected yet.
-- **Red probe** on the HW-688 **VIN+** screw, **black probe** on **VIN−**.
-- ✅ About **12–12.8 V** (car off), up to 14.4 V with the engine running.
-- A **minus sign** (e.g. −12.4) just means the probes are the wrong way round. Swap them; nothing is damaged.
-- **0 V:** check the fuse and the connections.
+**4. CAN-H (yellow)**, on **DC voltage (20 V)**, ignition **ON**:
+- Black probe on the chassis bolt, red probe on the **yellow** needle.
+- ✅ About **2.7–2.8 V** (measured 2.78 V).
 
-**6. Converter output**, on **DC voltage (20 V)**:
-- **Red probe** on the **5V** screw of the bottom terminal, **black probe** on **GND**.
-- ✅ **5.0–5.25 V** → safe to plug in the Pi.
-- ❌ **Over 5.3 V or under 4.9 V:** don't connect the Pi.
+**5. CAN-L (violet)**, on **DC voltage (20 V)**, ignition **ON**:
+- Black probe on the chassis bolt, red probe on the **violet** needle.
+- ✅ About **2.2–2.3 V** (measured 2.21 V).
+- ❌ Anything near 12 V or 0 V: wrong wire, stop.
 
-### Optional (car, ignition OFF, nothing plugged in)
+**6. The car's CAN termination**, on **Ω**, ignition **OFF** (wait a minute), module **not** connected:
+- Probes on the **yellow** and **violet** needles.
+- ✅ About **60 Ω** (50–70 is fine): the car's two 120 Ω terminators.
+- If the reading jumps around, the bus is still awake: wait a few minutes and measure again.
 
-**7. The car's CAN termination**, on **Ω**:
-- Probes on the car's OBD port **pins 6 and 14**. These are holes in the socket: use thin probe
-  tips and don't touch two holes at once.
-- ✅ About **60 Ω**. A curiosity check only; you can skip it.
+**7. Needles reach the module**, on **DC voltage (20 V)**, ignition **ON**, everything connected:
+- Black probe on the chassis bolt, red probe on the module's **CANH** screw, then its **CANL** screw.
+- ✅ Same as checks 4 and 5 (about 2.7–2.8 V and 2.2–2.3 V). ❌ 0 V: that needle isn't in contact.
 
 ### Permanent install checks (Stage 1, later)
 
@@ -884,6 +912,13 @@ must pass before the next part gets connected.
   then connect SDA → pin 15, SCL → pin 16.
 - Then on the Pi: `i2cdetect -y 6` shows **0d** or **1e** → the compass answers.
 
+**14. DHT11 supply** ([DHT11](#stage-1-cabin-temperature--humidity-dht11)), on **DC voltage (20 V)**:
+- DHT11 wired VCC → pin 17, DATA → pin 7, GND → pin 14. Pi on.
+- Black probe on pin 14 (GND), red probe on the DHT11's **VCC**: ✅ about **3.3 V**, red LED lit.
+- Red probe on **DATA**: ✅ about **3.3 V** at rest (its pull-up). ❌ About **5 V** on either: VCC is
+  on a 5 V pin; Pi off and move it to pin 17.
+- Then on the Pi: `cat /sys/bus/iio/devices/iio:device0/in_temp_input` gives a value like `29000`.
+
 ---
 
 ## Setup (at home, before going to the car)
@@ -920,55 +955,52 @@ Expect `ESP32 on /dev/ttyUSB0` and status lines. "No CAN frames" is normal at th
 
 ## Capture session in the car (about 30 minutes)
 
-> **Update: the OBD port is silent.** In the car, OBD pins 6/14 read a steady 2.5 V and
-> `capture.py --check` saw 0 frames and 0 errors at 500 and 250 kbps. On Mitsubishis the OBD port
-> is a separate *diagnosis-only* CAN line behind the ETACS gateway: it only answers scan-tool
-> requests and never carries the body traffic. A live **body CAN pair** was found behind the dash
-> instead: **CAN-H yellow** (about 2.78 V with the ignition ON) and **CAN-L violet** (about 2.21 V).
-> Capture there:
->
-> - Wiring: [capture diagram, "Body CAN behind the dash"](docs/capture-diagram.html#s4) and the
->   [ESP32 photo page](docs/esp32-can-wiring.html#body). Needles back-probed into the two wires
->   (nothing cut) → CANH / CANL screws; a chassis bolt → ESP32 GND (left column, 14th); the Pi on
->   the power bank. No OBD plug.
-> - Body networks often run below 500 kbps, so firmware 2 adds 83.3 and 100 kbps. Reflash
->   `can_sniffer.ino`, then in the car run `python3 capture.py --scan` to find the speed, and
->   `python3 capture.py --kbps <speed>` for the guided session.
->
-> The OBD steps below are kept for reference.
+> **Why not the OBD port:** in the car, OBD pins 6/14 read a steady 2.5 V and `capture.py --check`
+> saw 0 frames and 0 errors at 500 and 250 kbps. On Mitsubishis the OBD port is a separate
+> *diagnosis-only* CAN line behind the ETACS gateway: it only answers scan-tool requests and never
+> carries the body traffic. So the OBD port isn't used at all; the capture listens to the **body CAN
+> pair** behind the dash instead ([Body CAN wires](#body-can-wires-behind-the-dash)).
 
-1. Park. All doors closed, lights off.
-2. **Ignition OFF.** With the cable **unplugged**: check pins 4, 5, 6, 14, 16 with the multimeter,
-   then wire it up (fuse in the red wire). Keep the red wire and the HW-688 away from the CAN
-   wires (green, green-white): 12 V on the CAN lines could damage the car's modules.
-   Route everything away from the pedals.
-3. Plug the OBD connector in, then turn the **ignition ON (engine off)**.
-   The port is under the dashboard, driver's side. **Measure the HW-688's
-   5 V output first**, then connect the Pi. Plug the ESP32 into the Pi. Wait about a minute for the
+Wiring: [capture diagram, "In the car: body CAN"](docs/capture-diagram.html#s2) and the [ESP32 photo page, body CAN](docs/esp32-can-wiring.html#body).
+
+1. Park. All doors closed, lights off. Pi and power bank charged.
+2. **Ignition OFF.** Back-probe the needles into the **yellow** (CAN-H) and **violet** (CAN-L) wires
+   (nothing cut), and do [checks 3–6](#checks-in-the-car-body-can) (check 6 now, checks 3–5 with
+   the ignition ON, then off again).
+3. **Ignition OFF.** Yellow needle → module **CANH** screw, violet needle → **CANL** screw, chassis
+   bolt → a second **ESP32 GND** pin. ESP32 → Pi by USB, Pi → **power bank**. Nothing is powered
+   from the car. Route everything away from the pedals.
+4. **Ignition ON (engine off).** [Check 7](#checks-in-the-car-body-can). Wait about a minute for the
    Pi to boot and join the hotspot.
-4. On the phone (Termux, over SSH):
+5. On the phone (Termux, over SSH):
    ```
    cd ~/xpander-can-capture/pi
-   python3 capture.py --check      # should now show frames, e.g. ids=40+
-   python3 capture.py              # guided session
+   python3 capture.py --kbps 500 --check                           # about 65 IDs, ~1,900 frames/s
+   python3 capture.py --kbps 500 --web --out ~/xpander-can-logs    # phone page
    ```
-   If `--check` shows no frames: confirm ignition ON and CANH/CANL wiring, then try `--kbps 250`.
-5. The guided session asks you to: wait 20 s (baseline), open/close **each door and the tailgate
-   3 times**, lock/unlock, headlights, high beam, left/right signals, hazards (2 times each).
-   **Do the action, then press Enter, then wait** for the 4-second countdown.
-   Commands: `s` skip, `r` redo previous, `q` stop.
-6. When done: `sudo poweroff`, wait for the green light to stop, **ignition OFF**, then unplug from
-   the OBD port.
-   **Never leave it plugged in with the car off**: pin 16 drains the battery.
+   If `--check` shows no frames: confirm ignition ON, checks 4–7, and the CANH/CANL wiring.
+   (`python3 capture.py --scan` tries every speed, nothing saved.)
+6. Open the address it prints (`http://<pi-ip>:8080`) in the phone's browser. The page has tabs:
+   **Lights, Cabin, Seatbelt, Horn, AC, ASC, Wipers, Brake, Pedal, RPM, Coolant, Fuel, Speed, km/L,
+   Logs, Other**.
+7. It starts **not recording**: **Logs tab → Start recording**.
+8. Do each action and tap its button as you do it: wait 20 s untouched (baseline), open/close
+   **each door and the tailgate**, lock/unlock, headlights, high beam, left/right signals, hazards,
+   and whatever else the tabs list. Each button shows a **taps / target** counter: keep going until
+   it reaches the target.
+9. When done: **Logs tab → Stop recording**, then **Ctrl+C** in Termux to quit. `sudo poweroff`,
+   wait for the green light to stop, **ignition OFF**, then take the needles out.
 
-The capture is saved in `pi/captures/capture-<date>-<time>.log.gz`: compressed, about 6x smaller
-(~40 MB per hour of driving), so long drives stay under GitHub's 100 MB file limit. If the power
-is cut mid-recording, everything up to the last ~5 seconds is kept.
-To read it yourself: `zcat capture-<date>-<time>.log.gz | less`.
+**Logs:** each recording is saved as `~/xpander-can-logs/capture-<date>-<time>.log.gz`: gzip,
+about 6× smaller (~40 MB per hour of driving), so long drives stay under GitHub's 100 MB file limit.
+If the power is cut mid-recording, everything up to the last ~5 seconds is kept. In the **Logs
+tab** you can **rename** or **delete** finished logs, and **Push to GitHub** (only while stopped)
+sends them to the private logs repo.
+To read one yourself: `zcat capture-<date>-<time>.log.gz | less`.
 
 ## Analyse
 ```
-python3 analyze.py captures/capture-<date>-<time>.log.gz --ids
+python3 analyze.py ~/xpander-can-logs/capture-<date>-<time>.log.gz --ids
 ```
 For each group it lists the best bits, for example:
 ```
@@ -978,9 +1010,9 @@ For each group it lists the best bits, for example:
 `STRONG` means the bit changed exactly when you did the action and at no other time.
 Turn signals usually show as `blinking`. Bring the log back to the PC (`scp`) to look at it together.
 
-**If nothing is found for the doors:** the car's gateway may not forward body messages to the
-OBD port. Next step would be asking the ETACS module directly with read-only diagnostic
-requests (needs more work; not in this repo yet).
+**If nothing is found for the doors:** they may not be on this body CAN pair. Next step would be
+asking the ETACS module directly with read-only diagnostic requests (needs more work; not in this
+repo yet).
 
 ---
 

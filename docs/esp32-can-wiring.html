@@ -43,7 +43,7 @@
 </header>
 <main>
   <section class="card">
-    <div class="modes"><button data-m="desk">At the desk</button><button data-m="body">Body CAN behind the dash (use this)</button><button data-m="car">OBD plug (silent)</button></div>
+    <div class="modes"><button data-m="desk">At the desk</button><button data-m="body">In the car: body CAN behind the dash</button></div>
     <p id="missing" class="warn">The board photos aren't here (they're kept out of git, so they only show on the PC where they were saved: <code>docs/parts/</code>). The wires and labels below still show where everything goes.</p>
     <svg id="dia" viewBox="0 0 2130 1420" role="img" aria-label="Wiring between the CAN module and the ESP32"></svg>
   </section>
@@ -61,32 +61,20 @@
       <li><b>Module TX:</b> no jumper. It's already joined to 3.3V by your wire on the back.</li>
       <li><b>ESP32 G21</b> (right column, 6th from the top): <b>empty</b>. The firmware uses it as a dummy TX pin.</li>
       <li><b>ESP32 TXD / RXD</b> (right column, 4th and 5th): <b>empty</b>. They're the USB serial line, not CAN. Easy to mix up with the module's TX/RX.</li>
-      <li><b>Screw terminal (CANH / CANL):</b> <b>empty</b> until the car. Then OBD pin 6 → CANH, pin 14 → CANL.</li>
+      <li><b>Screw terminal (CANH / CANL):</b> <b>empty</b> until the car. Then the <b>yellow</b> wire (CAN-H) → CANH, the <b>violet</b> wire (CAN-L) → CANL.</li>
       <li><b>Yellow jumper:</b> stays <b>off</b> (it shorts CANH to CANL on this board). The "121" resistor is already removed.</li>
     </ul>
-    <h3>Body CAN behind the dash: 3 more wires (click "Body CAN" above)</h3>
-    <p>The OBD port is silent (it sits behind the ETACS gateway), so the rig listens on the <b>body CAN pair</b> you found behind the dash instead.</p>
+    <h3>In the car: 3 more wires (click "In the car" above)</h3>
+    <p>The rig listens on the <b>body CAN pair</b> behind the dash, at the instrument cluster / screen wiring: CAN-H is the <b>yellow</b> wire, CAN-L the <b>violet</b> one, 500 kbps. (The OBD port is silent, behind the gateway, so the rig taps the body CAN instead.)</p>
     <table>
       <tr><th>From</th><th>Goes to</th></tr>
-      <tr><td><span class="sw" style="background:#2b8a3e"></span><b>CAN-H</b> · <b>yellow</b> (≈ 2.78 V), needle back-probe</td><td>Module screw terminal <b>CANH</b> (left screw)</td></tr>
-      <tr><td><span class="sw" style="background:repeating-linear-gradient(90deg,#2b8a3e 0 6px,#fff 6px 9px)"></span><b>CAN-L</b> · <b>violet</b> (≈ 2.21 V), needle back-probe</td><td>Module screw terminal <b>CANL</b> (right screw)</td></tr>
+      <tr><td><span class="sw" style="background:#2b8a3e"></span><b>CAN-H</b> · <b>yellow</b> wire (≈ 2.78 V), needle back-probe</td><td>Module screw terminal <b>CANH</b> (left screw)</td></tr>
+      <tr><td><span class="sw" style="background:repeating-linear-gradient(90deg,#2b8a3e 0 6px,#fff 6px 9px)"></span><b>CAN-L</b> · <b>violet</b> wire (≈ 2.21 V), needle back-probe</td><td>Module screw terminal <b>CANL</b> (right screw)</td></tr>
       <tr><td><span class="sw" style="background:#4dabf7"></span><b>Chassis bolt</b> (bare metal)</td><td>ESP32 <b>GND</b>, the <b>second</b> one: <b>left column, 14th from the top</b> (between G12 and G13)</td></tr>
     </table>
-    <p>Back-probe = slide a thin needle into the connector from the wire side, alongside the wire, until it touches the metal contact. The connector stays plugged in and nothing is cut. Insert the needles with the <b>ignition OFF</b> and tape them so they can’t slip or touch each other. No OBD plug, no Wago: the chassis bolt replaces OBD pin 5.</p>
-    <h3>OBD plug (silent, kept for reference)</h3>
-    <table>
-      <tr><th>OBD pin</th><th>Goes to</th></tr>
-      <tr><td><span class="sw" style="background:#2b8a3e"></span><b>6</b> · CAN-H (green)</td><td>Module screw terminal <b>CANH</b> (left screw)</td></tr>
-      <tr><td><span class="sw" style="background:repeating-linear-gradient(90deg,#2b8a3e 0 6px,#fff 6px 9px)"></span><b>14</b> · CAN-L (green-white)</td><td>Module screw terminal <b>CANL</b> (right screw)</td></tr>
-      <tr><td><span class="sw" style="background:#4dabf7"></span><b>5</b> · signal GND (light blue)</td><td>Wago → ESP32 <b>GND</b>, the <b>second</b> one: <b>left column, 14th from the top</b> (between G12 and G13)</td></tr>
-    </table>
-    <p>The module has <b>only one GND pin</b>, and it's already used by wire ②. So pin 5 goes to the ESP32's spare GND instead. All the ESP32's GND pins are joined inside the board, so the module still shares the car's ground.</p>
-    <p><b>Power doesn't change anything on this page.</b> The ESP32 and the module always run from the Pi's USB. Only the Pi's own power differs:</p>
-    <ul>
-      <li><b>OBD power:</b> pin 16 → 3 A fuse → HW-688 → Pi.</li>
-      <li><b>Power bank:</b> bank → Pi; pins 16 and 4 stay taped off.</li>
-    </ul>
-    <p>All three are drawn in the <a href="capture-diagram.html#s4">capture diagram</a> (tabs "OBD power", "power bank" and "Body CAN behind the dash").</p>
+    <p>Back-probe = slide a thin needle into the connector from the wire side, alongside the wire, until it touches the metal contact. The connector stays plugged in and nothing is cut. Insert the needles with the <b>ignition OFF</b> and tape them so they can’t slip or touch each other.</p>
+    <p>The module has <b>only one GND pin</b>, and it's already used by wire ②. So the chassis ground goes to the ESP32's spare GND instead. All the ESP32's GND pins are joined inside the board, so the module still shares the car's ground.</p>
+    <p><b>Power:</b> the ESP32 and the module run from the Pi's USB, and the Pi runs from a <b>power bank</b> (5 V, 3 A port). Nothing takes power from the car. The whole setup is drawn in the <a href="capture-diagram.html#s2">capture diagram</a>.</p>
     <h3>Check before plugging in</h3>
     <ol>
       <li>Count the pins again on the ESP32: 3V3 is the <b>top-left</b>, GND the <b>top-right</b>, G4 is <b>labelled G4</b>.</li>
@@ -120,7 +108,7 @@ function tag(x, y, t, col, anchor = 'start', size = 30) {
 }
 const RED = '#e03131', BLK = '#212529', YEL = '#f59f00', GRY = '#868e96', BLU = '#1971c2';
 function draw(mode) {
-const car = mode !== 'desk', body = mode === 'body';
+const car = mode === 'body';
 let s = '';
 s += `<rect x="0" y="0" width="2130" height="1420" fill="#e9ecef"/>`;
 s += `<image href="parts/can-mine.png" x="${CAN.x}" y="${CAN.y}" width="960" height="1280"/>`;
@@ -151,7 +139,7 @@ s += tag(P.e33[0] + 40, P.e33[1] + 60, '① 3V3', RED);
 s += tag(P.egndR[0] - 40, P.egndR[1] + 60, '② GND', BLK, 'end');
 s += tag(P.eg4[0] - 40, P.eg4[1] + 10, '③ G4', '#b36b00', 'end');
 s += tag(P.eg21[0] - 40, P.eg21[1] + 10, 'G21: empty', '#495057', 'end', 26);
-if (!car) s += tag(P.egndL[0] + 40, P.egndL[1] + 10, 'spare GND: OBD pin 5 later', '#495057', 'start', 24);
+if (!car) s += tag(P.egndL[0] + 40, P.egndL[1] + 10, 'spare GND: chassis bolt later', '#495057', 'start', 24);
 s += tag(P.e5v[0] + 40, P.e5v[1] + 10, '5V: never', '#c92a2a', 'start', 24);
 if (car) {
   const GRN = '#2b8a3e', LBL = '#1c7ed6', TOP = 250;
@@ -162,19 +150,19 @@ if (car) {
   s += wire([g5, [1065, TOP], [1065, P.egndL[1]], P.egndL], '#4dabf7', '#fff');
   s += ring(P.canh, GRN) + ring(P.canl, GRN) + ring(P.egndL, LBL);
   s += `<rect x="${P.canh[0] - 70}" y="${TOP - 78}" width="360" height="56" rx="10" fill="#fff" stroke="#495057" stroke-width="4"/>`;
-  s += tag(P.canh[0] + 110, TOP - 39, body ? 'body CAN needles' : 'from the OBD plug', '#495057', 'middle', 28);
-  s += tag(P.canh[0] - 18, TOP + 60, body ? 'yellow' : 'pin 6', GRN, 'end', 28) + tag(P.canh[0] - 18, TOP + 92, 'CAN-H', GRN, 'end', 24);
-  s += tag(P.canl[0] + 18, TOP + 60, body ? 'violet' : 'pin 14', GRN, 'start', 28) + tag(P.canl[0] + 18, TOP + 92, 'CAN-L', GRN, 'start', 24);
-  s += tag(930, TOP - 18, body ? 'chassis GND' : 'pin 5 · signal GND', LBL, 'middle', 26);
-  s += tag(P.egndL[0] + 40, P.egndL[1] + 10, body ? 'GND ← chassis bolt' : 'GND ← OBD pin 5', LBL, 'start', 26);
-  s += tag(P.egndL[0] + 40, P.egndL[1] + 40, body ? '(bare metal on the dash)' : '(via the Wago)', LBL, 'start', 22);
+  s += tag(P.canh[0] + 110, TOP - 39, 'body CAN needles', '#495057', 'middle', 28);
+  s += tag(P.canh[0] - 18, TOP + 60, 'yellow wire', GRN, 'end', 28) + tag(P.canh[0] - 18, TOP + 92, 'CAN-H', GRN, 'end', 24);
+  s += tag(P.canl[0] + 18, TOP + 60, 'violet wire', GRN, 'start', 28) + tag(P.canl[0] + 18, TOP + 92, 'CAN-L', GRN, 'start', 24);
+  s += tag(930, TOP - 18, 'chassis GND', LBL, 'middle', 26);
+  s += tag(P.egndL[0] + 40, P.egndL[1] + 10, 'GND ← chassis bolt', LBL, 'start', 26);
+  s += tag(P.egndL[0] + 40, P.egndL[1] + 40, '(bare metal on the dash)', LBL, 'start', 22);
 }
 document.getElementById('dia').innerHTML = s;
 document.querySelectorAll('.modes button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
 history.replaceState(null, '', '#' + mode);
 }
 document.querySelectorAll('.modes button').forEach(b => b.onclick = () => draw(b.dataset.m));
-draw(({ '#desk':'desk', '#car':'car', '#body':'body' })[location.hash] || 'body');
+draw(location.hash === '#desk' ? 'desk' : 'body'); // old #car links open the body CAN view
 // photo missing? (e.g. on GitHub Pages)
 const probe = new Image();
 probe.onerror = () => { document.getElementById('missing').style.display = 'block'; };

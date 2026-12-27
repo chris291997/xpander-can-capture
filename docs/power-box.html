@@ -59,6 +59,9 @@
 </main>
 <script src="diagram-lib.js"></script>
 <script>
+// The body CAN pair behind the dash: CAN-H is a yellow wire, CAN-L a violet one. Page-local colours (diagram-lib.js is shared).
+COL.canh = '#e0ac00'; COL.canl = '#7048e8';
+Object.assign(DARK, { '#e0ac00':'#f5c542', '#7048e8':'#9775fa' });
 // ---------- hover explanations (shared by both drawings) ----------
 const T = {
   pbox:{ k:'The power box', t:'Box X5: the 12 V side of the system, in one closed box',
@@ -90,15 +93,22 @@ const T = {
     h:'<p>Mounted with its <b>USB end facing hole H4</b>, leaving about 35 mm for the plugs, so the cables run straight out.</p><p>At our load (about 1–3 A) it makes very little heat, but a few small vent holes in the box sides help on hot days.</p>' },
   plugs:{ k:'Inside · space for the USB plugs', t:'Keep this area clear', h:'<p>USB-A plugs are about 35 mm long. The cables run straight from the plugs to hole H4, with no sharp bends.</p>' },
   pi:{ k:'Outside · Raspberry Pi 4', t:'Not in the box: it needs air',
-    facts:[['Power', 'USB 1 of the converter, through H4'], ['Shutdown signal', 'pin 5 and pin 9 from the optocoupler, through H5'], ['Where', 'near the box in its fan case; from Stage 2 on the back of the screen']],
+    facts:[['Power', 'USB 1 of the converter, through H4'], ['Shutdown signal', 'pin 5 and pin 9 from the optocoupler, through H5'], ['Not via the box', 'GPS + compass, DHT11 (pins 7, 14, 17), ESP32 USB'], ['Where', 'near the box in its fan case; from Stage 2 on the back of the screen']],
     h:'<p>The Pi 4 gets hot and slows itself down in a closed box. It also doesn’t fit next to the converter. Keep it in its case with the fan.</p>' },
   scr:{ k:'Outside · Stage 2', t:'DFRobot 8.8″ screen', h:'<p>Powered from converter USB 2 through H4; picture over the DSI ribbon from the Pi.</p>' },
   hub:{ k:'Outside · Stage 3', t:'Powered USB hub (dashcam)', h:'<p>5 V from converter USB 3 through H4; data from the Pi. The three cameras plug into it.</p>' },
   gps:{ k:'Outside · not connected to the box', t:'BN-880 GPS + compass, in its own small box on the dash',
     h:'<p>It needs a clear view of the sky, and 12 V wires nearby would disturb the compass. It connects only to the Pi (6 wires: pins 1, 6, 8, 10, 15, 16), never to the power box.</p>' },
-  cb:{ k:'Outside · not connected to the box', t:'ESP32 + SN65HVD230, in their own small box by the OBD port',
-    h:'<p>Keeps the CAN wires short. Its only connections are the 3 CAN wires from the OBD port and one USB cable to the Pi (which also powers it).</p>' },
-  obd:{ k:'Outside · car', t:'OBD2 port: data only', h:'<p>Pins 6 (CAN-H) and 14 (CAN-L) go into the module’s screw terminal; pin 5 (signal ground) goes to a spare GND pin on the ESP32. No power is taken from the OBD port in the permanent install.</p>' },
+  dht:{ k:'Outside · not connected to the box', t:'DHT11 cabin temperature + humidity sensor',
+    facts:[['Wires', 'VCC → Pi pin 17 (3.3 V), DATA → pin 7 (GPIO 4), GND → pin 14'], ['Where', 'shaded cabin spot, away from the Pi, the AC vents and direct sun']],
+    h:'<p>A 3-pin module (pull-up and red power LED on the board) for the cabin temperature and humidity on the HUD. It connects only to the Pi, never to the power box: the box gets warm, which would spoil the reading.</p>',
+    warn:'3.3 V only, never 5 V: on 5 V its DATA line would put 5 V into the Pi.' },
+  cb:{ k:'Outside · not connected to the box', t:'ESP32 + SN65HVD230, in their own small box by the CAN tap',
+    h:'<p>Sits behind the dash next to the body CAN wires, so the CAN branch stays short (under about 30 cm, twisted). Its connections: CAN-H (yellow) and CAN-L (violet) into the module’s screw terminal, a thin ground wire from an ESP32 GND pin to chassis, and one USB cable to the Pi (which also powers it).</p>' },
+  bcan:{ k:'Outside · car', t:'Body CAN wires behind the dash: yellow CAN-H, violet CAN-L',
+    facts:[['Where', 'the twisted pair at the instrument cluster / infotainment wiring'], ['Ignition on', 'yellow ≈ 2.78 V, violet ≈ 2.21 V to chassis'], ['Speed', '500 kbps, listen-only']],
+    h:'<p>Tapped with <b>non-cutting T-taps</b> (Posi-Tap style) or a soldered splice with heat-shrink; the factory wires stay in one piece. No power is taken from them, and the OBD port isn’t used at all (it’s a silent diagnosis-only line behind a gateway).</p>',
+    warn:'Never scotch-lock / insulation-displacement taps: they cut strands.' },
   // wires
   aon:{ k:'Wire · 12 V in (H1)', t:'Always-on 12 V: slot #13 → Wago A', facts:[['Cable', '18 AWG red'], ['Fuse', 'our 5 A in the add-a-fuse']], h:'<p>The power feed. It reaches the converter only through the relay.</p>' },
   aon2:{ k:'Wire · inside', t:'Wago A → relay COM', h:'<p>The 12 V that the relay switches through to the converter.</p>' },
@@ -120,7 +130,8 @@ const T = {
   dsi:{ k:'Wire · Stage 2', t:'DSI ribbon: Pi → screen' }, hubd:{ k:'Wire · Stage 3', t:'Pi USB 3 → hub (data)' },
   gpsw:{ k:'Wire · outside the box', t:'GPS + compass → Pi', h:'<p>6 wires: VCC pin 1, GND pin 6, RX pin 8, TX pin 10, SDA pin 15, SCL pin 16.</p>' },
   canusb:{ k:'Wire · outside the box', t:'ESP32 USB-C → Pi USB 2 (data + power)', facts:[['Cable', 'USB-C data cable, about 1.5 m']] },
-  can:{ k:'Wire · outside the box', t:'OBD pins 6, 14, 5 → module + ESP32', h:'<p>CAN-H and CAN-L into the module’s screw terminal, signal ground (pin 5) onto an ESP32 GND pin. Listen-only.</p>' },
+  can:{ k:'Wire · outside the box', t:'Yellow (CAN-H) and violet (CAN-L) → module CANH / CANL', facts:[['Branch', 'twisted, under about 30 cm'], ['Ground', 'ESP32 GND → chassis (thin black wire)']], h:'<p>The two CAN wires go into the module’s screw terminal. Listen-only: nothing is ever sent to the car.</p>' },
+  dhtw:{ k:'Wire · outside the box', t:'DHT11 → Pi pins 17, 7, 14', h:'<p>3 thin wires: VCC → pin 17 (3.3 V), DATA → pin 7 (GPIO 4), GND → pin 14. Pi setup: <code>dtoverlay=dht11,gpiopin=4</code>.</p>' },
 };
 
 // ---------- drawing 1: wiring, inside vs. outside ----------
@@ -180,15 +191,28 @@ const D = {
       pins:[{ at:[1240, 140, 'l', 'power', COL.v5] }, { at:[1500, 210, 'b', 'DSI', COL.dsi] }] },
     { id:'pi', x:1240, y:260, w:330, h:390, title:'Raspberry Pi 4', sub:'outside · in its fan case', fill:'#eef8f0',
       pins:[{ at:[1240, 320, 'l', 'USB-C power', COL.v5] }, { at:[1240, 510, 'l', 'pin 5 · GPIO3', COL.sig] }, { at:[1240, 560, 'l', 'pin 9 · GND', COL.lgnd] },
-            { at:[1240, 610, 'l', 'USB 2', COL.usb] }, { at:[1500, 260, 't', 'DSI', COL.dsi] }, { at:[1330, 650, 'b', 'USB 3', COL.usb] }, { at:[1500, 650, 'b', 'GPIO', COL.gps] }] },
+            { at:[1240, 610, 'l', 'USB 2', COL.usb] }, { at:[1570, 610, 'r', 'pins 7 · 14 · 17', COL.sig] }, { at:[1500, 260, 't', 'DSI', COL.dsi] }, { at:[1330, 650, 'b', 'USB 3', COL.usb] }, { at:[1500, 650, 'b', 'GPIO', COL.gps] }] },
     { id:'hub', x:1250, y:700, w:160, h:120, title:'USB hub', sub:'outside · Stage 3', ty:60,
       pins:[{ at:[1250, 740, 'l', '', COL.v5] }, { at:[1330, 700, 't', 'in', COL.usb] }] },
     { id:'gps', x:1430, y:700, w:160, h:120, title:'BN-880 GPS', sub:'outside · on the dash', ty:60, pins:[{ at:[1500, 700, 't', '', COL.gps] }] },
-    { id:'cb', x:40, y:560, w:290, h:170, title:'ESP32 + SN65HVD230', sub:'outside · own box by the OBD port',
-      pins:[{ at:[330, 690, 'r', 'USB-C', COL.usb] }, { at:[185, 730, 'b', 'CAN in', COL.canh] }] },
-    { id:'obd', x:40, y:800, w:290, h:200, title:'OBD2 port', sub:'outside · data only',
-      draw(g, p) { obdFace(g, p.x + 45, p.y + 90, { 5:COL.sgnd, 6:COL.canh, 14:COL.canl }); },
-      pins:[{ at:[185, 800, 't', '', COL.canh] }] },
+    { id:'cb', x:40, y:560, w:290, h:170, title:'ESP32 + SN65HVD230', sub:'outside · own box by the CAN tap',
+      draw(g, p) { el('text', { x:p.x + 14, y:p.y + 96, 'font-size':11, fill:'#555' }, g, 'ESP32 GND → chassis (thin wire)');
+                   el('text', { x:p.x + 14, y:p.y + 150, 'font-size':11, fill:'#555' }, g, 'CANH · CANL screws'); },
+      pins:[{ at:[330, 690, 'r', 'USB-C', COL.usb] }, { at:[170, 730, 'b', '', COL.canh] }, { at:[200, 730, 'b', '', COL.canl] }] },
+    { id:'bcan', x:40, y:800, w:290, h:200, title:'Body CAN wires', sub:'outside · behind the dash, not the OBD port', ty:146,
+      draw(g, p) {
+        el('line', { x1:p.x + 14, y1:835, x2:p.x + p.w - 14, y2:835, stroke:COL.canh, 'stroke-width':5 }, g);
+        el('line', { x1:p.x + 14, y1:868, x2:p.x + p.w - 14, y2:868, stroke:COL.canl, 'stroke-width':5, 'stroke-dasharray':'7 5' }, g);
+        el('circle', { cx:170, cy:835, r:5.5, fill:COL.canh, stroke:'#fff', 'stroke-width':1.5 }, g);
+        el('circle', { cx:200, cy:868, r:5.5, fill:COL.canl, stroke:'#fff', 'stroke-width':1.5 }, g);
+        el('text', { x:p.x + 14, y:826, 'font-size':11, 'font-weight':700, fill:'#111' }, g, 'CAN-H yellow');
+        el('text', { x:p.x + 14, y:888, 'font-size':11, 'font-weight':700, fill:'#111' }, g, 'CAN-L violet');
+        el('text', { x:p.x + 14, y:p.y + 188, 'font-size':10.5, fill:'#666' }, g, 'non-cutting T-taps or solder + heat-shrink');
+      } },
+    { id:'dht', x:1430, y:870, w:160, h:110, title:'DHT11', sub:'outside · in the cabin', ty:30,
+      draw(g, p) { el('text', { x:p.x + 12, y:p.y + 70, 'font-size':11, fill:'#555' }, g, '3.3 V · shaded,');
+                   el('text', { x:p.x + 12, y:p.y + 85, 'font-size':11, fill:'#555' }, g, 'away from Pi and vents'); },
+      pins:[{ at:[1590, 920, 'r', '', COL.sig] }] },
   ],
   wires:[
     { id:'aon', c:COL.v12, pts:[[290, 205], [430, 205]] },
@@ -212,13 +236,16 @@ const D = {
     { id:'hubd', c:COL.usb, pts:[[1330, 650], [1330, 700]] },
     { id:'gpsw', c:COL.gps, width:5, pts:[[1500, 650], [1500, 700]] },
     { id:'canusb', c:COL.usb, pts:[[330, 690], [350, 690], [350, 1020], [1225, 1020], [1225, 610], [1240, 610]], label:[790, 1020, 'USB data ~1.5 m (not through the box)'] },
-    { id:'can', c:COL.canh, width:5, pts:[[185, 800], [185, 730]], label:[185, 768, 'CAN-H · CAN-L · GND (6, 14, 5)'] },
+    { id:'can', c:COL.canh, width:4.5, pts:[[170, 835], [170, 730]] },
+    { id:'can', c:COL.canl, width:4.5, dash:'7 5', pts:[[200, 868], [200, 730]], label:[185, 768, 'twisted · < 30 cm'] },
+    { id:'dhtw', c:COL.sig, pts:[[1570, 610], [1626, 610], [1626, 920], [1590, 920]] },
   ],
   notes:[
     { x:40, y:36, text:'Blue dashed outline = inside the power box. Grey circles = holes with grommets (H1–H5). Everything else stays outside.', size:13, c:'#333', b:1 },
     { x:1048, y:960, text:'chassis ground bolt', c:'#111', b:1 },
     { x:1250, y:840, text:'→ 3 cameras', c:'#666' },
-    { x:1430, y:840, text:'6 wires to Pi pins 1, 6, 8, 10, 15, 16', c:'#666' },
+    { x:1430, y:840, text:'6 wires to Pi pins 1, 6, 8, 10, 15, 16', c:'#666', size:10.5 },
+    { x:1430, y:1000, text:'3 wires to Pi pins 17, 7, 14', c:'#666' },
   ],
 };
 
@@ -273,8 +300,9 @@ const OUT = [
   ['DFRobot screen (Stage 2)', 'Dash', 'It’s the display', 'H4 USB power'],
   ['Powered USB hub (Stage 3)', 'Near the Pi', 'Space and heat', 'H4 USB power'],
   ['BN-880 GPS + compass', 'Top of the dash, own small box', 'Needs the sky; 12 V wires disturb the compass', '<i>Not connected to the box</i> (6 wires to the Pi)'],
-  ['ESP32 + SN65HVD230', 'Own small box, next to the OBD port', 'Keeps the CAN wires short', '<i>Not connected to the box</i> (USB to the Pi)'],
-  ['OBD2 port', 'Under the dash', 'Part of the car', '<i>Not connected to the box</i> (CAN wires only)'],
+  ['DHT11 temperature + humidity', 'Shaded cabin spot, away from the Pi, vents and sun', 'The box and the Pi are warm: it would read too high', '<i>Not connected to the box</i> (3 wires to Pi pins 17, 7, 14)'],
+  ['ESP32 + SN65HVD230', 'Own small box behind the dash, next to the CAN tap', 'Keeps the CAN branch short (under 30 cm)', '<i>Not connected to the box</i> (USB to the Pi; thin ground wire to chassis)'],
+  ['Body CAN wires (yellow CAN-H, violet CAN-L)', 'Behind the dash, cluster / infotainment wiring', 'Part of the car', '<i>Not connected to the box</i> (CAN data only, T-taps). The OBD port isn’t used'],
 ];
 const HOLESTAB = [
   ['H1', 'left', 'Always-on 12 V in, 18 AWG red', '6 mm'],
@@ -300,7 +328,8 @@ document.getElementById('tholes').innerHTML = '<tr><th>Hole</th><th>Wall</th><th
 document.getElementById('close').innerHTML = CLOSE.map(x => `<li>${x}</li>`).join('');
 
 function render() {
-  document.getElementById('legend').innerHTML = legendHTML();
+  document.getElementById('legend').innerHTML = legendHTML().replace('>CAN-H<', '>CAN-H · yellow wire<').replace('>CAN-L<', '>CAN-L · violet wire<')
+    .replace(/<span><svg width="34" height="10"><line [^>]*\/><\/svg>Signal ground \(OBD pin 5\)<\/span>/, '');
   drawDiagram(document.getElementById('dia'), D, 1);
   drawDiagram(document.getElementById('lay'), L, 1);
 }

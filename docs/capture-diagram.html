@@ -32,7 +32,7 @@
 <body>
 <main>
   <h1>Xpander CAN capture rig: wiring</h1>
-  <p class="lead">The temporary listen-only rig for finding the door, lock and lamp signals (Phases 2, 3 and 5). <b>The OBD port turned out to be silent</b> (it sits behind the ETACS gateway), so capture on the <b>Body CAN behind the dash</b> tab. <b>Hover over any wire or part</b> for what it does and why. The permanent install is in <a href="wiring-diagram.html">wiring-diagram.html</a>.</p>
+  <p class="lead">The temporary listen-only rig for finding the door, lock and lamp signals (Phases 2, 3 and 5). It listens on the <b>body CAN behind the dash</b>: CAN-H is the <b>yellow</b> wire, CAN-L the <b>violet</b> one, 500 kbps. (The OBD port is silent, behind the gateway, so the rig taps the body CAN instead.) <b>Hover over any wire or part</b> for what it does and why. The permanent install is in <a href="wiring-diagram.html">wiring-diagram.html</a>.</p>
   <div class="bar" id="bar"></div>
   <svg id="dia"></svg>
   <div class="legend" id="legend"></div>
@@ -46,31 +46,22 @@
 </main>
 <script src="diagram-lib.js"></script>
 <script>
-const S12 = [1, 2], S2 = [2], S1 = [1], S3 = [3], S23 = [2, 3], SALL = [1, 2, 3, 4], S13 = [1, 3], S4 = [4], S34 = [3, 4], S234 = [2, 3, 4];
-const STAGES = [{ n:1, name:'Desk test (Phase 2)' }, { n:2, name:'In the car, OBD power (Phases 3 + 5)' }, { n:3, name:'In the car, power bank' }, { n:4, name:'Body CAN behind the dash (use this)' }];
+const S1 = [1], S2 = [2], SALL = [1, 2];
+// The body CAN pair: CAN-H is a yellow wire, CAN-L a violet one (same page-local colours as wiring-diagram.html).
+COL.canh = '#e0ac00'; COL.canl = '#7048e8';
+Object.assign(DARK, { '#e0ac00':'#f5c542', '#7048e8':'#9775fa' });
+const STAGES = [{ n:1, name:'1 · Desk test' }, { n:2, name:'2 · In the car: body CAN' }];
 
 const M = {
-  w:1640, h:800, stages:[1, 2, 3, 4], noBadges:true,
+  w:1640, h:800, stages:[1, 2], noBadges:true,
   parts:[
-    { id:'obd', st:S23, x:40, y:60, w:330, h:470, title:'OBD2 male pigtail', sub:'plugs into the port under the dash',
-      draw(g, p, stage) { obdFace(g, p.x + 60, p.y + 360, stage === 3 ? { 5:COL.sgnd, 6:COL.canh, 14:COL.canl } : { 4:COL.pgnd, 5:COL.sgnd, 6:COL.canh, 14:COL.canl, 16:COL.v12 });
-                   el('text', { x:p.x + 14, y:p.y + 62, 'font-size':10.5, fill:'#666' }, g, 'Wire colours vary: confirm each with the multimeter.');
-                   el('text', { x:p.x + 14, y:p.y + 76, 'font-size':10.5, fill:'#666' }, g, stage === 3 ? 'The other 13 wires (incl. 16 and 4): taped off.' : 'The other 11 wires: cut short and taped off.'); },
-      pins:[{ at:[370, 150, 'r', 'pin 6 · CAN-H · green', COL.canh] }, { at:[370, 190, 'r', 'pin 14 · CAN-L · green-white', COL.canl] },
-            { at:[370, 230, 'r', 'pin 5 · signal GND · light blue', COL.sgnd] },
-            { st:S2, at:[370, 320, 'r', 'pin 16 · +12 V always-on · red', COL.v12] }, { st:S2, at:[370, 380, 'r', 'pin 4 · chassis GND · orange', COL.pgnd] }] },
-
-    { id:'tap', st:S4, x:40, y:60, w:330, h:250, title:'Body CAN wires (behind the dash)', sub:'the twisted pair you found with the meter',
+    { id:'tap', st:S2, x:40, y:60, w:330, h:250, title:'Body CAN wires (behind the dash)', sub:'at the instrument cluster / screen wiring',
       draw(g, p) { const L = ['Back-probe from the wire side: a thin needle', 'slid in alongside each wire. Connector stays', 'plugged in, nothing cut. Tape the needles.', '', 'Ignition ON, 20 V DC, black on chassis:', 'CAN-H yellow ≈ 2.78 V   CAN-L violet ≈ 2.21 V'];
                    L.forEach((t, i) => el('text', { x:p.x + 14, y:p.y + 170 + i * 14, 'font-size':10.5, fill:i === 5 ? '#111' : '#666', 'font-weight':i === 5 ? 700 : 400 }, g, t)); },
       pins:[{ at:[370, 150, 'r', 'CAN-H · yellow · 2.78 V', COL.canh] }, { at:[370, 190, 'r', 'CAN-L · violet · 2.21 V', COL.canl] }] },
 
-    { id:'chassis', st:S4, x:40, y:330, w:330, h:80, title:'Chassis ground', sub:'bare metal: a dash bracket bolt', ty:30,
+    { id:'chassis', st:S2, x:40, y:330, w:330, h:80, title:'Chassis ground', sub:'bare metal: a dash bracket bolt', ty:30,
       pins:[{ at:[370, 365, 'r', 'bolt', COL.sgnd] }] },
-
-    { id:'wago', st:S23, x:440, y:205, w:150, h:50, title:'Wago 221', ty:70,
-      draw(g, p) { el('rect', { x:p.x + 45, y:218, width:60, height:24, rx:4, fill:'#fff3e0', stroke:'#e07b00', 'stroke-width':1.5 }, g); },
-      pins:[{ at:[440, 230, 'l', '', COL.sgnd] }, { at:[590, 230, 'r', '', COL.sgnd] }] },
 
     { id:'sn', st:SALL, x:680, y:90, w:250, h:250, title:'SN65HVD230 (VP230)', sub:'jumper OFF · "121" removed', fill:'#f3f8ff',
       draw(g, p) { el('text', { x:p.x + 14, y:p.y + 222, 'font-size':10.5, fill:'#666' }, g, 'No GND on the screw terminal.');
@@ -82,20 +73,13 @@ const M = {
       draw(g, p) { el('text', { x:p.x + 14, y:p.y + 176, 'font-size':11.5, fill:'#666' }, g, 'G21: not connected');
                    el('text', { x:p.x + 14, y:p.y + 192, 'font-size':11.5, fill:'#666' }, g, '(no transmit wire at all)'); },
       pins:[{ at:[1030, 150, 'l', '3V3 · left col, 1st', COL.v33] }, { at:[1030, 190, 'l', 'GND · right col, 1st', COL.lgnd] }, { at:[1030, 230, 'l', 'G4 · right col, 13th', COL.sig] },
-            { st:S234, at:[1030, 300, 'l', 'GND · left col, 14th', COL.sgnd] },
+            { st:S2, at:[1030, 300, 'l', 'GND · left col, 14th', COL.sgnd] },
             { at:[1220, 340, 'b', 'USB-C', COL.usb] }] },
-
-    { id:'fuse', st:S2, x:440, y:420, w:220, h:120, title:'Inline fuse holder', sub:'in the red wire',
-      draw(g, p) { fuseSym(g, p.x + 110, p.y + 80, '3 A'); },
-      pins:[{ at:[440, 500, 'l', '', COL.v12] }, { at:[660, 500, 'r', '', COL.v12] }] },
-
-    { id:'hw', st:S2, x:760, y:420, w:260, h:200, title:'HW-688 converter', sub:'12 V → 5 V · measure 5 V first',
-      pins:[{ at:[760, 500, 'l', 'VIN+', COL.v12] }, { at:[760, 570, 'l', 'VIN−', COL.pgnd] }, { at:[1020, 570, 'r', 'USB-A 5 V', COL.v5] }] },
 
     { id:'chg', st:S1, x:760, y:660, w:260, h:110, title:'USB phone charger', sub:'5 V 3 A (desk only)', ty:44,
       pins:[{ at:[1020, 720, 'r', 'USB', COL.v5] }] },
 
-    { id:'pb', st:S34, x:760, y:640, w:260, h:130, title:'Power bank', sub:'5 V, 3 A port (15 W or more)', ty:44,
+    { id:'pb', st:S2, x:760, y:640, w:260, h:130, title:'Power bank', sub:'5 V, 3 A port (15 W or more)', ty:44,
       draw(g, p) { el('text', { x:p.x + 14, y:p.y + 96, 'font-size':10.5, fill:'#666' }, g, 'Fully charged.');
                    el('text', { x:p.x + 14, y:p.y + 110, 'font-size':10.5, fill:'#666' }, g, 'Rig draws about 1 A.'); },
       pins:[{ at:[1020, 720, 'r', 'USB out', COL.v5] }] },
@@ -104,77 +88,43 @@ const M = {
       pins:[{ at:[1300, 570, 'l', 'USB-C power', COL.v5] }, { at:[1450, 440, 't', 'USB 2', COL.usb] }] },
   ],
   wires:[
-    { st:S23, c:COL.canh, pts:[[370, 150], [680, 150]], label:[525, 140, 'bare wire into the screw terminal'] },
-    { st:S23, c:COL.canl, dash:'7 5', pts:[[370, 190], [680, 190]] },
-    { st:S23, c:COL.sgnd, pts:[[370, 230], [440, 230]] },
-    { st:S23, c:COL.sgnd, pts:[[590, 230], [620, 230], [620, 365], [1012, 365], [1012, 300], [1030, 300]], label:[800, 357, 'jumper to the ESP32’s second GND pin'] },
     { st:SALL, c:COL.v33, pts:[[930, 150], [1030, 150]], dots:[[960, 150]] },
     { st:SALL, c:COL.lgnd, pts:[[930, 190], [1030, 190]] },
     { st:SALL, c:COL.sig, pts:[[930, 230], [1030, 230]] },
     { st:SALL, c:COL.v33, pts:[[930, 280], [960, 280], [960, 150]], label:[960, 318, 'TX → 3.3V wire'] },
-    { st:S2, c:COL.v12, pts:[[370, 320], [420, 320], [420, 500], [440, 500]], label:[420, 420, '+12 V'] },
-    { st:S2, c:COL.v12, pts:[[660, 500], [760, 500]] },
-    { st:S2, c:COL.pgnd, pts:[[370, 380], [400, 380], [400, 570], [760, 570]], label:[575, 562, 'GND'] },
-    { st:S2, c:COL.v5, pts:[[1020, 570], [1300, 570]], label:[1160, 562, 'short thick USB-A → USB-C'] },
     { st:S1, c:COL.v5, pts:[[1020, 720], [1200, 720], [1200, 570], [1300, 570]], label:[1110, 712, 'USB-A → USB-C'] },
-    { st:S34, c:COL.v5, pts:[[1020, 720], [1200, 720], [1200, 570], [1300, 570]], label:[1110, 712, '3 A USB → USB-C'] },
+    { st:S2, c:COL.v5, pts:[[1020, 720], [1200, 720], [1200, 570], [1300, 570]], label:[1110, 712, '3 A USB → USB-C'] },
     { st:SALL, c:COL.usb, pts:[[1220, 340], [1220, 390], [1450, 390], [1450, 440]], label:[1335, 382, 'USB-C data cable'] },
-    { st:S4, c:COL.canh, pts:[[370, 150], [680, 150]], label:[525, 140, 'wire from the needle → CANH screw'] },
-    { st:S4, c:COL.canl, dash:'7 5', pts:[[370, 190], [680, 190]] },
-    { st:S4, c:COL.sgnd, pts:[[370, 365], [1012, 365], [1012, 300], [1030, 300]], label:[690, 357, 'female jumper + ring/clip on the bolt'] },
+    { st:S2, c:COL.canh, pts:[[370, 150], [680, 150]], label:[525, 140, 'yellow wire’s needle → CANH screw'] },
+    { st:S2, c:COL.canl, dash:'7 5', pts:[[370, 190], [680, 190]], label:[525, 212, 'violet wire’s needle → CANL screw'] },
+    { st:S2, c:COL.sgnd, pts:[[370, 365], [1012, 365], [1012, 300], [1030, 300]], label:[690, 357, 'female jumper + ring/clip on the bolt'] },
   ],
   notes:[
     { st:S1, x:680, y:378, text:'CANH, CANL: nothing connected at the desk, so “no CAN frames” is normal.', c:'#333', b:1 },
-    { st:S2, x:40, y:36, text:'Car side: green and blue wires are data (never 12 V near them). Red and orange are power.', size:12.5, c:'#333', b:1 },
-    { st:S4, x:40, y:36, text:'Body CAN: the car only gives the rig its two CAN wires. Power from the power bank, ground from a chassis bolt. No OBD plug.', size:12.5, c:'#333', b:1 },
-    { st:S3, x:40, y:36, text:'Power bank: nothing takes power from the car. The OBD cable only carries CAN data (pins 6, 14) and signal ground (pin 5).', size:12.5, c:'#333', b:1 },
-    { st:S1, x:40, y:36, text:'Desk test: the ESP32 and SN65HVD230 are wired and powered from the Pi; nothing goes near the car yet. The OBD cable, 3 A fuse holder and HW-688 are on the “In the car” tab.', size:12.5, c:'#333', b:1 },
+    { st:S2, x:40, y:36, text:'Body CAN: the car only gives the rig its two CAN wires (yellow CAN-H, violet CAN-L). Power from the power bank, ground from a chassis bolt.', size:12.5, c:'#333', b:1 },
+    { st:S1, x:40, y:36, text:'Desk test: the ESP32 and SN65HVD230 are wired and powered from the Pi; nothing goes near the car yet. The car side is on the “In the car: body CAN” tab.', size:12.5, c:'#333', b:1 },
   ],
 };
 
 // ---------- hover explanations ----------
-const WIRE_IDS = ['canh', 'canl', 'sgnd', 'sgnd', 'v33', 'lgnd', 'crx', 'ctx', 'p12', 'p12', 'gnd', 'p5', 'p5desk', 'p5pb', 'usb', 'bcanh', 'bcanl', 'cgnd'];
+const WIRE_IDS = ['v33', 'lgnd', 'crx', 'ctx', 'p5desk', 'p5pb', 'usb', 'bcanh', 'bcanl', 'cgnd'];
 if (WIRE_IDS.length !== M.wires.length) console.error('WIRE_IDS does not match the wire list', WIRE_IDS.length, M.wires.length);
 M.wires.forEach((w, i) => { w.id = WIRE_IDS[i]; });
 
 M.tips = {
-  obd: { k:'Part · plugs into the car', t:'OBD2 male pigtail cable',
-    facts:[['Used', 'pins 6, 14, 5 (data) and 16, 4 (power)'], ['Other 11 wires', 'cut short and taped off individually']],
-    h:'<p>A plug that fits the car’s OBD port under the dash, with a loose wire for each of its 16 pins. It gives the rig two things:</p><ul><li><b>Data</b>: the car’s CAN bus on pins 6 and 14, with pin 5 as signal ground.</li><li><b>Power</b>: pin 16 is +12 V straight from the battery (always on), pin 4 is chassis ground.</li></ul>',
-    warn:'Wire colours differ between cables. Confirm every wire with the multimeter (continuity to the pin) before connecting anything.' },
-  wago: { k:'Part · connectors', t:'Wago 221 lever connectors',
-    h:'<p>CAN-H and CAN-L go straight into the module’s screw terminal. Only <b>pin 5</b> (signal ground) needs a Wago: it joins the bare OBD wire to a female jumper that goes onto a spare <b>GND pin of the ESP32</b>. Lift the lever, push the wire in, close the lever.</p><p>The other Wagos are used for the power wires (pin 16, pin 4).</p>' },
   sn: { k:'Part · CAN translator', t:'SN65HVD230 (VP230) CAN transceiver module',
     facts:[['Car side', 'CANH and CANL in the blue screw terminal (no GND there)'], ['ESP32 side', '3.3V, GND, RX, TX (TX wired to 3.3V)'], ['120 Ω', 'jumper OFF (it shorts CANH–CANL) and the "121" resistor removed']],
-    h:'<p>Reads the voltage difference between CAN-H and CAN-L and turns it into a 3.3 V digital signal on <b>RX</b> for the ESP32 (G4).</p><p><b>TX wired to 3.3V</b> (a short wire on the back, since the two pins aren’t side by side) keeps the chip permanently silent, so it can never send anything onto the car’s network.</p><p>The <b>yellow jumper</b> switches in a 120 Ω terminator for bench setups. The car’s bus already has its two (60 Ω together); a third would drop it to about 40 Ω, so the jumper stays off. Check: CANH–CANL about 120 Ω with it on, much higher with it off.</p><p>The board has only <b>one GND pin</b>, on the ESP32 side. OBD pin 5 goes to a second GND pin on the ESP32 instead; all ESP32 GND pins are joined inside the board.</p>',
+    h:'<p>Reads the voltage difference between CAN-H and CAN-L and turns it into a 3.3 V digital signal on <b>RX</b> for the ESP32 (G4).</p><p><b>TX wired to 3.3V</b> (a short wire on the back, since the two pins aren’t side by side) keeps the chip permanently silent, so it can never send anything onto the car’s network.</p><p>The <b>yellow jumper</b> switches in a 120 Ω terminator for bench setups. The car’s bus already has its two (60 Ω together); a third would drop it to about 40 Ω, so the jumper stays off. Check: CANH–CANL about 120 Ω with it on, much higher with it off.</p><p>The board has only <b>one GND pin</b>, on the ESP32 side. The chassis ground goes to a second GND pin on the ESP32 instead; all ESP32 GND pins are joined inside the board.</p>',
     warn:'Before powering it the first time, check that the TX pin beeps to the chip’s leg 1 and RX to leg 4 (README check 1). If the labels were swapped, the chip could transmit.' },
   esp: { k:'Part · CAN reader', t:'ESP32 38-pin (listen-only firmware)',
-    facts:[['Input', 'module RX → G4'], ['Grounds', 'module GND on one GND pin, OBD pin 5 on another'], ['Output', 'USB-C to the Pi (data + its own power)'], ['G21', 'not connected']],
+    facts:[['Input', 'module RX → G4'], ['Grounds', 'module GND on one GND pin, the chassis bolt on another'], ['Output', 'USB-C to the Pi (data + its own power)'], ['G21', 'not connected']],
     h:'<p>Decodes the CAN messages and streams them to the Pi over USB, where <code>capture.py</code> records them while you open doors, lock, switch lights and so on.</p><p>It runs in <b>listen-only</b> mode: it doesn’t even send the acknowledgement bit. With the module’s TX tied high and no G21 wire, nothing can ever reach the car.</p>' },
-  fuse: { k:'Part · protection', t:'Inline fuse holder with a 3 A fuse',
-    facts:[['In', 'OBD pin 16 (red), +12 V always-on'], ['Out', 'HW-688 VIN+'], ['Fuse', '3 A blade (violet)']],
-    h:'<p>The OBD port’s pin 16 is fed by one of the car’s own fuses, often shared with other things (like the radio or lighter). If anything on the rig shorts, this 3 A fuse blows first, so the car’s fuse and wiring are never stressed.</p><p>The rig draws about 1 A at 12 V, so 3 A leaves plenty of margin.</p>',
-    warn:'Put the fuse as close to the OBD plug as possible: it only protects the wire after it.' },
-  hw: { k:'Part · power converter', t:'HW-688 buck converter (12 V → 5 V)',
-    facts:[['In', 'VIN+ from the fuse, VIN− from OBD pin 4'], ['Out', 'USB-A 5 V to the Pi']],
-    h:'<p>Turns the car’s 12–14.4 V into the 5 V the Pi needs. The Pi then powers the ESP32 and SN65HVD230 through USB.</p>',
-    warn:'Measure the USB output with the multimeter (about 5 V) before plugging the Pi in. A wrongly set converter can put 12 V into the Pi.' },
   chg: { k:'Part · desk power', t:'USB phone charger (desk test only)',
     h:'<p>For the desk test the car isn’t involved, so the Pi runs from an ordinary 5 V 3 A charger. This proves the ESP32 and the software work before going near the car.</p>' },
   pi: { k:'Part · the computer', t:'Raspberry Pi 4B',
     facts:[['Power', 'USB-C'], ['Data in', 'ESP32 on a USB port'], ['Control', 'your phone over SSH (Termux), via the phone’s hotspot']],
     h:'<p>Runs <code>capture.py</code>, which records every CAN message with timestamps and tells you, step by step, what to do (open the driver door now, close it, etc.). Afterwards the analysis finds which bits changed with each action.</p>' },
 
-  canh: { k:'Wire · CAN data', t:'OBD pin 6 (CAN-H) → module screw terminal CANH',
-    facts:[['Pigtail colour', 'usually green (confirm with the multimeter)'], ['Signal', 'CAN high, 500 kbps']],
-    h:'<p>One of the two CAN bus wires. The car’s computers talk using the voltage difference between CAN-H and CAN-L.</p>',
-    warn:'Data only. Keep it away from the red 12 V wire: 12 V on a CAN line could damage the car’s modules.' },
-  canl: { k:'Wire · CAN data', t:'OBD pin 14 (CAN-L) → module screw terminal CANL',
-    facts:[['Pigtail colour', 'usually green-white'], ['Signal', 'CAN low, the mirror of CAN-H']],
-    h:'<p>The second CAN wire. Keep it next to (ideally twisted with) CAN-H.</p>', warn:'Data only. Never connect it to anything with power.' },
-  sgnd: { k:'Wire · signal ground', t:'OBD pin 5 (signal ground) → Wago → ESP32 GND (a second GND pin)',
-    facts:[['Pigtail colour', 'usually light blue'], ['Why the ESP32', 'the module’s only GND pin is already used by the ESP32 ground jumper']],
-    h:'<p>The car’s reference ground for data, so the transceiver measures CAN voltages against the same 0 V as the car’s modules. It reaches the module through the ESP32: every GND pin on the ESP32 is joined inside the board, and the module’s GND is wired to one of them.</p>' },
   v33: { k:'Wire · 3.3 V power', t:'Module 3.3V ↔ ESP32 3V3', facts:[['Cable', 'female-female jumper']],
     h:'<p>The ESP32 powers the transceiver from its 3.3 V pin. The dot is a junction: the same 3.3 V also feeds the TX safety wire.</p>' },
   lgnd: { k:'Wire · logic ground', t:'Module GND (its only GND pin) ↔ ESP32 GND', facts:[['Cable', 'female-female jumper']],
@@ -183,33 +133,24 @@ M.tips = {
     h:'<p>Every bit seen on the car’s CAN bus, as clean 3.3 V logic. It is the only data wire between the boards. There is deliberately no wire in the other direction.</p>' },
   ctx: { k:'Safety wire', t:'Module TX tied to its 3.3V pin (short wire on the back)',
     h:'<p>TX is the transceiver’s transmit input (CTX on other modules). Tying it to 3.3 V forces it to stay silent forever, so the rig physically cannot send anything to the car, even if the firmware had a bug.</p>' },
-  p12: { k:'Wire · 12 V power', t:'OBD pin 16 (+12 V) → 3 A fuse → HW-688 VIN+',
-    facts:[['Pigtail colour', 'usually red'], ['Live', 'always: pin 16 is battery power, even with the key off']],
-    h:'<p>Powers the whole rig from the car’s battery through the OBD port. The 3 A fuse sits right after the plug to protect the car’s wiring.</p>',
-    warn:'Always live. Connect and disconnect with the ignition OFF, and never let this wire touch the CAN wires or bare metal.' },
-  gnd: { k:'Wire · chassis ground', t:'OBD pin 4 (chassis ground) → HW-688 VIN−',
-    facts:[['Pigtail colour', 'usually orange']],
-    h:'<p>The return path for the rig’s power: pin 4 is connected to the car body, which is the battery’s negative side. (Pin 5 is the separate clean ground for data.)</p>' },
-  p5: { k:'Wire · 5 V power', t:'HW-688 USB-A → Pi USB-C power', facts:[['Cable', 'short, thick USB-A → USB-C (3 A)']],
-    h:'<p>Feeds 5 V to the Pi. A short, thick cable avoids voltage drop; a thin one makes the Pi throttle (check with <code>vcgencmd get_throttled</code>).</p>' },
   p5desk: { k:'Wire · 5 V power (desk)', t:'Phone charger → Pi USB-C power', h:'<p>Desk-test power for the Pi. Use a charger that can give 3 A.</p>' },
   p5pb: { k:'Wire · 5 V power (power bank)', t:'Power bank → Pi USB-C power', facts:[['Cable', 'short, thick, rated 3 A']],
     h:'<p>The Pi (and through it the ESP32 and the module) runs from the bank, so the rig takes no power from the car at all.</p><p>Check after boot: <code>vcgencmd get_throttled</code> should print <code>throttled=0x0</code>. Anything else means the bank or cable sags under load: use the bank’s 3 A / PD port or a thicker cable.</p>' },
   pb: { k:'Part · power', t:'Power bank', facts:[['Port', '5 V, 3 A (often marked 15 W, PD or QC)'], ['Draw', 'about 0.8–1.2 A for Pi + ESP32'], ['Runtime', 'a 10 000 mAh bank: roughly 4–6 hours']],
-    h:'<p>Replaces the OBD power (pin 16, the 3 A fuse and the HW-688). The car only gives the rig its CAN data and the signal ground on pin 5, so nothing on the rig can drain or short the car’s 12 V.</p>',
+    h:'<p>Powers the whole rig. The car only gives it the two CAN wires and a chassis ground, so nothing on the rig can drain or short the car’s 12 V.</p>',
     warn:'Some banks switch off when the current is low. The Pi draws enough to keep it on; if it cuts out anyway, use a different port or bank.' },
   tap: { k:'Part · the car’s body network', t:'Body CAN wires behind the dash',
-    facts:[['Found', 'a twisted pair at the instrument cluster / screen wiring'], ['Wire colours', 'CAN-H <b>yellow</b>, CAN-L <b>violet</b>'], ['Ignition ON', 'CAN-H ≈ 2.78 V, CAN-L ≈ 2.21 V to chassis'], ['Speed', 'unknown: <code>capture.py --scan</code> finds it']],
-    h:'<p>The OBD port is a separate diagnosis-only line behind the ETACS gateway, so it stays silent. These two wires are the <b>body network (CAN-B)</b>, where the ETACS and the instrument cluster exchange door, lock and lamp status all the time.</p><p>Connect by <b>back-probing</b>: slide a thin needle (or back-probe pin) into the connector from the wire side, alongside the wire, until it touches the metal contact. The connector stays plugged in and no wire is cut. Clip or solder a jumper to each needle.</p>',
+    facts:[['Where', 'a twisted pair at the instrument cluster / screen wiring'], ['Wire colours', 'CAN-H <b>yellow</b>, CAN-L <b>violet</b>'], ['Ignition ON', 'CAN-H ≈ 2.78 V, CAN-L ≈ 2.21 V to chassis'], ['Speed', '500 kbps (<code>capture.py</code>’s default)']],
+    h:'<p>These two wires are the <b>body network (CAN-B)</b>, where the ETACS and the instrument cluster exchange door, lock and lamp status all the time.</p><p>Connect by <b>back-probing</b>: slide a thin needle (or back-probe pin) into the connector from the wire side, alongside the wire, until it touches the metal contact. The connector stays plugged in and no wire is cut. Clip or solder a jumper to each needle.</p>',
     warn:'Only touch these two wires. Neighbouring pins can carry 12 V: a needle bridging two pins can blow a fuse. Insert the needles with the ignition OFF.' },
   chassis: { k:'Part · ground', t:'Chassis ground (a bare metal bolt)',
-    h:'<p>With no OBD plug there is no pin 5, so the rig’s ground comes from the car body instead: any bare-metal bolt on a dash bracket. The car’s modules measure CAN against the same ground.</p><p>Check it first: 20 V DC, red on the 12 V socket, black on the bolt, ignition ON: about 12 V means it’s a good ground.</p>',
+    h:'<p>The rig’s ground comes from the car body: any bare-metal bolt on a dash bracket. The car’s modules measure CAN against the same ground.</p><p>Check it first: 20 V DC, red on the 12 V socket, black on the bolt, ignition ON: about 12 V means it’s a good ground.</p>',
     warn:'Use bare metal, not a painted surface. A crocodile clip or a ring terminal under the bolt both work.' },
-  bcanh: { k:'Wire · CAN data', t:'Body CAN-H (yellow, ≈ 2.78 V) → module screw terminal CANH',
-    h:'<p>A short wire from the needle in the CAN-H wire to the module’s CANH screw. Keep it next to the CAN-L wire, ideally twisted together.</p>',
+  bcanh: { k:'Wire · CAN data', t:'Body CAN-H (yellow wire, ≈ 2.78 V) → module screw terminal CANH',
+    h:'<p>A short wire from the needle in the <b>yellow</b> wire to the module’s CANH screw. Keep it next to the CAN-L wire, ideally twisted together.</p>',
     warn:'Data only. Never let it touch a 12 V pin or bare metal.' },
-  bcanl: { k:'Wire · CAN data', t:'Body CAN-L (violet, ≈ 2.21 V) → module screw terminal CANL',
-    h:'<p>A short wire from the needle in the CAN-L wire to the module’s CANL screw. If <code>--scan</code> finds nothing, the first thing to try is swapping CANH and CANL.</p>',
+  bcanl: { k:'Wire · CAN data', t:'Body CAN-L (violet wire, ≈ 2.21 V) → module screw terminal CANL',
+    h:'<p>A short wire from the needle in the <b>violet</b> wire to the module’s CANL screw. If <code>capture.py --check</code> sees no frames, the first thing to try is swapping CANH and CANL.</p>',
     warn:'Data only. Never let it touch a 12 V pin or bare metal.' },
   cgnd: { k:'Wire · signal ground', t:'Chassis bolt → ESP32 GND (left column, 14th pin)',
     h:'<p>Gives the rig the same 0 V as the car. It reaches the module through the ESP32: every ESP32 GND pin is joined inside the board, and the module’s only GND pin is already wired to the ESP32.</p>' },
@@ -220,67 +161,42 @@ M.tips = {
 
 const R = (st, grp, from, to, c, cable, dash) => ({ st, grp, from, to, c, cable, dash });
 const CONN = [
-  R(S23, 'CAN (data)', 'OBD <b>pin 6</b> · green', 'Module screw terminal <b>CANH</b>', COL.canh, 'bare wire, screwed in'),
-  R(S23, 'CAN (data)', 'OBD <b>pin 14</b> · green-white', 'Module screw terminal <b>CANL</b>', COL.canl, 'bare wire, screwed in', '7 5'),
-  R(S23, 'CAN (data)', 'OBD <b>pin 5</b> · light blue', 'Wago → ESP32 <b>GND</b>, the second one: left column, 14th pin', COL.sgnd, 'female jumper'),
+  R(S2, 'CAN (data)', 'Body <b>CAN-H</b> · <b>yellow</b> wire (≈ 2.78 V), needle back-probe', 'Module screw terminal <b>CANH</b>', COL.canh, 'short wire, screwed in'),
+  R(S2, 'CAN (data)', 'Body <b>CAN-L</b> · <b>violet</b> wire (≈ 2.21 V), needle back-probe', 'Module screw terminal <b>CANL</b>', COL.canl, 'short wire, screwed in', '7 5'),
+  R(S2, 'CAN (data)', '<b>Chassis bolt</b> (bare metal)', 'ESP32 <b>GND</b>, the second one: left column, 14th pin', COL.sgnd, 'female jumper + clip / ring'),
   R(SALL, 'Module → ESP32', 'Module <b>3.3V</b>', 'ESP32 <b>3V3</b> (left column, 1st pin)', COL.v33, 'female-female jumper'),
   R(SALL, 'Module → ESP32', 'Module <b>GND</b> (its only GND)', 'ESP32 <b>GND</b> (right column, 1st pin)', COL.lgnd, 'female-female jumper'),
   R(SALL, 'Module → ESP32', 'Module <b>RX</b>', 'ESP32 <b>G4</b> (right column, 13th pin)', COL.sig, 'female-female jumper'),
   R(SALL, 'Module → ESP32', 'Module <b>TX</b>', 'Module <b>3.3V</b>', COL.v33, 'short wire on the back: can never transmit'),
-  R(S2, 'Power', 'OBD <b>pin 16</b> · red', '<b>3 A fuse</b> → HW-688 <b>VIN+</b>', COL.v12, 'Wago / screw terminal'),
-  R(S2, 'Power', 'OBD <b>pin 4</b> · orange', 'HW-688 <b>VIN−</b>', COL.pgnd, 'Wago / screw terminal'),
-  R(S2, 'Power', 'HW-688 <b>USB-A</b>', 'Pi <b>USB-C power</b>', COL.v5, 'short thick USB-A → USB-C'),
   R(S1, 'Power', 'Phone charger', 'Pi <b>USB-C power</b>', COL.v5, 'USB-A → USB-C'),
-  R(S4, 'CAN (data)', 'Body <b>CAN-H</b> · <b>yellow</b> (≈ 2.78 V), needle back-probe', 'Module screw terminal <b>CANH</b>', COL.canh, 'short wire, screwed in'),
-  R(S4, 'CAN (data)', 'Body <b>CAN-L</b> · <b>violet</b> (≈ 2.21 V), needle back-probe', 'Module screw terminal <b>CANL</b>', COL.canl, 'short wire, screwed in', '7 5'),
-  R(S4, 'CAN (data)', '<b>Chassis bolt</b> (bare metal)', 'ESP32 <b>GND</b>, the second one: left column, 14th pin', COL.sgnd, 'female jumper + clip / ring'),
-  R(S34, 'Power', 'Power bank, 3 A port', 'Pi <b>USB-C power</b>', COL.v5, 'short thick cable, rated 3 A'),
-  R(S3, 'Not used', 'OBD <b>pin 16</b> (red) and <b>pin 4</b> (orange)', 'nothing: <b>taped off</b>, each separately', COL.v12, 'no fuse, no HW-688'),
+  R(S2, 'Power', 'Power bank, 3 A port', 'Pi <b>USB-C power</b>', COL.v5, 'short thick cable, rated 3 A'),
   R(SALL, 'Data', 'ESP32 <b>USB-C</b>', 'Pi <b>USB 2</b>', COL.usb, 'USB-C <b>data</b> cable'),
 ];
 const FUSES = {
-  4:['<b>None needed</b>: the rig runs from the power bank and takes nothing from the car but its two CAN wires.',
+  1:['None at the desk: the Pi runs from a phone charger.'],
+  2:['<b>None needed</b>: the rig runs from the power bank and takes nothing from the car but its two CAN wires and a chassis ground.',
      'The car’s own fuses protect the connector you probe; the only risk is a needle bridging two pins, so insert them with the ignition OFF.'],
-  1:['None at the desk: the Pi runs from a phone charger.',
-     'The <b>inline fuse holder (3 A)</b> and the HW-688 only appear on the <b>In the car</b> tab: they go in the red OBD pin 16 wire.'],
-  2:[`<span class="fz" style="background:${FUSECOL['3 A']}"></span><b>3 A</b> (violet) blade fuse in an inline holder, in the <b>red pin 16 wire</b>, as close to the OBD plug as possible.`,
-     'It protects the car’s OBD power wire if anything on the rig shorts.'],
-  3:['<b>None needed</b>: nothing takes power from the car, so there is no 12 V wire to protect.',
-     'Pin 16 (12 V, always live) and pin 4 stay <b>taped off, each on its own</b>, so they can never touch anything.'],
 };
 const NOTES = {
-  4:['<b>At your desk first:</b> <code>git pull</code>, upload the updated <code>can_sniffer.ino</code> (fw 2, adds 83.3 and 100 kbps), <code>git pull</code> on the Pi, and check <code>capture.py --check</code> shows <code>fw=2</code>.',
-     'Module check: jumper off, “121” removed, CANH–CANL reads OL; 3.3V–TX beeps (safety wire).',
-     '<b>Ignition OFF.</b> Slide a needle into each CAN wire from the wire side of the connector. Tape them so they can’t slip or touch each other.',
-     'Wire: CAN-H needle → <b>CANH</b> screw, CAN-L needle → <b>CANL</b> screw, chassis bolt → ESP32 <b>GND</b> (left column, 14th).',
-     'Power bank → Pi; ESP32 → Pi. Wait ~1 minute, SSH in from Termux, <code>vcgencmd get_throttled</code> (want <code>0x0</code>).',
-     '<b>Ignition ON</b> (engine off). Run <code>python3 capture.py --scan</code>: it tries 500, 250, 125, 100 and 83.3 kbps and names the speed that gets frames. Nothing found: swap CANH/CANL and scan again.',
-     'Guided capture at that speed: <code>python3 capture.py --kbps &lt;speed&gt;</code> (doors, tailgate, locks, lamps; 20–30 min).',
-     'Done: <code>sudo poweroff</code>, wait for the green LED to stop, <b>ignition OFF</b>, then remove the needles.'],
   1:['On the SN65HVD230 (VP230) module: check TX beeps to the chip’s leg 1 and RX to leg 4, solder a short wire from TX to 3.3V on the back, and keep the yellow jumper off and remove the “121” resistor (CANH–CANL must read OL).',
      'Flash the listen-only firmware to the ESP32 (Arduino IDE).',
      'Wire module → ESP32 as shown: 3.3V → 3V3, GND → GND, RX → G4. Leave G21 unconnected.',
      'Plug the ESP32 into the Pi; run <code>python3 capture.py --check</code>. Expect “ESP32 on /dev/ttyUSB0”.'],
-  2:['<b>Ignition OFF</b>, cable unplugged from the car.',
-     'Multimeter checks on the pigtail, as in the README’s multimeter guide: plugged in with every wire end taped apart, pin 16 → pin 4 about 12 V, and nothing on the green wires above about 4 V. Unplug again.',
-     'Module check: jumper off, “121” removed, CANH–CANL reads OL; 3.3V–TX beeps (safety wire).',
-     'Wire it up with the fuse in the red wire. Keep red and orange away from the green wires.',
-     'Plug in, ignition ON (engine off). Measure the HW-688 USB output ≈ 5 V <b>before</b> connecting the Pi.',
-     'Connect the Pi, wait ~1 minute, then SSH in from Termux and run <code>capture.py --check</code>.',
-     'Done: Pi shutdown, ignition OFF, then unplug.'],
-  3:['<b>Ignition OFF</b>, cable unplugged from the car. Power bank fully charged.',
-     'Tape off pin 16 (red) and pin 4 (orange) <b>separately</b>, along with the other unused wires. Check with the multimeter (beep): none of the taped wires touches pins 5, 6 or 14.',
-     'Module check: jumper off, “121” removed, CANH–CANL reads OL; 3.3V–TX beeps (safety wire).',
-     'Wire the CAN side: pin 6 → CANH, pin 14 → CANL, pin 5 → Wago → ESP32 GND (left column, 14th).',
-     'Power bank → Pi; ESP32 → Pi. Wait ~1 minute, SSH in, run <code>vcgencmd get_throttled</code> (want <code>0x0</code>) and <code>capture.py --check</code> (“no CAN frames” before plugging in).',
-     'Plug the OBD plug in, ignition ON (engine off). Run <code>capture.py --check</code> again: CAN frames should appear.',
-     'Done: <code>sudo poweroff</code>, wait for the Pi’s green LED to stop, unplug the OBD plug, ignition OFF.'],
+  2:['Module check: jumper off, “121” removed, CANH–CANL reads OL; 3.3V–TX beeps (safety wire).',
+     'Multimeter checks first (<a href="multimeter.html">multimeter guide</a>): chassis bolt ≈ 12 V to the 12 V socket; ignition ON, yellow ≈ 2.7–2.8 V and violet ≈ 2.2–2.3 V to chassis; ignition OFF, yellow–violet ≈ 60 Ω.',
+     '<b>Ignition OFF.</b> Slide a needle into the <b>yellow</b> and the <b>violet</b> wire from the wire side of the connector. Tape them so they can’t slip or touch each other.',
+     'Wire: yellow needle → <b>CANH</b> screw, violet needle → <b>CANL</b> screw, chassis bolt → ESP32 <b>GND</b> (left column, 14th).',
+     'Power bank → Pi; ESP32 → Pi. Wait ~1 minute, SSH in from Termux, <code>vcgencmd get_throttled</code> (want <code>0x0</code>).',
+     '<b>Ignition ON</b> (engine off). Run <code>python3 capture.py --check</code>: CAN frames should appear at 500 kbps. Nothing: swap CANH/CANL and check again.',
+     'Capture: <code>python3 capture.py --kbps 500 --web --out ~/xpander-can-logs</code>, open the address it prints in Chrome on the phone, Logs tab → <b>Start recording</b>, work through the tabs (each button counts its taps), then <b>Stop recording</b> and <b>Push to GitHub</b>. Ctrl+C in Termux quits.',
+     'Done: <code>sudo poweroff</code>, wait for the green LED to stop, <b>ignition OFF</b>, then remove the needles.'],
 };
 
-let CUR = 1;
+let CUR = 2;
 function show(stage) {
   CUR = stage;
-  document.getElementById('legend').innerHTML = legendHTML();
+  document.getElementById('legend').innerHTML = legendHTML().replace('</svg>CAN-H<', '</svg>CAN-H (yellow wire in the car)<')
+    .replace('</svg>CAN-L<', '</svg>CAN-L (violet wire in the car)<').replace('Signal ground (OBD pin 5)', 'Signal ground (chassis bolt → ESP32)');
   drawDiagram(document.getElementById('dia'), M, stage);
   document.querySelectorAll('#bar button').forEach(b => b.classList.toggle('on', +b.dataset.s === stage));
   let html = '<tr><th></th><th>From</th><th>To</th><th>Wire</th></tr>', grp = '', i = 0;
@@ -297,7 +213,8 @@ function show(stage) {
 const bar = document.getElementById('bar');
 for (const s of STAGES) { const b = document.createElement('button'); b.dataset.s = s.n; b.textContent = s.name; b.onclick = () => show(s.n); bar.appendChild(b); }
 setupTheme(() => show(CUR));
-show(({ '#s1':1, '#s2':2, '#s3':3, '#s4':4 })[location.hash] || 4);
+// #s1 = desk; #s2 = body CAN. Old links (#s3, #s4: the removed OBD tabs and the old body CAN tab) open body CAN.
+show(location.hash === '#s1' ? 1 : 2);
 </script>
 </body>
 </html>

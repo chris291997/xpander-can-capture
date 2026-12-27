@@ -14,10 +14,19 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 # Tabs: (tab name, "parked" | "driving" | "other", title, how-to, [(button text, label), ...], show_text_box)
 TABS = [
     ("Lights", "parked", "Lights · engine running",
-     "Headlights ON and leave them on. Then switch only the high beam on and off, 3 times.", [
+     "Headlights ON and leave them on. Then switch one light at a time on and off, 3 times each. "
+     "Flash: pull the stalk towards you and hold 2-3 s. Fog light needs the headlights on.", [
          ("Headlights ON", "headlights:on"), ("Headlights OFF", "headlights:off"),
          ("High beam ON", "high_beam:on"), ("High beam OFF", "high_beam:off"),
          ("Flash ON", "flash:on"), ("Flash OFF", "flash:off"),
+         ("Fog light ON", "fog:on"), ("Fog light OFF", "fog:off"),
+     ], False),
+    ("Wipers", "parked", "Wipers · ignition ON",
+     "Wet the windscreen first (washer or water): wipers on dry glass wear the blades. "
+     "Set each position, wait about 3 s, tap. Then OFF. 2 times each.", [
+         ("Wipers OFF", "wipers:off"), ("Intermittent", "wipers:int"), ("Low", "wipers:low"),
+         ("High", "wipers:high"), ("Washer spray ON", "washer:on"), ("Washer spray OFF", "washer:off"),
+         ("Rear wiper ON", "rear_wiper:on"), ("Rear wiper OFF", "rear_wiper:off"),
      ], False),
     ("Brake", "parked", "Brake pedal · ignition ON is enough",
      "Press and hold the pedal, tap Pressed. Let go, tap Released. 3 times.", [

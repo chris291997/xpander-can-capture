@@ -50,9 +50,14 @@ class LabelUi(unittest.TestCase):
             st = json.loads(urllib.request.urlopen(base + "/status").read())
             self.assertEqual(st["marks"], 1)
             self.assertIn("temp", st["pi"])
+            self.assertEqual(st["counts"], {"speed:40": 1})
+            urllib.request.urlopen(urllib.request.Request(base + "/mark", data=b"speed:40"))
+            st = json.loads(urllib.request.urlopen(base + "/status").read())
+            self.assertEqual(st["counts"], {"speed:40": 2})
+            self.assertIn('data-g="3"', html)  # Lights buttons aim for 3 taps
             urllib.request.urlopen(urllib.request.Request(base + "/stop", data=b""))
             self.assertTrue(stop.is_set())
-            self.assertEqual(rec.marks, ["speed:40"])
+            self.assertEqual(rec.marks, ["speed:40", "speed:40"])
         finally:
             server.shutdown()
             server.server_close()

@@ -49,6 +49,11 @@ TABS = [
          ("Rear blower ON", "rear_fan:on"), ("Rear blower OFF", "rear_fan:off"),
          ("Defog ON", "defog:on"), ("Defog OFF", "defog:off"),
      ], False),
+    ("ASC", "parked", "Traction control (ASC) · engine running",
+     "Press and hold the ASC OFF button until the ASC OFF light comes on, tap. Press again until it goes out, tap. "
+     "3 times. Leave it ON when you finish (it also turns back on with the next ignition).", [
+         ("ASC switched OFF", "asc:off"), ("ASC back ON", "asc:on"),
+     ], False),
     ("Wipers", "parked", "Wipers · ignition ON",
      "Wet the windscreen first (washer or water): wipers on dry glass wear the blades. "
      "Set each position, wait about 3 s, tap. Then OFF. 2 times each.", [

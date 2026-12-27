@@ -22,6 +22,10 @@ TABS = [
      "Press and hold the pedal, tap Pressed. Let go, tap Released. 3 times.", [
          ("Brake pressed", "brake:on"), ("Brake released", "brake:off"),
      ], False),
+    ("Pedal", "parked", "Gas pedal · ignition ON, engine OFF",
+     "Engine off, so nothing revs. Press the pedal slowly, hold each position about 3 seconds, then tap. 3 times.", [
+         ("Released", "pedal:0"), ("Half", "pedal:50"), ("Fully pressed", "pedal:100"),
+     ], False),
     ("RPM", "parked", "RPM · in P, engine running",
      "Hold the rev counter at each value for about 5 seconds, then tap.", [
          ("Idle", "rpm:idle"), ("1500", "rpm:1500"), ("2000", "rpm:2000"),
@@ -41,10 +45,8 @@ TABS = [
      "Tap the speedometer reading once the speed has been steady for a few seconds. Driver: eyes on the road.", [
          (str(v), f"speed:{v}") for v in range(0, 101, 10)
      ], False),
-    ("Drive", "driving", "Accelerator and km/L · passenger taps",
-     "Pressing = foot on the gas. Coasting = foot off the gas and the brake. km/L: type the AVG from the centre display.", [
-         ("Pressing gas", "drive:accel"), ("Coasting", "drive:coast"),
-     ], True),
+    ("km/L", "driving", "Average km/L · passenger types",
+     "Reset the AVG before the drive if you can. Type the AVG from the centre display each time it changes, e.g. kml:12.4", [], True),
     ("Other", "other", "Your own label, and finish",
      "Type group:state, e.g. kml:16.2 or wipers:on. Stop and save when you are done.", [], True),
 ]

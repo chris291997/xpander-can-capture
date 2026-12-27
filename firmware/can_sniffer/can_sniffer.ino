@@ -12,7 +12,9 @@
 //
 //     # stats fps=1234 missed=0 buserr=0 state=RUNNING kbps=500
 //
-// Serial commands (end with Enter): b125 / b250 / b500 / b1000 change the bitrate.
+// Serial commands (end with Enter): b83 / b100 / b125 / b250 / b500 / b1000 change the bitrate
+// (b83 = 83.3 kbps, a common speed for body networks). Listening at a wrong speed is harmless:
+// in listen-only mode the controller only counts errors, it never sends error frames.
 //
 // Wiring (SN65HVD230 / VP230 module): GPIO4 <- module RX, 3V3 and GND to the module,
 // OBD pin 5 (signal ground) to a second ESP32 GND pin.
@@ -23,12 +25,13 @@
 
 #include <Arduino.h>
 #include "driver/twai.h"
+#include "esp_idf_version.h"
 
 static const gpio_num_t CAN_TX_PIN = GPIO_NUM_21;  // unused, leave unconnected
 static const gpio_num_t CAN_RX_PIN = GPIO_NUM_4;
 static const uint32_t SERIAL_BAUD = 921600;
 static const uint32_t STATS_EVERY_MS = 1000;
-static const int FW_VERSION = 1;
+static const int FW_VERSION = 2;
 
 static uint32_t bitrateKbps = 500;
 static bool canRunning = false;
@@ -38,6 +41,16 @@ static char cmd[16];
 static uint8_t cmdLen = 0;
 
 static twai_timing_config_t timingFor(uint32_t kbps) {
+  if (kbps == 83) {
+    // 83.3 kbps: 80 MHz / 48 = 1.667 MHz quanta, 20 quanta per bit (no stock macro for it)
+    twai_timing_config_t t = TWAI_TIMING_CONFIG_100KBITS();
+#if defined(ESP_IDF_VERSION_MAJOR) && ESP_IDF_VERSION_MAJOR >= 5
+    t.quanta_resolution_hz = 0;  // use brp below instead
+#endif
+    t.brp = 48;
+    return t;
+  }
+  if (kbps == 100) { twai_timing_config_t t = TWAI_TIMING_CONFIG_100KBITS(); return t; }
   if (kbps == 125) { twai_timing_config_t t = TWAI_TIMING_CONFIG_125KBITS(); return t; }
   if (kbps == 250) { twai_timing_config_t t = TWAI_TIMING_CONFIG_250KBITS(); return t; }
   if (kbps == 1000) { twai_timing_config_t t = TWAI_TIMING_CONFIG_1MBITS(); return t; }
@@ -122,8 +135,9 @@ static void printStats() {
 static void runCommand(const char *c) {
   if (c[0] == 'b') {
     long kbps = atol(c + 1);
-    if (kbps == 125 || kbps == 250 || kbps == 500 || kbps == 1000) startCan((uint32_t)kbps);
-    else Serial.println("# error: use b125, b250, b500 or b1000");
+    if (kbps == 83 || kbps == 100 || kbps == 125 || kbps == 250 || kbps == 500 || kbps == 1000)
+      startCan((uint32_t)kbps);
+    else Serial.println("# error: use b83, b100, b125, b250, b500 or b1000");
   } else if (c[0] == '?') {
     Serial.printf("# xpander-can-capture fw=%d kbps=%lu\n", FW_VERSION, (unsigned long)bitrateKbps);
   }

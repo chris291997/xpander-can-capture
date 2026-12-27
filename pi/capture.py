@@ -7,6 +7,7 @@ mark each time you press Enter.
     python3 capture.py                 # guided session, port auto-detected
     python3 capture.py --free          # type your own labels instead
     python3 capture.py --check         # desk test: show what the ESP32 sends
+    python3 capture.py --scan          # try 500/250/125/100/83.3 kbps, report which one hears frames
 
 Log format (one line each, times in seconds on the Pi's clock):
     F <t> <esp_ms> <ID> <DLC> <DATA>   a CAN frame
@@ -209,10 +210,36 @@ def run_check(rec):
         print(f"\nOK: {rec.frames} frames from {len(rec.ids)} IDs.")
 
 
+SCAN_SPEEDS = [500, 250, 125, 100, 83]
+
+
+def run_scan(rec):
+    """Listen 4 s at each speed and report which one hears clean frames."""
+    print("Trying each speed for 4 seconds (listen-only, harmless at the wrong speed)...\n")
+    found = []
+    for kbps in SCAN_SPEEDS:
+        rec.send(f"b{kbps}")
+        time.sleep(0.5)
+        before = rec.frames
+        time.sleep(4)
+        got = rec.frames - before
+        esp = rec.last_status or "no status"
+        print(f"  {kbps:>4} kbps: {got:5d} frames   | {esp}")
+        if got > 0:
+            found.append((got, kbps))
+    if found:
+        best = max(found)[1]
+        print(f"\nBus speed looks like {best} kbps. Next: python3 capture.py --kbps {best}")
+    else:
+        print("\nNo frames at any speed. Check ignition ON and the CANH/CANL connections.")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", help="serial port (default: first /dev/ttyUSB*)")
-    ap.add_argument("--kbps", type=int, default=500, choices=[125, 250, 500, 1000])
+    ap.add_argument("--kbps", type=int, default=500, choices=[83, 100, 125, 250, 500, 1000],
+                    help="bus speed (83 = 83.3 kbps)")
+    ap.add_argument("--scan", action="store_true", help="try every speed, nothing saved")
     ap.add_argument("--free", action="store_true", help="type your own labels")
     ap.add_argument("--check", action="store_true", help="desk test, nothing saved")
     ap.add_argument("--out", default="captures", help="folder for capture logs")
@@ -223,7 +250,7 @@ def main():
         sys.exit("No ESP32 found. Is it plugged in? (look for /dev/ttyUSB0)")
 
     path = None
-    if not args.check:
+    if not (args.check or args.scan):
         os.makedirs(args.out, exist_ok=True)
         path = os.path.join(args.out, time.strftime("capture-%Y%m%d-%H%M%S.log"))
 
@@ -232,7 +259,9 @@ def main():
     rec.send(f"b{args.kbps}")
     print(f"ESP32 on {port}, {args.kbps} kbps, listen-only." + (f" Saving to {path}" if path else ""))
     try:
-        if args.check:
+        if args.scan:
+            run_scan(rec)
+        elif args.check:
             run_check(rec)
         elif args.free:
             run_free(rec)

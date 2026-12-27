@@ -21,8 +21,8 @@ SECTIONS = [
         ("Idle", "rpm:idle"), ("1500", "rpm:1500"), ("2000", "rpm:2000"),
         ("2500", "rpm:2500"), ("3000", "rpm:3000"),
     ]),
-    ("Coolant temperature", "Tap when the gauge moves.", [
-        ("Cold", "temp:cold"), ("1/4", "temp:quarter"), ("1/2", "temp:half"), ("Normal", "temp:normal"),
+    ("Coolant temperature (start on a cold engine)", "Cold: needle at the bottom. Rising: it starts to move. Middle: where it normally sits.", [
+        ("Cold (bottom)", "temp:cold"), ("Rising", "temp:rising"), ("Middle (warm)", "temp:middle"),
     ]),
     ("Speed (passenger taps, when the speed is steady)", "Driver: eyes on the road.", [
         ("0", "speed:0"), ("10", "speed:10"), ("20", "speed:20"), ("30", "speed:30"),

@@ -1073,3 +1073,18 @@ Plants known door and signal bits in a fake capture and checks the analysis find
 
 ## Next steps
 See [The plan](#the-plan-step-by-step), Phases 4–6.
+
+### Later (recorded 2026-12-29)
+
+- [ ] **Reflash both ESP32s for the ESP-NOW link.** ESP32-A (the CAN reader): keep the CAN side listen-only, read
+  the optocoupler on GPIO32, send CAN messages + key state to ESP32-B (addressed to B, numbered packets, one
+  resend). ESP32-B (the spare, at the Pi): CAN lines out on TX2 → Pi pin 33 (UART5, 921600 baud), GPIO27 → pin 5
+  for the key (KEY OFF for 2 s or 60 s of silence → let go). Pi: `dtoverlay=uart5`, read with
+  `capture.py --port /dev/ttyAMA5`. Wiring: `docs/wiring-diagram.html#s4`, `docs/espnow-wake-wiring.html`.
+- [ ] **Pi as a wireless Android Auto dongle** (the head unit only has wired Android Auto):
+  `phone ──Wi-Fi + Bluetooth──► Pi 4 ──USB-C (pretends to be a phone)──► head unit`, using aa-proxy-rs.
+  The phone still runs Android Auto; the Pi relays it. Changes needed:
+  - Pi power moves from USB-C to the 5 V header pins (from the converter); the USB-C cable to the head unit has its
+    5 V wire cut so the two supplies don't fight.
+  - Pi Bluetooth back on (remove `disable-bt`); the GPS moves off pins 8/10 to another UART.
+  - First test at the desk: aa-proxy-rs on a spare SD card, then one try in the car to see if the head unit accepts it.

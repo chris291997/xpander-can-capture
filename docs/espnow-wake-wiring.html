@@ -163,55 +163,58 @@ box(690, 80, 330, 235, 'ESP32-A · CAN reader', null);
 wire([[610, 170], [690, 170]], '#868e96', '3 wires', 650, 198, { anchor: 'middle' });
 text(1040, 205, 'USB-C: no cable to the Pi (flashing / perfect-log captures only)', { size: 15, cls: 'muted' });
 
-// ── radio
-wire([[855, 315], [855, 340], [820, 365], [890, 395], [820, 425], [855, 450], [855, 470]], C.radio, null, 0, 0, { dash: '10 10' });
-text(910, 345, 'ESP-NOW radio: CAN data + key', { size: 17, bold: true });
-text(910, 366, 'addressed to B · numbered · retried', { size: 15, cls: 'muted' });
+// ── radio: from ESP32-A across to ESP32-B (right of the Pi)
+wire([[1020, 270], [1290, 270], [1290, 310], [1255, 335], [1325, 365], [1255, 395], [1290, 420], [1290, 455]], C.radio, null, 0, 0, { dash: '10 10' });
+text(1235, 340, 'ESP-NOW radio', { size: 17, bold: true, anchor: 'end' });
+text(1235, 361, 'CAN data + key state', { size: 15, cls: 'muted', anchor: 'end' });
+text(1235, 380, 'addressed to B · numbered', { size: 15, cls: 'muted', anchor: 'end' });
 
-// ── ESP32-B
-box(720, 470, 270, 245, 'ESP32-B · receiver', null);
-pin(990, 515, 'GND', 'right'); pin(990, 560, 'VIN / 5V', 'right'); pin(990, 640, 'GPIO27', 'right'); pin(990, 690, 'TX2', 'right');
-['next to the Pi · 5 V from pin 2', 'TX2 → pin 33: CAN data', 'KEY ON → pin 5 LOW', 'KEY OFF 2 s → let go'].forEach((l, i) => text(734, 600 + i * 20, l, { cls: 'muted', size: 15 }));
-
-// ── Raspberry Pi with header pins 1–10
-el('rect', { x: 1085, y: 455, width: 395, height: 320, rx: 16, fill: '#2b8a3e', opacity: 0.18, stroke: '#2b8a3e', 'stroke-width': 2 });
-text(1262, 690, 'Raspberry Pi 4', { bold: true, size: 21 });
-text(1262, 712, 'header pins 1–10', { size: 15, cls: 'muted' });
-text(1262, 732, 'pin 1 = square pad', { size: 15, cls: 'muted' });
-const names = { 1: '3V3', 2: '5V', 3: 'GPIO2', 4: '5V', 5: 'GPIO3', 6: 'GND', 7: 'GPIO4', 8: 'TXD', 9: 'GND', 10: 'RXD' };
-const px = k => 1140 + Math.floor((k - 1) / 2) * 44;
-const py = k => k % 2 ? 532 : 496;
-el('rect', { x: 1118, y: 476, width: 222, height: 74, rx: 6, fill: '#111', opacity: 0.85 });
-for (let k = 1; k <= 10; k++) {
-  const used = { 2: C.v5, 5: C.sig, 9: '#888' }[k];
-  el('circle', { cx: px(k), cy: py(k), r: 14, fill: used || '#d4af37', stroke: '#000', 'stroke-width': 1.5 });
-  const t = text(px(k), py(k) + 5, String(k), { size: 14, bold: true, anchor: 'middle' });
+// ── Raspberry Pi with the full 40-pin header (seen from above, header along the top edge)
+el('rect', { x: 420, y: 455, width: 640, height: 330, rx: 16, fill: '#2b8a3e', opacity: 0.18, stroke: '#2b8a3e', 'stroke-width': 2 });
+text(440, 700, 'Raspberry Pi 4', { bold: true, size: 21 });
+text(440, 722, '40-pin header seen from above · pin 1 = square pad (bottom-left)', { size: 15, cls: 'muted' });
+text(440, 742, 'odd pins on the bottom row, even pins on the top row', { size: 15, cls: 'muted' });
+const px = k => 466 + Math.floor((k - 1) / 2) * 28;
+const py = k => k % 2 ? 518 : 490;
+el('rect', { x: 448, y: 474, width: 570, height: 62, rx: 6, fill: '#111', opacity: 0.85 });
+const USED = { 2: C.v5, 5: C.sig, 9: '#888', 33: '#1c7ed6' };
+const OTHER = [1, 6, 8, 10, 7, 14, 17, 15, 16];   // GPS, DHT11, compass: unchanged
+for (let k = 1; k <= 40; k++) {
+  const c = USED[k] || (OTHER.includes(k) ? '#868e96' : '#d4af37');
+  el('circle', { cx: px(k), cy: py(k), r: 11, fill: c, stroke: '#000', 'stroke-width': 1.2, opacity: USED[k] || !OTHER.includes(k) ? 1 : 0.55 });
+  const t = text(px(k), py(k) + 4, String(k), { size: 10, bold: true, anchor: 'middle' });
   t.setAttribute('style', 'fill:#000');
 }
-[[2, '5V']].forEach(([k, n]) => text(px(k), 470, n, { size: 13, anchor: 'middle', cls: 'muted' }));
-[[1, '3V3'], [5, 'GPIO3'], [9, 'GND']].forEach(([k, n]) => text(px(k) + (k === 5 ? 34 : 0), 572, n, { size: 13, anchor: 'middle', cls: 'muted' }));
+text(px(1) - 18, py(1) + 4, '1', { size: 12, anchor: 'end', cls: 'muted' });
+text(px(40) + 18, py(40) + 4, '40', { size: 12, cls: 'muted' });
+text(440, 765, 'grey pins = already used (GPS, DHT11, compass), unchanged', { size: 14, cls: 'muted' });
 
-// wires B → Pi
-wire([[997, 515], [1035, 515], [1035, 600], [px(9), 600], [px(9), py(9) + 14]], C.gnd, 'GND → pin 9', px(9) + 18, 595);
-wire([[997, 560], [1058, 560], [1058, 430], [px(2), 430], [px(2), py(2) - 14]], C.v5, '5 V ← pin 2', 1068, 423, {});
-wire([[997, 640], [px(5), 640], [px(5), py(5) + 14]], C.sig, 'GPIO27 → pin 5 (GPIO3)', 1003, 668);
-wire([[997, 690], [1050, 690], [1050, 760]], '#1c7ed6', 'TX2 → pin 33 (lower header, UART5 RX)', 1060, 765);
+// ── ESP32-B, right of the Pi
+box(1130, 455, 350, 290, 'ESP32-B · receiver', null);
+pin(1130, 500, '5V / VIN', 'left'); pin(1130, 575, 'TX2 (GPIO17)', 'left'); pin(1130, 610, 'GND', 'left'); pin(1130, 645, 'GPIO27', 'left');
+['next to the Pi', 'TX2 → pin 33: CAN data', 'KEY ON → pin 5 LOW', 'KEY OFF 2 s → let go', 'silence: keeps state'].forEach((l, i) => text(1290, 520 + i * 21, l, { cls: 'muted', size: 14 }));
+
+// wires B → Pi: top-row pin from above, bottom-row pins from below (no crossings)
+wire([[1123, 500], [1090, 500], [1090, 445], [px(2), 445], [px(2), py(2) - 13]], C.v5, 'pin 2 · 5V → ESP32-B', 620, 465);
+wire([[1123, 575], [px(33), 575], [px(33), py(33) + 13]], '#1c7ed6', 'pin 33 · GPIO13 · UART5 RX ← TX2', px(33) - 4, 598, { anchor: 'end' });
+wire([[1123, 610], [px(9), 610], [px(9), py(9) + 13]], C.gnd, 'pin 9 · GND', px(9) + 10, 632);
+wire([[1123, 645], [px(5), 645], [px(5), py(5) + 13]], C.sig, 'pin 5 · GPIO3 · key (LOW = on)', px(5) + 10, 667);
 
 // ── optocoupler: ACC in, output to ESP32-A
-box(20, 470, 420, 150, 'Optocoupler HY-M154', 'channel 4 · resistor A bridged\ninput: IN4 ← ACC, G → chassis\noutput: V4 / G → ESP32-A');
-wire([[300, 470], [300, 385], [730, 385], [730, 315]], C.sig, 'V4 → GPIO32', 470, 377);
-wire([[380, 470], [380, 410], [770, 410], [770, 315]], C.gnd, 'G (out) → GND', 470, 432);
-box(20, 655, 420, 120, 'Fuse slot #2 (ACC) · Wago', 'feeds opto IN4 (+) and the relay Trigger\n(unchanged)');
+box(20, 470, 370, 150, 'Optocoupler HY-M154', 'channel 4 · resistor A bridged\ninput: IN4 ← ACC, G → chassis\noutput: V4 / G → ESP32-A');
+wire([[300, 470], [300, 385], [730, 385], [730, 315]], C.sig, 'opto V4 → A GPIO32', 510, 377);
+wire([[360, 470], [360, 410], [770, 410], [770, 315]], C.gnd, 'opto G (out) → A GND', 510, 402);
+box(20, 655, 370, 120, 'Fuse slot #2 (ACC) · Wago', 'feeds opto IN4 (+) and the relay Trigger\n(unchanged)');
 wire([[150, 655], [150, 620]], C.acc, 'ACC', 162, 645);
-box(1085, 800, 395, 80, 'Pi power', 'unchanged: XY-3606T USB 1, via the delay-off relay');
+box(1130, 770, 350, 80, 'Pi power', 'XY-3606T USB 1, via the relay');
 box(440, 30, 470, 34, '', null);
 text(454, 53, 'XY-3606T USB 4 (cut cable) → ESP32-A 5V / GND', { size: 15, bold: true });
 wire([[860, 64], [860, 80]], C.v5);
 
 // legend
 [[C.acc, 'ACC 12 V'], ['#1c7ed6', 'serial data'], [C.v5, '5 V'], ['var(--gnd)', 'ground'], [C.sig, 'key signal'], [C.radio, 'radio']].forEach(([c, l], i) => {
-  el('rect', { x: 360 + i * 120, y: 850, width: 26, height: 9, rx: 4, fill: c });
-  text(392 + i * 120, 860, l, { size: 15 });
+  el('rect', { x: 30 + i * 130, y: 850, width: 26, height: 9, rx: 4, fill: c });
+  text(62 + i * 130, 860, l, { size: 15 });
 });
 
 // theme

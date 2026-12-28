@@ -209,7 +209,7 @@ async function poll() {
     'PRND2L'.split('').forEach(g => $('g_' + g).classList.toggle('on', v.gear === g));
     $('d_driver').classList.toggle('open', v.door_driver === true);
     $('d_pass').classList.toggle('open', v.door_passenger === true);
-    const other = v.door_any === true && !v.door_driver && !v.door_passenger;
+    const other = v.door_rear === true;
     ['d_rl', 'd_rr', 'd_tail'].forEach(id => $(id).classList.toggle('open', other));
     $('lockst').textContent = v.lock || '--'; $('lockst').className = v.lock ? '' : 'na';
     $('lockst').style.color = v.lock === 'locked' ? 'var(--on)' : v.lock === 'unlocked' ? 'var(--warn)' : '';

@@ -26,6 +26,7 @@ class Signal:
     step: float = 0          # replay prints a numeric change only when it moves by at least this
     sure: str = "strong"     # how certain the finding is: strong / likely / candidate
     label: str = ""
+    hidden: bool = False     # raw helper signal: decoded, but not printed by replay (see door_rear)
 
 
 def bit(byte, n):
@@ -59,7 +60,7 @@ SIGNALS = [
     # doors, locks, signals
     Signal("door_driver", 0x425, bit(1, 1), label="Driver door open"),
     Signal("door_passenger", 0x425, bit(1, 2), label="Passenger door open"),
-    Signal("door_any", 0x425, bit(1, 0), label="Some door open (any of the 5)"),
+    Signal("door_any", 0x425, bit(1, 0), hidden=True, label="Some door open (raw: on for any of the 5)"),
     Signal("lock", 0x425, lock_state, label="Lock state"),
     Signal("hazard", 0x425, bit(6, 0), label="Hazard switch"),
     Signal("turn_left", 0x315, bit(2, 3), label="Left turn signal (stalk)"),
@@ -91,6 +92,8 @@ SIGNALS = [
 
 # computed from the decoded signals (not on the bus)
 COMPUTED = {
+    # the car has no own bit for the rear doors / tailgate: "some door" on while both front doors are shut
+    "door_rear": Signal("door_rear", -1, None, label="Rear door or tailgate open"),
     "kml_instant": Signal("kml_instant", -1, None, "km/L", step=2, sure="likely", label="Instant km/L"),
     "trip_km": Signal("trip_km", -1, None, "km", step=0.5, label="Distance since start"),
     "trip_l": Signal("trip_l", -1, None, "L", step=0.1, sure="likely", label="Fuel used since start"),
@@ -131,6 +134,10 @@ class Decoder:
             self._integrate(t, "fuel_lph", lambda v: v / 3600, "trip_l")
         if can_id in (0x215, 0x608):
             changed.update(self._computed())
+        if can_id == 0x425:
+            rear = bool(self.values.get("door_any")) and not self.values.get("door_driver") and not self.values.get("door_passenger")
+            if self.values.get("door_rear") != rear:
+                self.values["door_rear"] = changed["door_rear"] = rear
         return changed
 
     def _integrate(self, t, name, per_second, total):

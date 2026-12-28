@@ -53,9 +53,9 @@ class Printer:
         self.only, self.out, self.shown = only, out, {}
 
     def change(self, rel_t, name, v):
-        if self.only and name not in self.only:
-            return
         s = signals.BY_NAME[name]
+        if (self.only and name not in self.only) or (s.hidden and not self.only):
+            return
         last = self.shown.get(name, "unset")
         if (isinstance(v, (int, float)) and not isinstance(v, bool) and s.step
                 and isinstance(last, (int, float)) and abs(v - last) < s.step):

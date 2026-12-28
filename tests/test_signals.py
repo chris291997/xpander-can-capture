@@ -27,6 +27,17 @@ class DecodeTest(unittest.TestCase):
         self.assertEqual(ch["lock"], "locked")
         self.assertEqual(d.feed(1, 0x425, frame(0, 0, 0x02))["lock"], "unlocked")
 
+    def test_front_door_is_not_a_rear_door(self):
+        d = signals.Decoder()
+        ch = d.feed(0, 0x425, frame(0, 0b101))          # passenger + shared bit
+        self.assertTrue(ch["door_passenger"])
+        self.assertFalse(ch["door_rear"])
+        out = io.StringIO()
+        p = replay.Printer(out=out)
+        for n, v in ch.items():
+            p.change(0, n, v)
+        self.assertNotIn("Some door", out.getvalue())   # the raw shared bit is not printed
+
     def test_only_changes_are_returned(self):
         d = signals.Decoder()
         d.feed(0, 0x608, frame(129))
@@ -127,7 +138,7 @@ class SimulatorTest(unittest.TestCase):
         car = replay_web.SimCar()
         car.set("door_rear", True)
         v = self.decode(car)
-        self.assertEqual((v["door_any"], v["door_driver"], v["door_passenger"]), (True, False, False))
+        self.assertEqual((v["door_any"], v["door_driver"], v["door_passenger"], v["door_rear"]), (True, False, False, True))
         car.set("door_rear", False)
         self.assertFalse(self.decode(car)["door_any"])
 

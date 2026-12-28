@@ -44,11 +44,11 @@ class DecodeTest(unittest.TestCase):
         self.assertNotIn("coolant_c", d.feed(1, 0x608, frame(129)))
         self.assertEqual(d.values["coolant_c"], 89)
 
-    def test_gear_rpm_cvt(self):
+    def test_gear_rpm_at(self):
         d = signals.Decoder()
         d.feed(0, 0x418, frame(ord("D"), 0, 120))
         d.feed(0, 0x308, frame(0, 0x02, 0xD0))
-        self.assertEqual((d.values["gear"], d.values["cvt_c"], d.values["rpm"]), ("D", 80, 720))
+        self.assertEqual((d.values["gear"], d.values["at_c"], d.values["rpm"]), ("D", 80, 720))
 
     def test_short_frames_are_ignored(self):
         d = signals.Decoder()
@@ -124,7 +124,7 @@ class SimulatorTest(unittest.TestCase):
         car = replay_web.SimCar()
         for name, kind in [(n, e[1]) for n, e in replay_web.ENCODE.items() if n != "door_rear"]:
             want = True if kind == "bit" else {"speed_kmh": 72.5, "rpm": 2400, "pedal_pct": 40, "coolant_c": 92,
-                                               "fuel_lph": 6.3, "cvt_c": 75, "fuel_level_raw": 140}[name]
+                                               "fuel_lph": 6.3, "at_c": 75, "fuel_level_raw": 140}[name]
             car.set(name, want)
             self.assertEqual(self.decode(car)[name], want, name)
         for g in "PRND2L":

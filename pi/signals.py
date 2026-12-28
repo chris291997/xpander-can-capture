@@ -82,7 +82,7 @@ SIGNALS = [
     # engine, fuel
     Signal("coolant_c", 0x608, u8(0, 1, -40), "°C", step=1, label="Coolant temperature"),
     Signal("fuel_lph", 0x608, be16(5, 0.01), "L/h", step=1, sure="likely", label="Fuel flow (0 when coasting)"),
-    Signal("cvt_c", 0x418, u8(2, 1, -40), "°C", step=1, sure="likely", label="CVT fluid temperature"),
+    Signal("at_c", 0x418, u8(2, 1, -40), "°C", step=1, sure="likely", label="Transmission (AT) fluid temperature"),
     Signal("fuel_level_raw", 0x3AC, u8(2), "", step=2, sure="candidate", label="Fuel level (raw, unconfirmed)"),
     # cabin
     Signal("belt_driver_off", 0x347, bit(0, 0), label="Driver seatbelt unbuckled"),

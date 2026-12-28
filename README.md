@@ -1040,7 +1040,7 @@ repo yet).
 ## Decode and replay
 
 [`pi/signals.py`](pi/signals.py) is the **decoder**: one table of every signal found so far (doors,
-locks, lights, wipers, speed, RPM, gear, pedals, coolant, CVT temperature, fuel flow, seatbelts, A/C,
+locks, lights, wipers, speed, RPM, gear, pedals, coolant, transmission (AT) fluid temperature, fuel flow, seatbelts, A/C,
 ASC) and the code that turns raw frames into named values, plus km/L worked out from speed and fuel
 flow (the car doesn't send km/L). The live HUD backend will use the same decoder.
 

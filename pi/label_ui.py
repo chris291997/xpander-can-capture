@@ -261,7 +261,7 @@ header{position:sticky;top:0;z-index:2;background:#161b22;border-bottom:1px soli
 #temp{flex:0 0 auto;font-size:15px;font-weight:800;padding:5px 11px;border-radius:999px;background:#21262d;color:#8b949e}
 #last{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 footer{position:fixed;left:0;right:0;bottom:0;z-index:2;background:#161b22;border-top:1px solid #30363d;padding:6px 12px}
-#st{font-size:12px;color:#8b949e}body{padding-bottom:64px}
+#st{font-size:12px;color:#8b949e;max-height:3.2em;overflow-y:auto;overflow-wrap:anywhere}body{padding-bottom:64px}
 #temp.ok{background:#0f3d24;color:#7ee787}#temp.warm{background:#4a3500;color:#ffd166}#temp.hot{background:#5c1414;color:#ff8c8c}
 #tnote{font-size:12px;color:#ff8c8c}
 #last{font-weight:700;font-size:15px;color:#7ee787;min-height:20px}
@@ -351,6 +351,7 @@ const recbtn=$('#recbtn');if(recbtn)recbtn.onclick=async()=>{
   recbtn.disabled=false;if(!r.ok)alert(r.error);recording=null;poll();};
 async function poll(){try{const j=await (await fetch('/status')).json();
   $('#st').textContent=j.status+'  |  '+j.marks+' marks';setRec(!!j.recording);
+  document.body.style.paddingBottom=($('footer').offsetHeight+24)+'px';
   const c=j.counts||{};$$('.b').forEach(b=>{const n=c[b.dataset.l]||0,g=+b.dataset.g;
     b.querySelector('.n').textContent=n+'/'+g;b.classList.toggle('some',n>0&&n<g);b.classList.toggle('done',n>=g);});
   const pi=j.pi||{},tc=pi.temp,el=$('#temp'),th=pi.throttled;

@@ -839,6 +839,7 @@ const TABS = [
     <ul>
       <li><b>4 identical channels</b>, one per row. In your photo the <b>bottom</b> row is channel <b>1</b>, so your wires sit on <b>channel 2</b> (3rd row).</li>
       <li><b>Right side = input</b> (car side): <b>IN2</b> gets the ignition (ACC) 12 V, its <b>G</b> goes to chassis ground. The little <b>LED</b> next to it lights with the key on.</li>
+      <li><b>Photo wiring guide:</b> <a href="opto-pi-wiring.html">optocoupler ↔ Pi on your boards</a>.</li>
       <li><b>Left side = output</b> (Pi side): <b>V2</b> is the switch output → <b>Pi pin 5</b>. Its <b>G</b> → <b>Pi pin 9</b>.
         The tiny print beside the left screws says which is which: <b>go by the print</b>, not by the drawing.</li>
       <li><b>How it works:</b> key on → LED lit → V2 is connected to G inside the board → pin 5 is pulled down to 0 V. Key off → the switch opens → the Pi's own pull-up makes pin 5 3.3 V.</li>

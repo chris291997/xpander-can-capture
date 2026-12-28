@@ -59,7 +59,7 @@ SIGNALS = [
     # doors, locks, signals
     Signal("door_driver", 0x425, bit(1, 1), label="Driver door open"),
     Signal("door_passenger", 0x425, bit(1, 2), label="Passenger door open"),
-    Signal("door_any", 0x425, bit(1, 0), label="Any door or tailgate open (rear doors share it)"),
+    Signal("door_any", 0x425, bit(1, 0), label="Some door open (any of the 5)"),
     Signal("lock", 0x425, lock_state, label="Lock state"),
     Signal("hazard", 0x425, bit(6, 0), label="Hazard switch"),
     Signal("turn_left", 0x315, bit(2, 3), label="Left turn signal (stalk)"),

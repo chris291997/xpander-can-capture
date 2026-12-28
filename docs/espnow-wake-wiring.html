@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Key signal over ESP-NOW (replaces the optocoupler)</title>
+<title>Everything over ESP-NOW: ESP32-A → ESP32-B → Pi</title>
 <style>
   :root { --bg:#f4f5f7; --panel:#fff; --ink:#1b1f24; --muted:#5c6670; --line:#d9dee3; --box:#f8f9fb; --gnd:#1b1f24; --pinf:#fff; }
   body.dark { --bg:#12161b; --panel:#1b2128; --ink:#e7ebef; --muted:#9aa5b1; --line:#2c3540; --box:#222a33; --gnd:#c7cdd4; --pinf:#2c3540; }
@@ -35,7 +35,7 @@
 </head>
 <body>
 <header>
-  <h1>Key on/off over ESP-NOW: optocoupler → CAN reader ESP32 (A) → radio → ESP32-B → Pi</h1>
+  <h1>Everything over ESP-NOW: CAN data + key, ESP32-A → radio → ESP32-B → Pi</h1>
   <a href="opto-pi-wiring.html">Old: optocoupler ↔ Pi</a>
   <a href="esp32-can-wiring.html">ESP32 ↔ CAN wiring</a>
   <a href="wiring-diagram.html">Wiring diagram</a>
@@ -47,77 +47,81 @@
   </section>
   <section class="card">
     <h2 style="margin-top:0">What this does</h2>
-    <p>Same job as before: the Pi learns the key is <b>on</b> (pin 5 low), shuts down cleanly when it goes
-      <b>off</b> (pin 5 high for 10 s), and <b>wakes up</b> if you switch the key back on within the relay's 90 s.
-      The optocoupler still reads ACC; only <b>where its output goes</b> changes. Two ESP32s:</p>
+    <p>No cable between the CAN reader and the Pi: <b>everything goes by radio</b>. Two ESP32s:</p>
     <ul>
-      <li><b>Optocoupler:</b> input side unchanged (IN4 ← ACC from slot #2, G → chassis). Its output (V4 and G) now goes
-        to <b>ESP32-A</b> instead of Pi pins 5 and 9.</li>
-      <li><b>ESP32-A is the CAN reader ESP32</b> you already have. Key on: the opto pulls its <b>GPIO32 LOW</b>, so it
-        radios "KEY ON" 5 times a second. Its CAN side stays listen-only; the radio never talks to the car.
-        It is now <b>powered from the XY-3606T's USB 4</b> (cut USB cable → 5V / GND), so it keeps running while the Pi
-        is shut down; its USB-C cable to the Pi stays, for the CAN data.</li>
-      <li><b>ESP32-B</b> (your spare) sits next to the Pi, powered from <b>Pi pin 2 (5 V)</b>, which stays live while
-        the Pi is shut down. While it hears A, it holds <b>pin 5 low</b>.</li>
-      <li>Key off → opto off → A stops sending → after <b>3 s</b> of silence B lets pin 5 go high → after <b>10 s</b>
-        the Pi shuts down (the <code>acc-shutdown</code> service, unchanged).</li>
+      <li><b>ESP32-A</b> = the CAN reader ESP32 behind the dash (SN65HVD230 wiring unchanged, listen-only). It also reads
+        the <b>optocoupler</b> on GPIO32 (LOW = key on). It sends every CAN message plus the key state to ESP32-B over
+        ESP-NOW. Powered from the <b>XY-3606T's USB 4</b>, so it runs as long as the relay is on.</li>
+      <li><b>ESP32-B</b> sits at the Pi, powered from <b>pin 2 (5 V)</b>, which stays live while the Pi is shut down. It
+        writes the CAN messages into the Pi's second serial port (<b>TX2 → pin 33</b>) in the same format as the capture
+        rig, and drives <b>pin 5</b> for the key.</li>
+      <li>Key off → packets say KEY OFF → after <b>2 s</b> B lets pin 5 go high → after <b>10 s</b> the Pi shuts down
+        (<code>acc-shutdown</code>, unchanged) → the relay cuts power at 90 s. Key back on within the 90 s: the Pi wakes.</li>
     </ul>
 
-    <p class="warn"><b>Back-feed check before plugging ESP32-A into the Pi:</b> power it only through its 5V pin from
-      the converter, plug a USB-C cable into it and the other end into your <b>USB voltage tester</b> (nothing else).
-      The tester must stay <b>dark / 0 V</b>. If it lights up, the board pushes 5 V back out of its USB-C into the Pi's
-      port: don't connect it like that.</p>
+    <h2>Lost radio packets: how each one is handled</h2>
+    <table>
+      <tr><th>Layer</th><th>What it does</th></tr>
+      <tr><td>Radio</td><td>A sends <b>addressed to B</b> (not broadcast), so the radio itself acknowledges every packet and
+        retries it automatically.</td></tr>
+      <tr><td>ESP32-A</td><td>If a packet still fails, A sends it <b>once more</b> (it keeps the last few in memory).</td></tr>
+      <tr><td>Sequence numbers</td><td>Every packet is numbered. B sees any gap and writes a status line to the Pi, so
+        the logs show exactly when and how much was missed.</td></tr>
+      <tr><td>The car itself</td><td>Each CAN message repeats every 10–100 ms. A lost door or gear message is replaced by
+        the next copy a moment later; the decoder keeps the last value and marks a signal <b>stale</b> after 1 s without
+        news.</td></tr>
+      <tr><td>Trip / km/L</td><td>Distance and fuel are integrated over time and already bridge gaps up to 2 s.</td></tr>
+      <tr><td>Key / shutdown</td><td>The key state is in <b>every</b> packet, and B only lets go of pin 5 on an explicit
+        <b>KEY OFF</b>. <b>Silence is not "off"</b>: if the radio drops out while you drive, B keeps pin 5 low and the Pi
+        keeps running. Only after 60 s of silence does B let go (so a dead ESP32-A can't keep the Pi up forever).</td></tr>
+      <tr><td>Perfect logs</td><td>When hunting a new signal, plug ESP32-A's USB-C into the Pi as before: same firmware,
+        nothing lost.</td></tr>
+    </table>
+    <p>Load: about 220 CAN messages a second, packed about 10 per packet = roughly 25 packets a second. ESP-NOW handles
+      hundreds, so the link is far from busy.</p>
 
     <h2>Wires</h2>
     <table>
       <tr><th></th><th>From</th><th>To</th></tr>
       <tr><td><span class="sw" style="background:#e8590c"></span></td><td>Slot #2 ACC (Wago)</td><td>Opto <b>IN4 (+)</b> and relay Trigger: unchanged</td></tr>
-      <tr><td><span class="sw" style="background:#2f9e44"></span></td><td>Opto <b>V4</b> (resistor A bridged)</td><td>ESP32-A <b>GPIO32</b> (was Pi pin 5)</td></tr>
-      <tr><td><span class="sw" style="background:var(--gnd)"></span></td><td>Opto <b>G</b> (output side)</td><td>ESP32-A <b>GND</b> (was Pi pin 9)</td></tr>
-      <tr><td><span class="sw" style="background:#e03131"></span></td><td>XY-3606T <b>USB 4</b> (cut USB cable)</td><td>ESP32-A <b>5V (VIN)</b> red, <b>GND</b> black</td></tr>
+      <tr><td><span class="sw" style="background:#2f9e44"></span></td><td>Opto <b>V4</b> (resistor A bridged)</td><td>ESP32-A <b>GPIO32</b></td></tr>
+      <tr><td><span class="sw" style="background:var(--gnd)"></span></td><td>Opto <b>G</b> (output side)</td><td>ESP32-A <b>GND</b></td></tr>
+      <tr><td><span class="sw" style="background:#e03131"></span></td><td>XY-3606T <b>USB 4</b> (cut USB cable)</td><td>ESP32-A <b>5V</b> red, <b>GND</b> black</td></tr>
       <tr><td><span class="sw" style="background:#7048e8"></span></td><td>ESP32-A (radio)</td><td>ESP32-B (radio): no wire</td></tr>
       <tr><td><span class="sw" style="background:#e03131"></span></td><td>Pi <b>pin 2 (5 V)</b></td><td>ESP32-B <b>5V / VIN</b></td></tr>
       <tr><td><span class="sw" style="background:var(--gnd)"></span></td><td>Pi <b>pin 9 (GND)</b></td><td>ESP32-B <b>GND</b></td></tr>
-      <tr><td><span class="sw" style="background:#2f9e44"></span></td><td>ESP32-B <b>GPIO27</b></td><td>Pi <b>pin 5 (GPIO3)</b></td></tr>
+      <tr><td><span class="sw" style="background:#2f9e44"></span></td><td>ESP32-B <b>GPIO27</b></td><td>Pi <b>pin 5 (GPIO3)</b>: key</td></tr>
+      <tr><td><span class="sw" style="background:#1c7ed6"></span></td><td>ESP32-B <b>TX2</b> (GPIO17)</td><td>Pi <b>pin 33</b> (GPIO13, UART5 RX): CAN data</td></tr>
     </table>
-    <p>Pin 6 stays the GPS ground. ESP32-A's CAN wiring (SN65HVD230) doesn't change; its USB-C cable to the Pi now only carries data in practice (power comes from the converter).</p>
+    <p>Pin 33 is in the lower half of the header: left row, 17th pin from the top. Pins 8 / 10 stay the GPS, pin 6 its
+      ground. ESP32-A's USB-C stays empty in the car (flashing and perfect-log captures only).</p>
 
-    <h2>Timeline</h2>
-    <table>
-      <tr><th>Moment</th><th>ESP32-A (CAN reader)</th><th>ESP32-B → pin 5</th><th>Pi</th></tr>
-      <tr><td>Key on</td><td>opto LOW on GPIO32, sends</td><td>LOW</td><td>boots / keeps running</td></tr>
-      <tr><td>Key off</td><td>GPIO32 HIGH, stops sending</td><td>LOW for 3 s more, then released (HIGH)</td><td>shuts down 10 s later</td></tr>
-      <tr><td>Pi halted, within 90 s</td><td>still powered by the converter, listening</td><td>HIGH</td><td>halted</td></tr>
-      <tr><td>Key on again within 90 s</td><td>sends again</td><td>LOW</td><td><b>wakes up</b></td></tr>
-      <tr><td>After 90 s off</td><td>off (relay cut the power)</td><td>off</td><td>off; boots by itself next time</td></tr>
-    </table>
-
-    <h2>Firmware rules</h2>
+    <h2>Pi setup</h2>
     <ul>
-      <li><b>ESP32-A:</b> keep the CAN side listen-only. GPIO32 as input with pull-up; while it reads LOW, send "KEY ON"
-        about 5× a second. GPIO32 is not a strapping pin and has a pull-up (GPIO34–39 don't).</li>
-      <li><b>ESP32-B, key on:</b> GPIO27 as output, driven <b>LOW</b>.</li>
-      <li><b>ESP32-B, key off:</b> GPIO27 as <b>input</b> (let go), never driven high. The Pi's own pull-up makes pin 5
-        high. This is also what happens if B is unpowered or rebooting, so a dead B reads as "off", never as a stuck "on".</li>
-      <li>B only accepts messages from A's MAC address, so another ESP32 nearby can't keep the Pi awake.</li>
-      <li>GPIO27 is used because it isn't a boot "strapping" pin (avoid 0, 2, 5, 12, 15), so it doesn't glitch at power-up.</li>
+      <li>Add <code>dtoverlay=uart5</code> to <code>/boot/firmware/config.txt</code> and reboot. The port appears as
+        <code>/dev/ttyAMA5</code> (check with <code>ls /dev/ttyAMA*</code>).</li>
+      <li>Read it like the USB rig: <code>python3 capture.py --check --port /dev/ttyAMA5</code> (921600 baud, same lines).</li>
       <li>Leave <code>POWER_OFF_ON_HALT</code> at its default (off), or pin 5 can't wake the Pi.</li>
     </ul>
 
-    <p class="warn"><b>Radio dropout = false "off".</b> If B stops hearing A while you drive (interference, A
-      resetting), the Pi would shut down after 3 + 10 s. The decoder service will add a guard: <b>don't shut down while
-      the CAN bus is busy</b>. Build that guard before relying on this in the car.</p>
+    <h2>Firmware rules</h2>
+    <ul>
+      <li><b>ESP32-A:</b> CAN side stays listen-only (TX tied to 3.3 V). GPIO32 input with pull-up. Each packet: sequence
+        number, key state, up to ~10 CAN messages; sent at least 5× a second even when the bus is quiet.</li>
+      <li><b>ESP32-B:</b> accept only A's MAC. CAN lines out on TX2 at 921600 baud. KEY ON → GPIO27 output LOW. KEY OFF
+        for 2 s, or 60 s of silence → GPIO27 <b>input</b> (let go), never driven high.</li>
+      <li>GPIO27, GPIO32 and GPIO17 are not boot "strapping" pins (avoid 0, 2, 5, 12, 15).</li>
+    </ul>
 
     <h2>Shopping</h2>
     <ul>
-      <li>Nothing new: ESP32-B is your spare ESP32. Dupont female–female jumper wires for the Pi side.</li>
-      <li>One spare USB-A cable to cut for ESP32-A's power (red = 5 V, black = GND; ignore green / white).</li>
+      <li>Nothing new: ESP32-B is your spare ESP32. Dupont female–female jumper wires, one spare USB-A cable to cut.</li>
     </ul>
 
-    <p class="note"><b>Desk test first</b> (the desk setup, KEY wire = ignition): opto V4 → ESP32-A GPIO32, opto output
-      G → ESP32-A GND; ESP32-A 5V / GND from converter USB 4; B on Pi pins 2, 9 and 5. Watch <code>pinctrl get 3</code>:
-      KEY in → <code>lo</code>; KEY out → <code>hi</code> after ~3 s. Then KEY out, <code>sudo halt</code>, KEY back in
-      within the 90 s: the Pi boots.</p>
+    <p class="note"><b>Desk test first</b> (desk setup, KEY wire = ignition): <code>capture.py --check --port
+      /dev/ttyAMA5</code> shows ESP32-A's status lines through the radio. <code>pinctrl get 3</code>: KEY in →
+      <code>lo</code>; KEY out → <code>hi</code> after ~2 s. KEY in, then unplug ESP32-A's power: pin 5 must <b>stay
+      lo</b> (silence isn't "off"). Finally KEY out, <code>sudo halt</code>, KEY back in within 90 s: the Pi boots.</p>
   </section>
 </main>
 <script>
@@ -155,19 +159,19 @@ box(370, 95, 240, 150, 'SN65HVD230', 'unchanged\njumper off · "121" removed');
 wire([[310, 150], [370, 150]], '#f0b400', 'H', 334, 140);
 wire([[310, 190], [370, 190]], '#7048e8', 'L', 334, 215, { dash: '10 6' });
 box(690, 80, 330, 235, 'ESP32-A · CAN reader', null);
-['the ESP32 you already have', 'GPIO32 ← opto: LOW = key on', 'sends "KEY ON" 5×/s while LOW', 'TX tied to 3.3 V: never transmits on CAN'].forEach((l, i) => text(704, 140 + i * 22, l, { cls: 'muted', size: 15 }));
+['the CAN reader you already have', 'GPIO32 ← opto: LOW = key on', 'radios CAN + key state to B', 'TX tied to 3.3 V: never transmits on CAN'].forEach((l, i) => text(704, 140 + i * 22, l, { cls: 'muted', size: 15 }));
 wire([[610, 170], [690, 170]], '#868e96', '3 wires', 650, 198, { anchor: 'middle' });
-wire([[1020, 200], [1420, 200], [1420, 455]], '#1c7ed6', 'USB-C → Pi USB: CAN data (power now from the converter)', 1040, 190);
+text(1040, 205, 'USB-C: no cable to the Pi (flashing / perfect-log captures only)', { size: 15, cls: 'muted' });
 
 // ── radio
 wire([[855, 315], [855, 340], [820, 365], [890, 395], [820, 425], [855, 450], [855, 470]], C.radio, null, 0, 0, { dash: '10 10' });
-text(910, 345, 'ESP-NOW radio', { size: 17, bold: true });
-text(910, 366, '"KEY ON", only from A\'s MAC', { size: 15, cls: 'muted' });
+text(910, 345, 'ESP-NOW radio: CAN data + key', { size: 17, bold: true });
+text(910, 366, 'addressed to B · numbered · retried', { size: 15, cls: 'muted' });
 
 // ── ESP32-B
 box(720, 470, 270, 245, 'ESP32-B · receiver', null);
-pin(990, 515, 'GND', 'right'); pin(990, 560, 'VIN / 5V', 'right'); pin(990, 640, 'GPIO27', 'right');
-['next to the Pi', 'powered from Pi pin 2', 'hears A → pin 5 LOW', '3 s silence → let go'].forEach((l, i) => text(734, 600 + i * 20, l, { cls: 'muted', size: 15 }));
+pin(990, 515, 'GND', 'right'); pin(990, 560, 'VIN / 5V', 'right'); pin(990, 640, 'GPIO27', 'right'); pin(990, 690, 'TX2', 'right');
+['next to the Pi · 5 V from pin 2', 'TX2 → pin 33: CAN data', 'KEY ON → pin 5 LOW', 'KEY OFF 2 s → let go'].forEach((l, i) => text(734, 600 + i * 20, l, { cls: 'muted', size: 15 }));
 
 // ── Raspberry Pi with header pins 1–10
 el('rect', { x: 1085, y: 455, width: 395, height: 320, rx: 16, fill: '#2b8a3e', opacity: 0.18, stroke: '#2b8a3e', 'stroke-width': 2 });
@@ -191,7 +195,7 @@ for (let k = 1; k <= 10; k++) {
 wire([[997, 515], [1035, 515], [1035, 600], [px(9), 600], [px(9), py(9) + 14]], C.gnd, 'GND → pin 9', px(9) + 18, 595);
 wire([[997, 560], [1058, 560], [1058, 430], [px(2), 430], [px(2), py(2) - 14]], C.v5, '5 V ← pin 2', 1068, 423, {});
 wire([[997, 640], [px(5), 640], [px(5), py(5) + 14]], C.sig, 'GPIO27 → pin 5 (GPIO3)', 1003, 668);
-text(1003, 688, 'LOW = key on · let go = key off', { size: 15, cls: 'muted' });
+wire([[997, 690], [1050, 690], [1050, 760]], '#1c7ed6', 'TX2 → pin 33 (lower header, UART5 RX)', 1060, 765);
 
 // ── optocoupler: ACC in, output to ESP32-A
 box(20, 470, 420, 150, 'Optocoupler HY-M154', 'channel 4 · resistor A bridged\ninput: IN4 ← ACC, G → chassis\noutput: V4 / G → ESP32-A');
@@ -205,7 +209,7 @@ text(454, 53, 'XY-3606T USB 4 (cut cable) → ESP32-A 5V / GND', { size: 15, bol
 wire([[860, 64], [860, 80]], C.v5);
 
 // legend
-[[C.acc, 'ACC 12 V'], ['#1c7ed6', 'USB'], [C.v5, '5 V'], ['var(--gnd)', 'ground'], [C.sig, 'key signal'], [C.radio, 'radio']].forEach(([c, l], i) => {
+[[C.acc, 'ACC 12 V'], ['#1c7ed6', 'serial data'], [C.v5, '5 V'], ['var(--gnd)', 'ground'], [C.sig, 'key signal'], [C.radio, 'radio']].forEach(([c, l], i) => {
   el('rect', { x: 360 + i * 120, y: 850, width: 26, height: 9, rx: 4, fill: c });
   text(392 + i * 120, 860, l, { size: 15 });
 });

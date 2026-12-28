@@ -68,8 +68,8 @@ const M = {
   parts:[
     { id:'fb', st:S123, x:40, y:60, w:300, h:330, title:'Interior fuse box', sub:'driver side · add-a-fuse in 2 slots',
       draw(g, p, s) {
-        const rows = [{ y:170, name:'SLOT #13 · room lamp · ALWAYS-ON', r:'5 A', st:S123, c:COL.v12, car:"car's 15 A stays in (lower)" },
-                      { y:290, name:'SLOT #5 · USB, empty · ACC (or #2)', r:'2 A', st:S123, c:COL.v12, dash:'9 6', car:'lower: empty in #5' }];
+        const rows = [{ y:170, name:'SLOT #5 · USB, empty · ALWAYS-ON', r:'5 A', st:S123, c:COL.v12, car:'lower: a 7.5 A' },
+                      { y:290, name:'SLOT #2 · accessory socket · ACC', r:'2 A', st:S123, c:COL.v12, dash:'9 6', car:"car's 15 A stays in (lower)" }];
         for (const row of rows) {
           if (!row.st.includes(s)) continue;
           el('text', { x:p.x + 14, y:row.y - 34, 'font-size':12, 'font-weight':800, fill:'#111' }, g, row.name);
@@ -102,12 +102,12 @@ const M = {
             { at:[420, 410, 'l', 'DC 6–30 V (+)', COL.v12] }, { at:[420, 445, 'l', 'Trigger 3–24 V (+)', COL.v12] },
             { at:[480, 560, 'b', 'GND', COL.pgnd] }, { at:[560, 560, 'b', 'GND_T', COL.pgnd] }] },
 
-    { id:'op', st:S123, x:420, y:630, w:250, h:260, title:'PC817 optocoupler', sub:'channel 1 of 4 used',
-      draw(g, p) { el('text', { x:p.x + 14, y:p.y + 176, 'font-size':10.5, fill:'#666' }, g, 'Key on → OUT1 pulled to GND (LOW).');
+    { id:'op', st:S123, x:420, y:630, w:250, h:260, title:'PC817 optocoupler', sub:'HY-M154 · channel 4 (top row) · resistor A bridged',
+      draw(g, p) { el('text', { x:p.x + 14, y:p.y + 176, 'font-size':10.5, fill:'#666' }, g, 'Key on → V4 pulled to G (LOW).');
                    el('text', { x:p.x + 14, y:p.y + 190, 'font-size':10.5, fill:'#666' }, g, 'Output VCC: not connected.');
                    el('text', { x:p.x + 14, y:p.y + 204, 'font-size':10.5, fill:'#666' }, g, 'Isolation check before the Pi (notes).'); },
-      pins:[{ at:[420, 700, 'l', 'IN1 (+)', COL.v12] }, { at:[420, 780, 'l', 'G', COL.pgnd] },
-            { at:[670, 702, 'r', 'OUT1', COL.sig] }, { at:[670, 754, 'r', 'GND', COL.lgnd] }] },
+      pins:[{ at:[420, 700, 'l', 'IN4 (+)', COL.v12] }, { at:[420, 780, 'l', 'G', COL.pgnd] },
+            { at:[670, 702, 'r', 'V4', COL.sig] }, { at:[670, 754, 'r', 'G', COL.lgnd] }] },
 
     { id:'pi', st:S123, x:880, y:420, w:340, h:520, title:'Raspberry Pi 4B', sub:'SD card read-only (overlay file system)', ty:52, fill:'#eef8f0',
       draw(g, p, s) {
@@ -243,14 +243,14 @@ const GROUND_TIP = (what) => ({ k:'Wire · chassis ground', t:what + ' → chass
 M.tips = {
   // ---- parts ----
   fb: { k:'Part · car fuse box', t:'Interior fuse box + two add-a-fuses',
-    facts:[['Where', 'under the dash, driver’s side (behind the small cover)'], ['Uses', 'slot #13 always-on (our 5 A) + slot #5 ACC (our 2 A or 3 A; #2 as backup)'], ['Fuse type', 'mini family (11 mm wide). Use the “Mini” add-a-fuse; it must push in fully and feel snug']],
+    facts:[['Where', 'under the dash, driver’s side (behind the small cover)'], ['Uses', 'slot #5 always-on (our 5 A) + slot #2 ACC (our 2 A or 3 A)'], ['Fuse type', 'mini family (11 mm wide). Use the “Mini” add-a-fuse; it must push in fully and feel snug']],
     h:'<p>This is where the whole system gets its 12 V. Instead of cutting any factory wire, an <b>add-a-fuse</b> plugs into an existing fuse slot. It holds two fuses: the car’s original fuse (lower slot, so that circuit keeps working and stays protected) and <b>our own fuse</b> (upper slot) that feeds our wire.</p>'
-      + '<ul><li><b>Always-on slot, 5 A</b>: has 12 V even when parked (e.g. the dome light fuse). This is the real power feed, but it only reaches the converter through the delay relay, so nothing runs while parked.</li>'
-      + '<li><b>ACC slot, 2 A</b>: only has 12 V while the key is on (e.g. the accessory socket fuse). It powers nothing; it just tells the relay and the Pi “the key is on”.</li></ul>'
+      + '<ul><li><b>Always-on slot, 5 A</b>: has 12 V even when parked (here slot #5). This is the real power feed, but it only reaches the converter through the delay relay, so nothing runs while parked.</li>'
+      + '<li><b>ACC slot, 2 A</b>: only has 12 V while the key is on (here slot #2, the accessory socket). It powers nothing; it just tells the relay and the Pi “the key is on”.</li></ul>'
       + '<p><b>Your box</b> (numbers from the lid):</p><ul>'
-      + '<li><b>#13</b> room lamp, 15 A (3rd row, 4th from left): <b>always-on</b>. Car’s 15 A goes in the add-a-fuse’s lower position, our 5 A on top.</li>'
-      + '<li><b>#5</b> USB, 7.5 A, <b>empty</b> (2nd row, 2nd from left): first choice for <b>ACC</b> if check 8 finds 12 V on one contact only with the key on. Lower position stays empty.</li>'
-      + '<li><b>#2</b> accessory socket, 15 A (top row, middle): ACC backup if #5 isn’t wired.</li>'
+      + '<li><b>#5</b> USB, 7.5 A, <b>empty</b> from the factory (2nd row, 2nd from left): <b>always-on</b> (measured 12.4 V with the car off; the car’s USB ports work without it). A <b>7.5 A</b> in the add-a-fuse’s lower position (it only passes power with a fuse there and can’t be turned around), our 5 A on top.</li>'
+      + '<li><b>#2</b> accessory socket, 15 A (top row, middle): <b>ACC</b>. Car’s 15 A in the lower position, our 2 A (or 3 A) on top.</li>'
+      + '<li><b>#13</b> room lamp: no longer used.</li>'
       + '<li><b>Leave alone:</b> engine #3, #4, #9 · meter #15 · door locks #12 · ignition feeds #6, #10, #16, #18 · the big green 30 A fuses, the yellow holder and the relays.</li></ul>'
       + '<p>Our 2 A ACC fuse can be <b>3 A</b> instead (the fuse set has no 2 A); still safe for this wire.</p>',
     warn:'Orientation matters: test each add-a-fuse after fitting it (check 9). And the large bolt at the bottom of the fuse box is likely the main +12 V feed: never use it as ground, never touch it with a tool or probe.' },
@@ -263,9 +263,9 @@ M.tips = {
     h:'<p>This is a switch with a built-in timer. It sits between the always-on 12 V and the converter, and decides when the whole system has power.</p><ul><li><b>Key on</b> (trigger gets 12 V): the relay clicks on, COM connects to NO, and the converter gets 12 V.</li><li><b>Key off</b>: the relay counts down 90 seconds before letting go. The Pi uses that time to shut down cleanly (and, with the dashcam in Stage 3, to finish the clip it’s recording).</li><li><b>Key back on during the countdown</b>: the timer resets and power never drops.</li></ul><p>NC (normally closed) isn’t used. The USB port on the board isn’t used either: it’s powered from 12 V.</p>',
     warn:'Draws about 20 mA even when the car is parked (≈ 0.5 Ah a day). Fine for daily driving; worth knowing if the car sits for weeks.' },
   op: { k:'Part · signal isolator', t:'PC817 optocoupler board (1 of 4 channels used)',
-    facts:[['Input side', 'IN1 (+) from ACC 12 V, G to chassis ground'], ['Output side', 'OUT1 to Pi pin 5, GND to Pi pin 9. Output VCC not connected']],
+    facts:[['Input side', 'IN4 (+) from ACC 12 V (slot #2), G to chassis ground'], ['Output side', 'V4 to Pi pin 5, G to Pi pin 9'], ['Mod', 'channel 4’s output resistor (A, a 302) bridged with solder: otherwise pin 5 only falls to ≈ 2.1 V and still reads HIGH']],
     h:'<p>The Pi needs to know when the key turns off, but its GPIO pins only accept 3.3 V; 12 V would destroy them instantly.</p><p>Inside the PC817 is a tiny LED and a light sensor with <b>no electrical connection between them</b>. The car’s 12 V lights the LED; the sensor switches the Pi’s own 3.3 V signal. The car side and the Pi side never touch, so spikes on the car’s wiring can’t reach the Pi.</p><p><b>Key on:</b> the LED lights, the output transistor conducts and pulls OUT1 to GND (LOW). <b>Key off:</b> the transistor lets go and the Pi’s own built-in 1.8 kΩ pull-up on GPIO3 makes pin 5 HIGH (3.3 V).</p><p>The output side’s VCC terminal is left <b>unconnected</b>: the Pi’s pull-up is all it needs, so no wire on this board carries any voltage to the Pi at all. OUT1 can only ever connect pin 5 to ground.</p><p><b>Terminal names differ between boards.</b> If yours has <i>IN1 + G</i>: ACC → IN1, chassis → G (as drawn). If it has <i>VCC + GND + IN1</i> on the input side: ACC → VCC, IN1 → chassis ground. Either way, channel 1’s LED must light with the key on. Send a photo of both sides when it arrives.</p>',
-    warn:'Isolation check before it touches the Pi, meter on beep: input-side G/GND to output-side GND must NOT beep. With 12 V on the input, OUT1 to output GND beeps; without it, silent.' },
+    warn:'Isolation check before it touches the Pi, meter on beep: input-side G/GND to output-side GND must NOT beep. With 12 V on the input, V4 to output G reads ≈ 0 Ω; without it, 0L.' },
   pi: s => ({ k:'Part · the computer', t:'Raspberry Pi 4B',
     facts:[['Power', 'USB-C from converter USB 1'], ['Inputs', 'CAN data (ESP32 on USB 2), GPS (pins 8 / 10), compass (pins 15 / 16), key-off signal (pin 5), cabin temperature + humidity (DHT11 on pin 7)'], ['Outputs', (s >= 2 ? 'screen (DSI)' : 'nothing yet: set up over SSH') + (s === 3 ? ', video to the SSD' : '')]],
     h:'<p>The brain of the HUD. It reads the car’s CAN data (doors, locks, lamps) from the ESP32, its position from the GPS, and draws the dashboard on the screen.</p><p>The <b>GPIO header</b> (the black block with numbered pins) is where small signal wires connect. Coloured pins are used; grey ones are free.</p><p>It always gets to shut down cleanly thanks to the relay, and the SD card also runs <b>read-only</b> (overlay file system) as a second safety net in case power is ever cut unexpectedly.</p>' }),
@@ -309,15 +309,15 @@ M.tips = {
 
   // ---- wires ----
   aon: { k:'Wire · 12 V power', t:'Always-on 12 V → relay COM and relay DC 6–30 V (+)',
-    facts:[['From', 'add-a-fuse in slot #13, room lamp (our 5 A fuse)'], ['To', 'relay COM (the switched path) and relay DC+ (the relay’s own power)'], ['Cable', '18 AWG red'], ['Live', 'always, even when parked']],
+    facts:[['From', 'add-a-fuse in slot #5, USB (empty from the factory), always-on (our 5 A fuse)'], ['To', 'relay COM (the switched path) and relay DC+ (the relay’s own power)'], ['Cable', '18 AWG red'], ['Live', 'always, even when parked']],
     h:'<p>The main power feed. It comes from an always-on slot so the system can keep running for 90 s after the key goes off and shut down cleanly. The dot is a junction: one feed splits to two relay terminals.</p><ul><li><b>COM</b>: the 12 V that the relay switches through to the converter.</li><li><b>DC 6–30 V (+)</b>: powers the relay’s timer chip itself.</li></ul><p>The 5 A fuse protects the wire: the system draws about 3 A at most, and if the wire ever shorts to the car body the fuse blows before the wire can overheat.</p>',
     warn:'Route it away from the CAN wires and the pedals, and use grommets where it passes through metal.' },
   sw12: { k:'Wire · switched 12 V', t:'Relay NO → converter IN+',
     facts:[['From', 'relay NO (normally open)'], ['To', 'XY-3606T IN+'], ['Cable', '18 AWG red'], ['Live', 'key on, plus 90 s after key off']],
     h:'<p>“Normally open” means this wire carries nothing until the relay switches on. So the converter, and everything after it, only gets power while the key is on or during the 90-second shutdown window. Nothing can drain the battery while parked.</p>' },
-  accsig: { k:'Wire · key-on signal', t:'ACC 12 V → relay trigger and optocoupler IN1',
-    facts:[['From', 'add-a-fuse in slot #5, empty USB slot, or #2 (our 2 A or 3 A fuse)'], ['To', 'relay Trigger 3–24 V (+) and opto IN1 (+)'], ['Carries', 'a few milliamps: a signal, not power']],
-    h:'<p>The ACC slot doesn’t power anything. It just reports “the key is on” to two places:</p><ul><li><b>Relay trigger</b>: keeps the relay on; when it drops, the 90-second countdown starts.</li><li><b>Optocoupler IN1</b>: tells the Pi the key went off, so it can shut down.</li></ul><p>Because the current is tiny, a 2 A fuse is plenty.</p>' },
+  accsig: { k:'Wire · key-on signal', t:'ACC 12 V → relay trigger and optocoupler IN4',
+    facts:[['From', 'add-a-fuse in slot #2, accessory socket (our 2 A or 3 A fuse)'], ['To', 'relay Trigger 3–24 V (+) and opto IN4 (+)'], ['Carries', 'a few milliamps: a signal, not power']],
+    h:'<p>The ACC slot doesn’t power anything. It just reports “the key is on” to two places:</p><ul><li><b>Relay trigger</b>: keeps the relay on; when it drops, the 90-second countdown starts.</li><li><b>Optocoupler IN4</b>: tells the Pi the key went off, so it can shut down.</li></ul><p>Because the current is tiny, a 2 A fuse is plenty.</p>' },
   gcv: GROUND_TIP('Converter IN−'),
   grl: GROUND_TIP('Relay GND and GND_T'),
   gop: GROUND_TIP('Optocoupler G'),
@@ -345,7 +345,7 @@ M.tips = {
   gpsrx: { k:'Wire · GPS serial', t:'GPS TX → Pi pin 10 (RXD)',
     facts:[['Direction', 'GPS → Pi'], ['Carries', 'NMEA text lines: position, speed, time, satellites']],
     h:'<p>The GPS’s output. Once a second (or faster) it sends lines like <code>$GNRMC,…</code> with latitude, longitude and speed. <code>gpsd</code> on the Pi reads this from the serial port.</p><p>Pi setup: enable the serial port in <code>raspi-config</code> (login console off) and add <code>dtoverlay=disable-bt</code> so pins 8 / 10 use the good UART.</p>' },
-  opout: { k:'Wire · shutdown signal', t:'Opto OUT1 → Pi pin 5 (GPIO3)',
+  opout: { k:'Wire · shutdown signal', t:'Opto V4 → Pi pin 5 (GPIO3)',
     facts:[['Carries', 'LOW (0 V) = key on, HIGH (3.3 V, from the Pi’s own pull-up) = key off'], ['Pi side', 'shutdown script: key off for 10 s → shutdown; wake-on-GPIO3 is built into the Pi 4']],
     h:'<ul><li><b>Key on:</b> pin 5 held LOW.</li><li><b>Key off:</b> pin 5 goes HIGH. A small script on the Pi waits until it has stayed HIGH for <b>10 seconds</b>, then shuts down cleanly, well within the relay’s 90 s. (The wait matters: on many cars ACC drops for a moment while the engine cranks, and the Pi mustn’t shut down every time you start the car.) With the dashcam it first closes the clip and unmounts the SSD.</li><li><b>Key back on while the Pi is halted:</b> pin 5 goes LOW, and a halted Pi 4 <b>wakes</b> when GPIO3 is pulled low. That’s why it’s this pin, and why the signal is LOW for “key on”.</li></ul>',
     warn:'Don’t enable “I2C” in raspi-config: that’s bus 1, which uses pin 5 (GPIO3). The compass uses bus 6 instead.' },
@@ -407,15 +407,15 @@ Object.assign(M.tips, {
 // ---------- connection table, fuses, notes ----------
 const R = (st, grp, from, to, c, cable, dash) => ({ st, grp, from, to, c, cable, dash });
 const CONN = [
-  R(S123, 'Power', 'Fuse box <b>slot #13</b> (room lamp, always-on) → add-a-fuse <b>5 A</b>', 'Relay <b>DC 6–30 V (+)</b> and relay <b>COM</b>', COL.v12, '18 AWG red'),
+  R(S123, 'Power', 'Fuse box <b>slot #5</b> (USB, empty, always-on) → add-a-fuse <b>5 A</b> (7.5 A in the lower position)', 'Relay <b>DC 6–30 V (+)</b> and relay <b>COM</b>', COL.v12, '18 AWG red'),
   R(S123, 'Power', 'Relay <b>NO</b>', 'Converter <b>IN+</b>', COL.v12, '18 AWG red'),
-  R(S123, 'Power', 'Fuse box <b>slot #5</b> (USB, empty; or #2) ACC → add-a-fuse <b>2 A</b> (or 3 A)', 'Relay <b>trigger (+)</b> and opto <b>IN1 (+)</b>', COL.v12, 'thin signal wire', '9 6'),
+  R(S123, 'Power', 'Fuse box <b>slot #2</b> (accessory socket) ACC → add-a-fuse <b>2 A</b> (or 3 A)', 'Relay <b>trigger (+)</b> and opto <b>IN4 (+)</b>', COL.v12, 'thin signal wire', '9 6'),
   R(S123, 'Power', 'Converter <b>IN−</b>', 'chassis ground bolt', COL.pgnd, '18 AWG black, ring terminal'),
   R(S123, 'Power', 'Relay <b>GND</b>, <b>GND_T</b>; opto <b>G</b>', 'chassis ground bolt', COL.pgnd, 'black'),
   R(S123, 'Power', 'Converter <b>USB 1</b>', 'Pi <b>USB-C power</b>', COL.v5, 'short thick USB-A → USB-C (3 A)'),
   R(S23, 'Power', 'Converter <b>USB 2</b>', 'Screen <b>power</b>', COL.v5, 'USB-A → USB-C'),
   R(S3, 'Power', 'Converter <b>USB 3</b>', 'Hub <b>5 V in</b>', COL.v5, 'USB-A → hub power lead'),
-  R(S123, 'Shutdown signal', 'Opto <b>OUT1</b>', 'Pi <b>pin 5</b> (GPIO3)', COL.sig, 'Dupont. Opto output VCC: not connected'),
+  R(S123, 'Shutdown signal', 'Opto <b>V4</b> (resistor A bridged)', 'Pi <b>pin 5</b> (GPIO3)', COL.sig, 'Dupont'),
   R(S123, 'Shutdown signal', 'Opto <b>GND</b>', 'Pi <b>pin 9</b> (GND)', COL.lgnd, 'Dupont'),
   R(S23, 'Screen', 'Pi <b>DSI</b>', 'Screen <b>DSI</b>', COL.dsi, 'short flat DSI ribbon'),
   R(S123, 'GPS', 'Pi <b>pin 1</b> (3V3)', 'GPS <b>VCC</b>', COL.v33, 'JST 1.25 6-pin → Dupont'),
@@ -442,13 +442,13 @@ const CONN = [
 const fz = r => `<span class="fz" style="background:${FUSECOL[r]}"></span>`;
 const FUSES = {};
 for (const n of [1, 2, 3]) FUSES[n] = [
-  `${fz('5 A')}<b>Slot #13 (room lamp, always-on) add-a-fuse: 5 A</b> (tan). Feeds the relay → converter → ${['Pi, ESP32, GPS, DHT11', 'Pi, screen, ESP32, GPS, DHT11', 'everything, about 3 A at full load'][n - 1]}.`,
-  `${fz('2 A')}<b>Slot #5 (empty USB slot; or #2) ACC add-a-fuse: 2 A</b> (grey), or <b>3 A</b> (violet) from your fuse set. Carries only the “key on” signal to the relay trigger and the optocoupler (a few mA).`];
-const COMMON_FUSE = 'No inline fuse holder here. In this install the add-a-fuses hold the fuses. Add-a-fuse in #13: the car’s 15 A in the lower position, our fuse on top. In #5 the lower position stays empty (no car fuse there). Use the “Mini” add-a-fuse; it must sit fully in and feel snug.';
+  `${fz('5 A')}<b>Slot #5 (USB, empty, always-on) add-a-fuse: 5 A</b> (tan) on top, <b>7.5 A</b> (brown) in the lower position. Feeds the relay → converter → ${['Pi, ESP32, GPS, DHT11', 'Pi, screen, ESP32, GPS, DHT11', 'everything, about 3 A at full load'][n - 1]}.`,
+  `${fz('2 A')}<b>Slot #2 (accessory socket) ACC add-a-fuse: 2 A</b> (grey), or <b>3 A</b> (violet) from your fuse set. Carries only the “key on” signal to the relay trigger and the optocoupler (a few mA).`];
+const COMMON_FUSE = 'No inline fuse holder here. In this install the add-a-fuses hold the fuses. Add-a-fuse in #2: the car’s 15 A in the lower position, our fuse on top. In #5: a 7.5 A in the lower position (the slot’s rating), our 5 A on top. Use the “Mini” add-a-fuse; it must sit fully in and feel snug.';
 const NOTES = {
   1:['Key on: relay closes, everything boots. Key off: opto tells the Pi → Pi shuts down cleanly → 90 s later the relay cuts the power.',
      'Shutdown signal: key on = pin 5 LOW, key off = HIGH. A script shuts down after 10 s of key off (not the instant <code>gpio-shutdown</code> overlay: ACC can drop while cranking). A halted Pi 4 wakes when pin 5 goes LOW, so the key coming back within the 90 s starts it again.',
-     'Opto board, before it touches the Pi (meter on beep): input-side ground to output-side ground must NOT beep; OUT1 to output GND beeps only with 12 V on the input. Output VCC stays unconnected.',
+     'Opto board, before it touches the Pi (meter on beep): input-side ground to output-side ground must NOT beep; V4 to output G reads ≈ 0 Ω only with 12 V on the input.',
      'Don’t enable “I2C” in raspi-config (bus 1 uses pin 5). The compass uses bus 6.',
      'Relay: mode P-4, OP = 090. (dot after the last digit = 90 s), sleep mode on.',
      'Slot checks with the multimeter: ACC 0 V key off / about 12 V key on; always-on about 12 V both ways.',
@@ -471,7 +471,7 @@ const NOTES = {
 
 // ---------- Stage 1 desk test (stage 0) ----------
 // Stage 1 fully wired on the desk, minus the fuse box, body CAN, GPS and DHT11. The 12 V adapter plays
-// the car: a red Wago = slot #13 (always-on), a loose KEY wire = slot #5 (ACC), a ground Wago = chassis.
+// the car: a red Wago = slot #5 (always-on), a loose KEY wire = slot #2 (ACC), a ground Wago = chassis.
 const NOT_DESK_PARTS = ['fb', 'bcan', 'gps', 'dht'];
 const NOT_DESK_WIRES = ['harn', 'canh', 'canl', 'gpsv', 'gpsg', 'gpstx', 'gpsrx', 'cmpsda', 'cmpscl', 'dhtd', 'dhtv', 'dhtg'];
 const NOT_DESK_NOTE = /^(USB 2: screen|pin 1 |6 · |8 · |10 · |pin 15|16 · |pin 7 |pin 17|14 · )/;
@@ -490,7 +490,7 @@ M.parts.push({ id:'desk', st:[-1, 0], x:40, y:60, w:300, h:330, title:'12 V adap
   draw(g, p) {
     const T = (x, y, t, o = {}) => el('text', Object.assign({ x, y, 'font-size':11.5, 'font-weight':700, fill:'#111' }, o), g, t);
     const L = (pts, c, dash) => el('polyline', { points:pts.map(q => q.join(',')).join(' '), fill:'none', stroke:c, 'stroke-width':3.5, 'stroke-dasharray':dash }, g);
-    T(54, 140, 'Red Wago = slot #13 · always-on');
+    T(54, 140, 'Red Wago = slot #5 · always-on');
     el('rect', { x:54, y:190, width:70, height:70, rx:6, fill:'#343a40' }, g);
     T(89, 222, '12 V', { 'text-anchor':'middle', fill:'#fff' }); T(89, 238, 'adapter', { 'text-anchor':'middle', fill:'#fff', 'font-weight':400, 'font-size':10 });
     T(112, 206, '+', { fill:'#fff', 'font-size':14 }); T(112, 254, '−', { fill:'#fff', 'font-size':14 });
@@ -504,7 +504,7 @@ M.parts.push({ id:'desk', st:[-1, 0], x:40, y:60, w:300, h:330, title:'12 V adap
     el('line', { x1:229, y1:288, x2:258, y2:272, stroke:COL.v12, 'stroke-width':4, 'stroke-linecap':'round' }, g);
     el('circle', { cx:265, cy:290, r:4, fill:COL.v12 }, g);
     L([[265, 290], [340, 290]], COL.v12, '9 6');
-    T(54, 284, 'KEY wire = slot #5 · ACC');
+    T(54, 284, 'KEY wire = slot #2 · ACC');
     T(54, 300, 'in = on, out = off', { 'font-weight':400, 'font-size':10.5, fill:'#666' });
     // ground Wago
     L([[124, 248], [140, 248], [140, 345], [200, 345]], COL.pgnd);
@@ -514,21 +514,21 @@ M.parts.push({ id:'desk', st:[-1, 0], x:40, y:60, w:300, h:330, title:'12 V adap
   },
   pins:[{ at:[340, 170, 'r', '', COL.v12] }, { at:[340, 290, 'r', '', COL.v12] }] });
 M.tips.desk = { k:'Part · desk power', t:'12 V adapter, red Wago, KEY wire, ground Wago',
-  facts:[['Red Wago', 'adapter + → relay DC 6–30 V and COM (plays slot #13)'], ['KEY wire', 'from the red Wago → relay Trigger and opto IN1 (plays slot #5)'], ['Ground Wago', 'adapter − → every ground (plays the chassis)']],
+  facts:[['Red Wago', 'adapter + → relay DC 6–30 V and COM (plays slot #5)'], ['KEY wire', 'from the red Wago → relay Trigger and opto IN4 (plays slot #2)'], ['Ground Wago', 'adapter − → every ground (plays the chassis)']],
   h:'<p>On the desk the 12 V adapter stands in for the car battery. Use the <b>barrel-to-screw adapter</b> to get its + and − onto wires. Pushing the KEY wire’s free end into relay <b>Trigger</b> is “key on”; pulling it out is “key off”.</p><p>Measure + to − first: about 12.3 V, no minus sign.</p>',
   warn:'No Pi on the converter with the key going off until the shutdown script exists: the relay cuts its power 90 s later. Shut the Pi down with <code>sudo poweroff</code> first.' };
 const deskTip = (id, tip) => { const o = M.tips[id]; M.tips[id] = s => s === 0 ? tip : (typeof o === 'function' ? o(s) : o); };
-deskTip('aon', { k:'Wire · 12 V power (desk)', t:'Red Wago → relay COM and relay DC 6–30 V (+)', facts:[['Plays', 'slot #13, always-on']],
+deskTip('aon', { k:'Wire · 12 V power (desk)', t:'Red Wago → relay COM and relay DC 6–30 V (+)', facts:[['Plays', 'slot #5, always-on']],
   h:'<p>The adapter’s 12 V, always present, like the always-on slot in the car. It powers the relay itself (DC 6–30 V) and feeds COM, the switched path to the converter.</p>' });
-deskTip('accsig', { k:'Wire · KEY (desk)', t:'KEY wire → relay Trigger and opto IN1', facts:[['Plays', 'slot #5, ACC'], ['Key on', 'free end pushed into Trigger'], ['Key off', 'pulled out']],
-  h:'<p>A wire from the red Wago whose free end you plug in and out by hand. Two wires share the Trigger screw (or a small Wago): one goes on to the opto’s IN1.</p>' });
+deskTip('accsig', { k:'Wire · KEY (desk)', t:'KEY wire → relay Trigger and opto IN4', facts:[['Plays', 'slot #2, ACC'], ['Key on', 'free end pushed into Trigger'], ['Key off', 'pulled out']],
+  h:'<p>A wire from the red Wago whose free end you plug in and out by hand. Two wires share the Trigger screw (or a small Wago): one goes on to the opto’s IN4.</p>' });
 for (const id of ['gcv', 'grl', 'gop', 'cgnd']) {
   const o = M.tips[id];
   deskTip(id, Object.assign({}, typeof o === 'function' ? o(1) : o, { k:'Wire · ground (desk)', warn:'At the desk this goes to the ground Wago (adapter −), not a chassis bolt.' }));
 }
 const CONN_DESK = [
-  R([0], 'Power', 'Adapter <b>+</b> (barrel-to-screw) → <b>red Wago</b>', 'Relay <b>DC 6–30 V (+)</b> and relay <b>COM</b>', COL.v12, 'red wire · plays slot #13'),
-  R([0], 'Power', '<b>KEY</b> wire from the red Wago (free end out = key off)', 'Relay <b>trigger (+)</b> and opto <b>IN1 (+)</b>', COL.v12, 'thin wire · plays slot #5', '9 6'),
+  R([0], 'Power', 'Adapter <b>+</b> (barrel-to-screw) → <b>red Wago</b>', 'Relay <b>DC 6–30 V (+)</b> and relay <b>COM</b>', COL.v12, 'red wire · plays slot #5'),
+  R([0], 'Power', '<b>KEY</b> wire from the red Wago (free end out = key off)', 'Relay <b>trigger (+)</b> and opto <b>IN4 (+)</b>', COL.v12, 'thin wire · plays slot #2', '9 6'),
   R([0], 'Power', 'Adapter <b>−</b> → <b>ground Wago</b>', 'Relay <b>GND</b>, <b>GND_T</b>; opto <b>G</b> (input side); converter <b>IN−</b>; ESP32 2nd <b>GND</b>', COL.pgnd, 'black · plays the chassis bolt'),
 ];
 for (const r of CONN) {
@@ -536,9 +536,9 @@ for (const r of CONN) {
   addDesk(r);
 }
 CONN.unshift(...CONN_DESK);
-FUSES[0] = ['<b>No fuses at the desk.</b> The 12 V adapter (about 2 A) limits the current. In the car the two add-a-fuses take over: 5 A in slot #13, 3 A in slot #5.'];
+FUSES[0] = ['<b>No fuses at the desk.</b> The 12 V adapter (about 2 A) limits the current. In the car the two add-a-fuses take over: 5 A in slot #5, 3 A in slot #2.'];
 NOTES[0] = [
-  'Same wiring as Stage 1 in the car, so it moves over unchanged: the red Wago’s wire goes to the slot #13 add-a-fuse, the KEY wire to the slot #5 one, the ground Wago’s wire to the chassis bolt.',
+  'Same wiring as Stage 1 in the car, so it moves over unchanged: the red Wago’s wire goes to the slot #5 add-a-fuse, the KEY wire to the slot #2 one, the ground Wago’s wire to the chassis bolt.',
   'Relay: mode P-4, OP = 090. (dot after the last digit = 90 s).',
   'Key on: relay clicks, opto LED on, converter USB about 5.2 V. Key off: opto LED off at once, power off about 90 s later.',
   'No shutdown script yet: before pulling the KEY wire with the Pi running, shut it down (<code>sudo poweroff</code>) and wait for the green LED to stop.',

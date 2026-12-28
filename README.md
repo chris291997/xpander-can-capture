@@ -366,7 +366,7 @@ Only the first group is needed now; the rest depend on the capture working.
 - [x] 2 × short, thick USB-A → USB-C cables (converter → Pi, converter → screen)
 - [ ] USB voltage tester (`USB voltage current tester`, about ₱100): converter output check ([check 11](#permanent-install-checks-stage-1-later))
 - [x] 2 × add-a-fuse (match the fuse type in the fuse box): one always-on slot, one ACC slot
-- [x] Fuses for them: **5 A** (always-on, slot #13) and **2 A or 3 A** (ACC, slot #5)
+- [x] Fuses for them: **5 A** (always-on, slot #5) and **2 A or 3 A** (ACC, slot #2), plus a **7.5 A** for #5's lower position
 - [x] Delay-off relay, DC 6–30 V, with mode P-4 (relay, not MOSFET; Type-C or Micro USB both fine)
 - [x] 4-channel PC817 optocoupler isolation board (3.6–30 V)
 - [x] 18 AWG wire, red + black, a few metres
@@ -631,20 +631,24 @@ lid match the fuses in the box slot for slot. Rows as seen when facing the box:
 | 3rd | #10 7.5 A · #11 10 A fog · #12 15 A door locks · **#13 15 A room lamp** · #14 15 A · #15 7.5 A meter |
 | 4th | #16 7.5 A · #17 10 A A/C · #18 10 A · #19 7.5 A · #20 25 A wiper · #21 7.5 A |
 
-**Chosen slots** (confirm with [check 8](#permanent-install-checks-stage-1-later)):
+**Chosen slots** (measured 2026-12-28 with [check 8](#permanent-install-checks-stage-1-later)):
 
-| Use | Slot | Our fuse | Car's fuse in the lower position | Check 8 must show |
+| Use | Slot | Our fuse (upper position) | Lower position | Measured |
 |---|---|---|---|---|
-| **Always-on** (the power) | **#13** room lamp | **5 A** | the car's **15 A** | ~12 V key off **and** on |
-| **ACC** (the key-on signal) | **#5** USB, **empty** | **2 A**, or **3 A** (the fuse set has no 2 A; still safe for this wire) | **none** (leave empty) | key off: 0 V on both contacts; key on: **12 V on one contact** |
-| ACC backup, if #5 isn't wired | **#2** accessory socket | 2 A or 3 A | the car's **15 A** | 0 V key off, ~12 V key on |
+| **Always-on** (the power) | **#5** USB, empty from the factory | **5 A** | **7.5 A** (the slot's rating) | **12.4 V with the car off** |
+| **ACC** (the key-on signal) | **#2** accessory socket | **2 A**, or **3 A** (the fuse set has no 2 A; still safe for this wire) | the car's **15 A** | 0 V key off, ~12 V key on |
+
+**Why #5 is always-on:** it's labelled USB, but the car's USB ports work without it, so it's a spare
+always-on circuit. **#13 (room lamp) is no longer used.** The add-a-fuse in #5 only passes power
+with a fuse in its **lower** position, and it can't be turned around (something blocks it), so a
+**7.5 A** sits there: no more than the slot's own rating.
 
 **Leave alone:** engine #3, #4, #9 · meter #15 · door locks #12 · #6, #10, #16, #18 (most likely
 ignition feeds for the car's computers) · the big green 30 A fuses · the **yellow holder** · the
 relays · the **large bolt at the bottom** of the box (likely the main +12 V feed: never use it as
 ground, never touch it with a tool or probe).
 
-**Fuse type:** mini family, 11 mm wide. Pull the 15 A from #13 and measure its height with the
+**Fuse type:** mini family, 11 mm wide. Pull the 15 A from #2 and measure its height with the
 blades: about **16 mm** = mini, about **9 mm** = low-profile mini. Use the **"Mini"** add-a-fuse
 either way (low-profile add-a-fuses are often loose); it must push in **fully and feel snug**.
 Your fuse set (sold as "micro", 11 × 8.8 mm) is actually low-profile mini: it fits the Mini
@@ -655,22 +659,22 @@ add-a-fuse's two positions. Don't buy "Micro" (Micro2, 9 mm) or "Standard" add-a
 ```
         ┌──────────────┐
         │  [ our fuse ]│  ← upper position: OUR fuse → feeds the wire lead
-        │  [ car fuse ]│  ← lower position: the car's original fuse (or empty in #5)
+        │  [ car fuse ]│  ← lower position: the car's 15 A in #2, a 7.5 A in #5
         └──┬────────┬──┘
            ║        ║      ← two blades: plug into the slot like a normal fuse
                     └─────── wire lead → our 12 V wire
 ```
 
 1. **Key out.** Pull the slot's fuse with the fuse puller (usually clipped in the box or lid).
-2. **Slot #13:** the car's **15 A** into the add-a-fuse's **lower** position. **Slot #5:** lower
-   position **empty**. Upper positions stay empty for now: our fuses go in last.
+2. **Slot #2:** the car's **15 A** into the add-a-fuse's **lower** position. **Slot #5:** a **7.5 A**
+   into the lower position. Upper positions stay empty for now: our fuses go in last.
 3. Push the add-a-fuse **fully** into the slot, lead pointing out where the lid won't pinch it.
-   In #5, its input blade goes in the contact that had 12 V in check 8.
 4. **Orientation ([check 9](#permanent-install-checks-stage-1-later)):** with our fuse in
    temporarily and the lead's end insulated:
-   - #13: lead ~12 V; pull the car's 15 A out of the add-a-fuse: lead **still ~12 V**. 0 V → turn
-     the add-a-fuse around. Put the 15 A back.
-   - #5: key on → lead ~12 V, key off → 0 V. 0 V with the key on → turn it around.
+   - #5 (always-on): lead ~12 V with the key off **and** on. (It only works with the 7.5 A in the
+     lower position; that's expected here, as it can't be turned around.)
+   - #2 (ACC): key on → lead ~12 V, key off → 0 V. Pull the car's 15 A out of the add-a-fuse: lead
+     **still ~12 V** with the key on. 0 V → turn the add-a-fuse around. Put the 15 A back.
    Take our fuses out again.
 5. **Join each lead to its wire** with a butt connector, then a firm **tug test**. The add-a-fuse's
    blue butt connector is for 16–14 AWG: fold the stripped 18 AWG end double before crimping, or
@@ -679,14 +683,14 @@ add-a-fuse's two positions. Don't buy "Micro" (Micro2, 9 mm) or "Standard" add-a
    the pedals, the steering column and the airbag wiring (**yellow connectors / conduit**; the thin yellow CAN-H wire is the only yellow you touch).
 7. **Split with Wago 3-way connectors:**
    ```
-   #13 (5 A) ─ lead ═ 18 AWG red ── Wago ─┬─> relay DC 6–30 V (+)
+   #5 (5 A) ─ lead ═ 18 AWG red ─── Wago ─┬─> relay DC 6–30 V (+)
                                           └─> relay COM
-   #5 (2–3 A) ─ lead ═ red ──────── Wago ─┬─> relay Trigger (+)
-                                          └─> opto IN1
+   #2 (2–3 A) ─ lead ═ red ──────── Wago ─┬─> relay Trigger (+)
+                                          └─> opto IN4
    ```
    At screw terminals: strip ~7 mm, twist or crimp a ferrule, tighten, tug test.
-8. **Fuses in last:** everything connected and insulated → our **5 A** into #13's upper position,
-   our **2 A / 3 A** into #5's. The add-a-fuse may make the inner lid sit proud: route the leads out
+8. **Fuses in last:** everything connected and insulated → our **5 A** into #5's upper position,
+   our **2 A / 3 A** into #2's. The add-a-fuse may make the inner lid sit proud: route the leads out
    through an existing gap, don't force the lid onto them.
 
 **Ground: a chassis bolt near the converter**
@@ -744,19 +748,19 @@ the board (**HCW-M421**); bench test: [multimeter page, relay tab](docs/multimet
 
 | Delay relay terminal | Connects to |
 |---|---|
-| **6-30V** | Always-on 12 V (add-a-fuse #1) |
+| **6-30V** | Always-on 12 V (add-a-fuse in slot #5) |
 | **GND** | Chassis ground |
-| **Trigger** (3–24 V) | ACC 12 V (add-a-fuse #2) |
+| **Trigger** (3–24 V) | ACC 12 V (add-a-fuse in slot #2) |
 | **GND_T** | Chassis ground |
 | **Com** | Always-on 12 V (same feed) |
 | **NO** | XY-3606T VIN+ |
 | NC | Not used |
 
 ```
-Always-on slot ─ add-a-fuse #1 ─┬─> relay DC+ 
-                                └─> relay COM ── relay NO ──> XY-3606T VIN+
-ACC slot ─ add-a-fuse #2 ───────┬─> relay trigger (+)
-                                └─> optocoupler IN1 ──> OUT1 ──> Pi pin 5 (GPIO3), GND ──> pin 9
+Slot #5 (always-on) ─ add-a-fuse ─┬─> relay DC+ 
+                                   └─> relay COM ── relay NO ──> XY-3606T VIN+
+Slot #2 (ACC) ─ add-a-fuse ───────┬─> relay trigger (+)
+                                   └─> optocoupler IN4 ──> V4 ──> Pi pin 5 (GPIO3), G ──> pin 9
 Chassis ground ──> relay GND, GND_T, optocoupler G, XY-3606T VIN−
 ```
 
@@ -882,7 +886,7 @@ meter's probes on the needles. Black probe on the **chassis bolt** you'll use fo
 Same meter and same two rules. Do these in order while building the permanent install; each one
 must pass before the next part gets connected.
 
-**8. Find the two fuse slots** (in your box: #13 always-on, #5 or #2 ACC: [fuse map](#your-fuse-box-2025-xpander-interior-driver-side)), on **DC voltage (20 V)**:
+**8. Find the two fuse slots** (in your box: #5 always-on, #2 ACC: [fuse map](#your-fuse-box-2025-xpander-interior-driver-side)), on **DC voltage (20 V)**:
 - **Black probe** on bare metal (the ground bolt you'll use), **red probe** on the two tiny metal
   test points on top of a fuse (each blade fuse has them, one per side).
 - **ACC slot** (e.g. 12 V socket, radio): ✅ **0 V** with the key **off**, **about 12 V** with the key

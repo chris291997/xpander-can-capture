@@ -69,14 +69,14 @@ const T = {
     h:'<p>Everything that touches the car’s <b>12 V</b> sits in here: the converter, the delay relay, the optocoupler and the three Wago connectors. Only safe things leave the box: <b>5 V USB cables</b> and the <b>3.3 V shutdown signal</b> pair to the Pi.</p><p>Holes H1–H5 in the walls each have a rubber grommet.</p>',
     warn:'Keep it out of the upper dash: the passenger airbag is up there. Behind or below the glovebox is fine.' },
   fb:{ k:'Outside · car fuse box', t:'Interior fuse box with two add-a-fuses',
-    facts:[['Slot #13', 'room lamp, always-on: our 5 A fuse'], ['Slot #5', 'empty USB slot, ACC: our 2 A or 3 A fuse (#2 as backup)']],
+    facts:[['Slot #5', 'USB, empty from the factory, always-on: our 5 A fuse (7.5 A in the lower position)'], ['Slot #2', 'accessory socket, ACC: our 2 A or 3 A fuse (car’s 15 A in the lower position)']],
     h:'<p>The only place the system takes power from. Each add-a-fuse feeds one wire that runs under the dash into the power box: always-on into <b>H1</b>, ACC into <b>H2</b>.</p>' },
   gnd:{ k:'Outside · car body', t:'Chassis ground bolt', h:'<p>A bare-metal body bolt near the box, with one ring terminal on the black wire from <b>H3</b>. Every ground in the box meets in Wago C first, so only <b>one</b> wire goes to the bolt.</p>', warn:'Never the big bolt in the fuse box: that one is likely +12 V.' },
   wa:{ k:'Inside · Wago 221-413 (3-way)', t:'Wago A: splits the always-on 12 V',
-    facts:[['In', 'always-on 12 V from H1 (slot #13)'], ['Out', 'relay COM and relay DC 6–30 V (+)'], ['Size', 'about 20 × 19 × 8 mm']],
+    facts:[['In', 'always-on 12 V from H1 (slot #5)'], ['Out', 'relay COM and relay DC 6–30 V (+)'], ['Size', 'about 20 × 19 × 8 mm']],
     h:'<p>One wire in, two out. Strip 11 mm, push the wire fully in, close the lever, then tug test.</p>' },
   wb:{ k:'Inside · Wago 221-413 (3-way)', t:'Wago B: splits the ACC (key-on) signal',
-    facts:[['In', 'ACC 12 V from H2 (slot #5)'], ['Out', 'relay Trigger (+) and opto IN1 (+)']],
+    facts:[['In', 'ACC 12 V from H2 (slot #2)'], ['Out', 'relay Trigger (+) and opto IN4 (+)']],
     h:'<p>Carries only a few milliamps: it tells the relay and the optocoupler that the key is on.</p>' },
   wc:{ k:'Inside · Wago 221-415 (5-way)', t:'Wago C: all grounds meet here',
     facts:[['In', 'converter IN−, relay GND, relay GND_T, opto G'], ['Out', 'one 18 AWG black wire through H3 to the chassis bolt'], ['Size', 'about 20 × 30 × 8 mm'], ['Where', 'stuck flat on top of the converter’s aluminium case (it is fully insulated)']],
@@ -110,10 +110,10 @@ const T = {
     h:'<p>Tapped with <b>non-cutting T-taps</b> (Posi-Tap style) or a soldered splice with heat-shrink; the factory wires stay in one piece. No power is taken from them, and the OBD port isn’t used at all (it’s a silent diagnosis-only line behind a gateway).</p>',
     warn:'Never scotch-lock / insulation-displacement taps: they cut strands.' },
   // wires
-  aon:{ k:'Wire · 12 V in (H1)', t:'Always-on 12 V: slot #13 → Wago A', facts:[['Cable', '18 AWG red'], ['Fuse', 'our 5 A in the add-a-fuse']], h:'<p>The power feed. It reaches the converter only through the relay.</p>' },
+  aon:{ k:'Wire · 12 V in (H1)', t:'Always-on 12 V: slot #5 → Wago A', facts:[['Cable', '18 AWG red'], ['Fuse', 'our 5 A in the add-a-fuse']], h:'<p>The power feed. It reaches the converter only through the relay.</p>' },
   aon2:{ k:'Wire · inside', t:'Wago A → relay COM', h:'<p>The 12 V that the relay switches through to the converter.</p>' },
   aon3:{ k:'Wire · inside', t:'Wago A → relay DC 6–30 V (+)', h:'<p>Powers the relay’s own timer board.</p>' },
-  acc:{ k:'Wire · 12 V signal in (H2)', t:'ACC: slot #5 → Wago B', facts:[['Cable', 'thin red'], ['Fuse', 'our 2 A or 3 A']], h:'<p>12 V only while the key is on. A signal, not power.</p>' },
+  acc:{ k:'Wire · 12 V signal in (H2)', t:'ACC: slot #2 → Wago B', facts:[['Cable', 'thin red'], ['Fuse', 'our 2 A or 3 A']], h:'<p>12 V only while the key is on. A signal, not power.</p>' },
   acc2:{ k:'Wire · inside', t:'Wago B → relay Trigger (+)', h:'<p>Keeps the relay on; when it drops, the 90 s countdown starts.</p>' },
   acc3:{ k:'Wire · inside', t:'Wago B → opto IN1 (+)', h:'<p>Lights the optocoupler’s LED while the key is on.</p>' },
   sw:{ k:'Wire · inside', t:'Relay NO → converter IN+ (switched 12 V)', facts:[['Cable', '18 AWG red']], h:'<p>Live only while the relay is on.</p>' },
@@ -154,9 +154,9 @@ const D = {
       } },
     { id:'fb', x:40, y:120, w:250, h:300, title:'Fuse box', sub:'outside · driver side',
       draw(g, p) {
-        el('text', { x:p.x + 14, y:p.y + 70, 'font-size':12, 'font-weight':800, fill:'#111' }, g, 'Slot #13 · room lamp · always-on');
+        el('text', { x:p.x + 14, y:p.y + 70, 'font-size':12, 'font-weight':800, fill:'#111' }, g, 'Slot #5 · USB (empty) · always-on');
         fuseSym(g, p.x + 60, 205, '5 A');
-        el('text', { x:p.x + 14, y:p.y + 190, 'font-size':12, 'font-weight':800, fill:'#111' }, g, 'Slot #5 · empty USB slot · ACC');
+        el('text', { x:p.x + 14, y:p.y + 190, 'font-size':12, 'font-weight':800, fill:'#111' }, g, 'Slot #2 · accessory socket · ACC');
         fuseSym(g, p.x + 60, 335, '2 A');
         el('text', { x:p.x + 96, y:340, 'font-size':11, fill:'#666' }, g, 'or 3 A');
       },
@@ -318,7 +318,7 @@ const CLOSE = [
   'A zip tie on each wire just inside its hole (strain relief).',
   '4–6 small vent holes (about 4 mm) in the side walls, not in the lid.',
   'Nothing touches the corner screw posts; the lid closes without pressing on a part or wire.',
-  'Label the lid: “12 V · fuses #13 (5 A) and #5”.',
+  'Label the lid: “12 V · fuses #5 (5 A) and #2 (2–3 A)”.',
   'Mount it behind or below the glovebox with VHB tape or zip ties: not in the upper dash (passenger airbag), not where the glovebox moves.',
 ];
 const row = r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`;

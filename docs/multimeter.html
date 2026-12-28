@@ -684,9 +684,9 @@ const TABS = [
     <p>Your board is the <b>HCW-M421</b>. The names are printed on the <b>back</b>:</p>
     <table>
       <tr><th>Terminal</th><th>Job</th><th>In the car</th></tr>
-      <tr><td><b>6-30V</b></td><td>Powers the board itself</td><td>Always-on 12 V (slot #13)</td></tr>
+      <tr><td><b>6-30V</b></td><td>Powers the board itself</td><td>Always-on 12 V (slot #5)</td></tr>
       <tr><td><b>GND</b></td><td>Power ground</td><td>Chassis ground</td></tr>
-      <tr><td><b>Trigger</b></td><td>"Key on" signal (3–24 V)</td><td>ACC 12 V (slot #5)</td></tr>
+      <tr><td><b>Trigger</b></td><td>"Key on" signal (3–24 V)</td><td>ACC 12 V (slot #2)</td></tr>
       <tr><td><b>GND_T</b></td><td>Trigger ground</td><td>Chassis ground</td></tr>
       <tr><td><b>Com</b></td><td>Switch input</td><td>Always-on 12 V (same feed as 6-30V)</td></tr>
       <tr><td><b>NO</b></td><td>Switch output: joined to Com while it's on</td><td>Converter IN+</td></tr>
@@ -944,11 +944,11 @@ const TABS = [
       <li>Black probe on the <b>chassis bolt</b>; red probe on the <b>CANH</b> screw, then on the <b>CANL</b> screw.</li>
     </ul>
     <p><span class="ok">✅ The same as checks 4 and 5</span>: CANH about 2.7–2.8 V, CANL about 2.2–2.3 V. Then the needles make contact and the leads aren't swapped.</p>` },
-  { t:'Check 8: find the two fuse slots', dial:'20V', mode:'DC', lcd:{v:'12.52', u:'V', f:'DC'}, expect:'#13: 12 V always · #5: 12 V key on only',
+  { t:'Check 8: find the two fuse slots', dial:'20V', mode:'DC', lcd:{v:'12.52', u:'V', f:'DC'}, expect:'#5: 12 V always · #2: 12 V key on only',
     scene:{k:'two', a:'fuse test point', a2:'(tiny metal spot on top)', b:'bare metal ground', b2:'(the bolt you’ll use)'}, html:`
     <ul>
-      <li><b>Slot #13</b> (always-on): <span class="ok">about 12 V</span> key off <b>and</b> on.</li>
-      <li><b>Slot #5</b> (ACC; #2 as backup): <span class="ok">0 V key off, about 12 V key on.</span> Measure both contacts of the empty #5.</li>
+      <li><b>Slot #5</b> (always-on): <span class="ok">about 12 V</span> key off <b>and</b> on (you measured 12.4 V).</li>
+      <li><b>Slot #2</b> (ACC): <span class="ok">0 V key off, about 12 V key on.</span></li>
       <li>Leave airbag / SRS, ABS and engine fuses alone.</li>
     </ul>` },
   { t:'Check 9: add-a-fuse the right way round', dial:'20V', mode:'DC', lcd:{v:'12.50', u:'V', f:'DC'}, expect:'still 12 V with the original fuse out',

@@ -215,6 +215,49 @@ function probe(tx, ty, fx, fy, col) {
 const RED = '#d62828', BLK = '#111';
 const txt = (x, y, t, cls='pt', anchor='middle') => `<text x="${x}" y="${y}" class="${cls}" text-anchor="${anchor}">${t}</text>`;
 const SCENES = {
+  // HY-M154 optocoupler, drawn the way it sits in your photo: inputs on the right, outputs on the left,
+  // channel 4 at the top ... channel 1 at the bottom. Channel 2 (3rd row) is the one we use.
+  opto: (o = {}) => {
+    const X0 = 120, X1 = 340, rows = [42, 84, 126, 168], ch = [4, 3, 2, 1];
+    const pts = {};
+    let s = `<rect x="${X0}" y="16" width="${X1-X0}" height="178" rx="8" fill="#2f9e44" stroke="#1b4d30" stroke-width="2"/>`;
+    rows.forEach((y, i) => {
+      const on = ch[i] === 2, op = on ? 1 : .35;
+      // output terminal (left) and input terminal (right), two screws each
+      s += `<g opacity="${op}"><rect x="${X0+6}" y="${y-19}" width="34" height="38" rx="3" fill="#37b24d" stroke="#1b4d30"/>
+        <rect x="${X1-40}" y="${y-19}" width="34" height="38" rx="3" fill="#37b24d" stroke="#1b4d30"/>`;
+      [[X0+23, y-9], [X0+23, y+9], [X1-23, y-9], [X1-23, y+9]].forEach(([cx, cy]) =>
+        s += `<circle cx="${cx}" cy="${cy}" r="7" fill="#dee2e6" stroke="#868e96"/><line x1="${cx-5}" y1="${cy}" x2="${cx+5}" y2="${cy}" stroke="#495057" stroke-width="2"/>`);
+      s += `<rect x="${X0+52}" y="${y-14}" width="22" height="12" rx="2" fill="#212529"/>
+        <rect x="${X0+95}" y="${y-8}" width="34" height="18" rx="2" fill="#212529"/>
+        <circle cx="${X1-70}" cy="${y-9}" r="4" fill="${on && o.led ? '#ff6b6b' : '#adb5bd'}" ${on && o.led ? 'stroke="#ffd43b" stroke-width="2"' : ''}/></g>`;
+      s += txt(X1+14, y-5, 'G', 'pts', 'start') + txt(X1+14, y+13, 'IN' + ch[i], on ? 'pt' : 'pts', 'start');
+      s += txt(X0-12, y-5, 'G', 'pts', 'end') + txt(X0-12, y+13, 'V' + ch[i], on ? 'pt' : 'pts', 'end');
+      if (on) Object.assign(pts, { g: [X0+23, y-9], v: [X0+23, y+9], ing: [X1-23, y-9], in: [X1-23, y+9] });
+    });
+    s += txt(X0 + 63, 12, 'jumpers: leave as they are', 'pts');
+    s += txt(230, 208, o.title || 'channel 2 = 3rd row. Your board’s tiny print decides which screw is V2 and which is G', 'pts');
+    // upper screw (G) gets a probe from above, lower screw (V2 / IN2) from below, so they never cross
+    const go = (k, col) => { const [x, y] = pts[k], up = k === 'g' || k === 'ing'; s += probe(x, y, x < 230 ? x - 70 : x + 70, up ? 8 : 204, col); };
+    if (o.red) go(o.red, RED);
+    if (o.black) go(o.black, BLK);
+    return s;
+  },
+  // Pi 4 GPIO header seen from above, USB ports to the right: inner row (odd pins) at the bottom.
+  pihdr: (o = {}) => {
+    const x0 = 100, dx = 34, yT = 82, yB = 116;
+    let s = `<rect x="${x0-22}" y="${yT-22}" width="${dx*8+30}" height="${yB-yT+44}" rx="6" fill="#212529"/>`;
+    for (let i = 0; i < 8; i++) {
+      const odd = 2*i + 1, even = 2*i + 2, x = x0 + i*dx;
+      const col = n => n === 5 ? '#fcc419' : n === 9 ? '#ced4da' : '#868e96';
+      s += `<rect x="${x-8}" y="${yB-8}" width="16" height="16" fill="${col(odd)}"/><rect x="${x-8}" y="${yT-8}" width="16" height="16" fill="${col(even)}"/>`;
+      s += txt(x, yB + 32, odd, odd === 5 || odd === 9 ? 'pt' : 'pts') + txt(x, yT - 28, even, 'pts');
+    }
+    s += txt(x0 + dx*8 + 30, 108, 'USB →', 'pts', 'start') + txt(x0 - 30, yB + 5, 'pin 1', 'pts', 'end');
+    s += txt(230, 26, 'yellow = pin 5 (wire from V2)  ·  grey = pin 9 (wire from G)', 'pt');
+    if (o.probes) s += probe(x0 + 2*dx, yB, x0 + 2*dx - 70, 196, RED) + probe(x0 + 4*dx, yB, x0 + 4*dx + 80, 196, BLK);
+    return s + txt(230, 208, o.title || '', 'pts');
+  },
   none: () => txt(230, 110, 'No probes in this step', 'pts'),
   tips: (o) => (o.touch
       ? probe(228, 120, 80, 30, RED) + probe(232, 120, 380, 30, BLK) + txt(230, 160, 'tips touching → beep', 'pt')
@@ -791,7 +834,61 @@ const TABS = [
     <p>Send me the readings (TX↔leg 1, RX↔leg 4, CANH↔CANL after removing the "121") and the wire check, or a photo of the back.</p>
     <p>Next: <b>flash the ESP32</b> from the PC (README, Setup 1), then the 3 jumper wires: module 3.3V → ESP32 3V3, GND → GND, RX → G4. G21 stays empty.</p>` },
  ]},
- { id:'checks', name:'6. Project checks 1–13', steps:[
+ { id:'opto', name:'6. Test the optocoupler', steps:[
+  { t:'Meet the board (HY-M154)', dial:'off', leads:false, scene:{k:'opto'}, cap:'Drawn the way it sits in your photo', html:`
+    <ul>
+      <li><b>4 identical channels</b>, one per row. In your photo the <b>bottom</b> row is channel <b>1</b>, so your wires sit on <b>channel 2</b> (3rd row).</li>
+      <li><b>Right side = input</b> (car side): <b>IN2</b> gets the ignition (ACC) 12 V, its <b>G</b> goes to chassis ground. The little <b>LED</b> next to it lights with the key on.</li>
+      <li><b>Left side = output</b> (Pi side): <b>V2</b> is the switch output → <b>Pi pin 5</b>. Its <b>G</b> → <b>Pi pin 9</b>.
+        The tiny print beside the left screws says which is which: <b>go by the print</b>, not by the drawing.</li>
+      <li><b>How it works:</b> key on → LED lit → V2 is connected to G inside the board → pin 5 is pulled down to 0 V. Key off → the switch opens → the Pi's own pull-up makes pin 5 3.3 V.</li>
+      <li><b>The jumpers</b> join the input and output grounds. Both are car ground anyway: <b>leave them</b>.</li>
+      <li><b>Important:</b> the output makes no voltage by itself. On its own, V2 to G reads <b>0 V</b> whether the LED is on or off. It only shows 3.3 V when the Pi is connected and on.</li>
+    </ul>` },
+  { t:'Input: is the key signal arriving?', dial:'20V', mode:'DC', lcd:{v:'12.30', u:'V', f:'DC'}, expect:'key ON ≈ 12 V and LED lit · key OFF 0 V and LED off',
+    scene:{k:'opto', led:true, red:'in', black:'ing', title:'red on IN2, black on the G next to it (right side, 3rd row)'}, html:`
+    <ol><li>Car <b>ON</b> (engine off is fine). Red on <b>IN2</b>, black on the <b>G</b> next to it.</li><li>Then car <b>OFF</b> and read again.</li></ol>
+    <table><tr><th>Key</th><th>Reading</th><th>LED</th></tr>
+      <tr><td>ON</td><td class="ok">about 12 V</td><td class="ok">lit</td></tr>
+      <tr><td>OFF</td><td class="ok">0 V</td><td class="ok">off</td></tr></table>
+    <p><span class="bad">12 V with the key OFF:</span> the ACC wire is on an always-on fuse (like slot #5). <span class="bad">0 V with the key ON:</span> the ACC tap has no power.</p>` },
+  { t:'Output at the Pi (the real test)', dial:'20V', mode:'DC', lcd:{v:'0.06', u:'V', f:'DC'}, expect:'key ON ≈ 0.1 V · key OFF ≈ 3.3 V',
+    scene:{k:'pihdr', probes:true, title:'Pi powered and connected to the board. Red on pin 5, black on pin 9'}, html:`
+    <ol>
+      <li>The Pi is <b>on</b> and wired to the board. Hold it with the <b>USB ports on the right</b>: the bottom (inner) row has the odd pins, <b>pin 1 at the left</b>.</li>
+      <li>Red on <b>pin 5</b> (3rd pin, inner row), black on <b>pin 9</b> (5th pin, inner row).</li>
+    </ol>
+    <table><tr><th>Key</th><th>Meter</th><th><code>pinctrl get 3</code></th></tr>
+      <tr><td>ON</td><td class="ok">about 0.1 V</td><td class="ok"><code>| lo</code></td></tr>
+      <tr><td>OFF</td><td class="ok">about 3.3 V</td><td class="ok"><code>| hi</code></td></tr></table>
+    <p class="ok">Both right: the optocoupler works. Install the shutdown service (README, "Clean shutdown").</p>
+    <p><span class="bad">3.3 V with the key ON</span> (what you measured): go to the next step to find which wire.</p>` },
+  { t:'Which wire? Cross-check A', dial:'20V', mode:'DC', lcd:{v:'3.35', u:'V', f:'DC'}, expect:'3.3 V = the G wire is fine',
+    scene:{k:'two', a:'Pi pin 5', b:'G screw (output side)', a2:'inner row, 3rd pin', b2:'left side, channel 2', note:'key ON, Pi on'}, html:`
+    <p>Red on <b>Pi pin 5</b>, black on the board's output <b>G</b> screw.</p>
+    <table><tr><th>Reading</th><th>Means</th></tr>
+      <tr><td>about 3.3 V</td><td class="ok">G → pin 9 wire is fine (you got 3.35 V)</td></tr>
+      <tr><td>0 V</td><td class="bad">G isn't connected to pin 9: re-seat it, check it's the 5th pin of the inner row</td></tr></table>` },
+  { t:'Which wire? Cross-check B', dial:'20V', mode:'DC', lcd:{v:'0.06', u:'V', f:'DC'}, expect:'should equal the pin 5 reading',
+    scene:{k:'two', a:'V2 screw (output side)', b:'Pi pin 9', a2:'left side, channel 2', b2:'inner row, 5th pin', note:'key ON, Pi on'}, html:`
+    <p>Red on the board's <b>V2</b> screw, black on <b>Pi pin 9</b>.</p>
+    <table><tr><th>Reading</th><th>Means</th></tr>
+      <tr><td>same as pin 5 (≈ 0.1 V with key on)</td><td class="ok">all fine</td></tr>
+      <tr><td><b>≈ 0.06 V while pin 5 shows 3.3 V</b> (your result)</td><td class="bad">the board switches, but <b>V2 isn't joined to pin 5</b>: the wire is on another pin, loose, broken, or swapped with G. Next step.</td></tr></table>` },
+  { t:'Fix: beep the two wires', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'V2 ↔ pin 5 beeps · G ↔ pin 9 beeps',
+    scene:{k:'two', a:'V2 screw', b:'Pi pin 5', a2:'then: G screw', b2:'then: Pi pin 9', note:'car OFF, Pi off'}, html:`
+    <ol>
+      <li><b>Car OFF</b>, so nothing is powered. Dial on the beep position.</li>
+      <li>Probe on the <b>V2 screw</b>, other probe on the metal of <b>pin 5</b>: <span class="ok">must beep</span>.</li>
+      <li>Probe on the output <b>G screw</b>, other probe on <b>pin 9</b>: <span class="ok">must beep</span>.</li>
+    </ol>
+    <table><tr><th>Result</th><th>Fix</th></tr>
+      <tr><td>V2 beeps to <b>pin 9</b> and G to <b>pin 5</b></td><td>Swapped: swap the two wires at the board.</td></tr>
+      <tr><td>V2 beeps to <b>pin 3 or 7</b></td><td>One pin off: move it to pin 5 (3rd pin, inner row).</td></tr>
+      <tr><td>V2 beeps to <b>nothing</b></td><td>Wire not clamped or broken: strip, re-clamp bare metal under the screw, or use a new jumper.</td></tr></table>
+    <p>Then car ON → <code>pinctrl get 3</code> → <span class="ok"><code>| lo</code></span>.</p>` },
+ ]},
+ { id:'checks', name:'7. Project checks 1–13', steps:[
   { t:'Check 1: module labels and the TX wire', dial:'beep', mode:'beep', lcd:{v:'000', f:'•)))'}, expect:'beeps',
     scene:{k:'two', a:'module TX pin', b:'chip leg 1 (dot)', note:'then RX pin ↔ chip leg 4; after soldering: 3.3V ↔ TX'}, html:`
     <ul>

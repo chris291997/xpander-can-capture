@@ -125,6 +125,8 @@ class Recorder:
         self.frames = 0
         self.ids = set()
         self.last_status = ""
+        self.total = 0  # frames since start-up, never reset: the page's live CAN indicator
+        self.last_frame = None  # time.monotonic() of the newest good frame
         self.running = True
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
@@ -188,6 +190,8 @@ class Recorder:
         if not is_frame(parts):
             return  # garbled line (e.g. the boot message at start-up)
         self.frames += 1
+        self.total += 1
+        self.last_frame = time.monotonic()
         self.ids.add(parts[1])
         self._write(f"F {t:.4f} {text}\n")
 

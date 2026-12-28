@@ -83,3 +83,27 @@ class LabelUi(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CanIndicatorTest(unittest.TestCase):
+    """The page's live CAN chip: red when no frames arrive (the 2026-12-28 drive had none)."""
+
+    def _status(self, srv):
+        port = srv.server_address[1]
+        return json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/status").read())["can"]
+
+    def test_no_frames_then_frames(self):
+        import time
+        rec = FakeRec()
+        rec.total, rec.last_frame = 0, None
+        srv = label_ui.make_server(rec, 0)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            self.assertIsNone(self._status(srv)["age"])  # nothing yet → page shows NO CAN DATA
+            time.sleep(1.0)
+            rec.total, rec.last_frame = 1900, time.monotonic()
+            can = self._status(srv)
+            self.assertLess(can["age"], 1)
+            self.assertGreater(can["fps"], 1000)
+        finally:
+            srv.shutdown(); srv.server_close()

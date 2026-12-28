@@ -262,7 +262,7 @@ header{position:sticky;top:0;z-index:2;background:#161b22;border-bottom:1px soli
 #last{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 footer{position:fixed;left:0;right:0;bottom:0;z-index:2;background:#161b22;border-top:1px solid #30363d;padding:6px 12px}
 #st{font-size:12px;color:#8b949e;max-height:3.2em;overflow-y:auto;overflow-wrap:anywhere}body{padding-bottom:64px}
-#temp.ok{background:#0f3d24;color:#7ee787}#temp.warm{background:#4a3500;color:#ffd166}#temp.hot{background:#5c1414;color:#ff8c8c}
+#can{flex:0 0 auto;font-size:15px;font-weight:800;padding:5px 11px;border-radius:999px;background:#21262d;color:#8b949e}#can.ok{background:#0f3d24;color:#7ee787}#can.hot{background:#5c1414;color:#ff8c8c;animation:bl 1s step-start infinite}#temp.ok{background:#0f3d24;color:#7ee787}#temp.warm{background:#4a3500;color:#ffd166}#temp.hot{background:#5c1414;color:#ff8c8c}
 #tnote{font-size:12px;color:#ff8c8c}
 #last{font-weight:700;font-size:15px;color:#7ee787;min-height:20px}
 nav{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:0 8px 8px}
@@ -296,7 +296,7 @@ h2{font-size:19px;margin:8px 0 4px}.how{margin:0 0 12px;font-size:14px;line-heig
 #rec.on{background:#5c1414;color:#ff8c8c}#rec.on::before{content:'\u25cf ';animation:bl 1s steps(1) infinite}
 @keyframes bl{50%{opacity:0}}body.stopped .b{opacity:.45}
 </style></head><body>
-<header><div class=top><div class=trow><span id=temp title="Pi CPU temperature">Pi --</span><span id=rec>...</span><div id=last></div></div><div id=tnote></div></div><nav>{{TABS}}</nav></header>
+<header><div class=top><div class=trow><span id=temp title="Pi CPU temperature">Pi --</span><span id=can title="CAN frames per second from the ESP32">CAN --</span><span id=rec>...</span><div id=last></div></div><div id=tnote></div></div><nav>{{TABS}}</nav></header>
 {{PANES}}
 <footer><div id=st>connecting...</div></footer>
 <script>
@@ -338,7 +338,7 @@ async function mark(l,btn){
 }
 $$('.b').forEach(b=>b.onclick=()=>mark(b.dataset.l,b));
 $$('.go').forEach(g=>g.onclick=()=>{const i=g.previousElementSibling;if(i.value)mark(i.value,g);i.value='';});
-let recording=null;
+let recording=null,canOk=true;
 function setRec(on){if(on===recording)return;recording=on;
   const r=$('#rec');r.className=on?'on':'';r.textContent=on?'REC':'\u25a0 STOPPED';document.body.classList.toggle('stopped',!on);
   const b=$('#recbtn');if(b){b.className=on?'stop':'start';b.textContent=on?'Stop recording':'Start recording';}
@@ -347,6 +347,7 @@ function setRec(on){if(on===recording)return;recording=on;
 $('#rec').onclick=()=>{const t=[...$$('.tab')].find(x=>x.textContent==='Logs');if(t)t.click();};
 const recbtn=$('#recbtn');if(recbtn)recbtn.onclick=async()=>{
   if(recording&&!confirm('Stop the recording? The log is closed and saved.'))return;
+  if(!recording&&!canOk&&!confirm('No CAN data is arriving right now: the log would be empty. Start anyway?'))return;
   recbtn.disabled=true;const r=await (await fetch(recording?'/rec/stop':'/rec/start',{method:'POST'})).json();
   recbtn.disabled=false;if(!r.ok)alert(r.error);recording=null;poll();};
 async function poll(){try{const j=await (await fetch('/status')).json();
@@ -357,7 +358,9 @@ async function poll(){try{const j=await (await fetch('/status')).json();
   const pi=j.pi||{},tc=pi.temp,el=$('#temp'),th=pi.throttled;
   el.textContent=tc==null?'Pi --':('Pi '+tc.toFixed(0)+'\u00b0C');
   el.className=tc==null?'':(tc>=80?'hot':tc>=70?'warm':'ok');
-  $('#tnote').textContent=th&&th.now?'Pi is slowing down from heat or low power right now':
+  const cn=j.can||{},ce=$('#can'),bad=cn.age==null||cn.age>3;canOk=!bad;
+  ce.textContent=bad?'NO CAN DATA':('CAN '+cn.fps+'/s');ce.className=bad?'hot':'ok';
+  $('#tnote').textContent=bad?'No CAN frames from the ESP32: unplug and replug its USB cable, then Ctrl+C and restart capture.py':th&&th.now?'Pi is slowing down from heat or low power right now':
     th&&th.under_voltage?'Low power supply voltage seen: use a stronger 5 V supply':
     th&&th.since_boot?'Pi got too hot earlier (since it started)':(tc>=80?'Too hot: give the Pi air or shade':'');
   }catch(e){$('#st').textContent='Pi not reachable';}}
@@ -405,6 +408,17 @@ def make_server(rec, port, log_dir=None, new_path=None):
             health["v"], health["at"] = pi_health(), time.monotonic()
         return health["v"]
 
+    can = {"at": time.monotonic(), "total": getattr(rec, "total", 0), "fps": 0}
+
+    def can_health():
+        """Live CAN rate, so a session with a stuck ESP32 shows up before it wastes a drive."""
+        now, total = time.monotonic(), getattr(rec, "total", 0)
+        if now - can["at"] >= 0.9:
+            can["fps"] = round((total - can["total"]) / (now - can["at"]))
+            can["at"], can["total"] = now, total
+        last = getattr(rec, "last_frame", None)
+        return {"fps": can["fps"], "age": None if last is None else round(now - last, 1)}
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -418,7 +432,7 @@ def make_server(rec, port, log_dir=None, new_path=None):
             self.end_headers()
             self.wfile.write(data)
 
-        def do_GET(self):
+        def do_GET(self):  # noqa: N802
             if self.path == "/":
                 self._send(200, page_html(), "text/html; charset=utf-8")
             elif self.path == "/logs":
@@ -427,7 +441,7 @@ def make_server(rec, port, log_dir=None, new_path=None):
                 self._send(200, json.dumps({"logs": logs, "current": os.path.basename(cur) if cur else None}))
             elif self.path == "/status":
                 self._send(200, json.dumps({"status": rec.status(), "marks": marks["n"], "counts": counts, "pi": cached_health(),
-                                            "recording": recording()}))
+                                            "recording": recording(), "can": can_health()}))
             else:
                 self._send(404, "{}")
 

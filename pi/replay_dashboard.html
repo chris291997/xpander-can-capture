@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xpander decoder · replay</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --ink:#e6edf3; --dim:#7d8590; --on:#3fb950; --warn:#f0883e;
+          --bad:#f85149; --blue:#58a6ff; --amber:#e3b341; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.35 system-ui, sans-serif; }
+  header { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:12px 18px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:17px; margin:0 12px 0 0; }
+  select, input, button { background:#21262d; color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:6px 10px; font:inherit; }
+  button { cursor:pointer; } button.on { background:#1f6feb; border-color:#1f6feb; }
+  #play { background:#238636; border-color:#238636; font-weight:700; } #stopb { background:#6e2a2a; border-color:#6e2a2a; }
+  #clock { font:700 18px ui-monospace, monospace; margin-left:auto; }
+  #status { color:var(--dim); }
+  main { display:grid; grid-template-columns: 1.15fr 1fr 1fr; gap:14px; padding:14px 18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .card h2 { margin:0 0 10px; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); }
+  .big { font:800 84px/1 ui-monospace, monospace; }
+  .unit { color:var(--dim); font-size:18px; margin-left:6px; }
+  .sub { color:var(--dim); font-size:13px; }
+  .row { display:flex; justify-content:space-between; align-items:baseline; padding:5px 0; border-bottom:1px dashed #21262d; }
+  .row:last-child { border-bottom:0; } .row b { font:700 20px ui-monospace, monospace; }
+  .bar { height:10px; background:#21262d; border-radius:5px; overflow:hidden; margin:4px 0 10px; }
+  .bar i { display:block; height:100%; width:0; background:var(--blue); transition:width .15s; }
+  .gears { display:flex; gap:6px; margin-top:12px; }
+  .gears span { flex:1; text-align:center; font:800 26px ui-monospace, monospace; padding:6px 0; border-radius:8px; color:#3b434d; background:#0d1117; }
+  .gears span.on { color:#0d1117; background:var(--ink); }
+  .lamps { display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; }
+  .lamp { border:1px solid var(--line); border-radius:8px; padding:8px 6px; text-align:center; color:#4d5560; font-weight:700; font-size:13px; }
+  .lamp.on { color:#0d1117; background:var(--on); border-color:var(--on); }
+  .lamp.on.blue { background:var(--blue); border-color:var(--blue); }
+  .lamp.on.amber { background:var(--amber); border-color:var(--amber); }
+  .lamp.on.red { background:var(--bad); border-color:var(--bad); color:#fff; }
+  .lamp.blink.on { animation: bl .7s steps(1) infinite; }
+  @keyframes bl { 50% { background:transparent; color:var(--amber); } }
+  .turns { display:flex; justify-content:space-between; font-size:38px; color:#2d333b; margin-bottom:6px; }
+  .turns .on { color:var(--on); animation: bl2 .7s steps(1) infinite; }
+  @keyframes bl2 { 50% { color:#2d333b; } }
+  svg .door { fill:#21262d; stroke:#484f58; stroke-width:2; transition:fill .15s; }
+  svg .door.open { fill:var(--bad); stroke:var(--bad); }
+  #lockst { font-weight:800; font-size:18px; }
+  #marks { font:13px ui-monospace, monospace; color:var(--amber); max-height:220px; overflow:auto; }
+  #marks div { padding:2px 0; } #marks span { color:var(--dim); margin-right:8px; }
+  .likely { font-size:11px; color:var(--warn); margin-left:6px; }
+  .na { color:#4d5560; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Xpander decoder · replay</h1>
+  <select id="log"></select>
+  <span class="sub">from</span><input id="from" type="number" min="0" step="0.5" value="0" style="width:70px"><span class="sub">min</span>
+  <span id="speeds"></span>
+  <button id="play">▶ Play</button><button id="stopb">■ Stop</button>
+  <span id="status"></span>
+  <span id="clock">0:00</span>
+</header>
+<main>
+  <section class="card">
+    <h2>Driving</h2>
+    <div><span class="big" id="speed">--</span><span class="unit">km/h</span></div>
+    <div class="sub">true speed from CAN · the dash shows ≈ <b id="dash">--</b> km/h</div>
+    <div class="row" style="margin-top:12px"><span>RPM</span><b id="rpm">--</b></div>
+    <div class="bar"><i id="rpmbar"></i></div>
+    <div class="row"><span>Gas pedal</span><b id="pedal">--</b></div>
+    <div class="bar"><i id="pedalbar" style="background:var(--on)"></i></div>
+    <div class="gears" id="gears"></div>
+  </section>
+
+  <section class="card">
+    <h2>Doors &amp; locks</h2>
+    <svg viewBox="0 0 220 300" width="100%" style="max-height:270px">
+      <rect x="55" y="20" width="110" height="260" rx="40" fill="#0d1117" stroke="#484f58" stroke-width="2"/>
+      <rect x="70" y="60" width="80" height="40" rx="8" fill="#161b22"/>
+      <rect x="70" y="210" width="80" height="30" rx="8" fill="#161b22"/>
+      <rect class="door" id="d_driver" x="35" y="100" width="20" height="55" rx="4"/>
+      <rect class="door" id="d_pass" x="165" y="100" width="20" height="55" rx="4"/>
+      <rect class="door" id="d_rl" x="35" y="160" width="20" height="50" rx="4"/>
+      <rect class="door" id="d_rr" x="165" y="160" width="20" height="50" rx="4"/>
+      <rect class="door" id="d_tail" x="75" y="282" width="70" height="12" rx="4"/>
+      <text x="110" y="14" fill="#7d8590" font-size="11" text-anchor="middle">front</text>
+      <text x="22" y="132" fill="#7d8590" font-size="10" text-anchor="middle" transform="rotate(-90 22 132)">driver</text>
+    </svg>
+    <div class="sub">Rear doors and tailgate share one signal: they light together.</div>
+    <div class="row"><span>Locks</span><span id="lockst" class="na">--</span></div>
+    <div class="row"><span>Driver seatbelt</span><b id="belt_d">--</b></div>
+    <div class="row"><span>Passenger seatbelt</span><b id="belt_p">--</b></div>
+  </section>
+
+  <section class="card">
+    <h2>Lights &amp; switches</h2>
+    <div class="turns"><span id="tl">◀</span><span id="tr">▶</span></div>
+    <div class="lamps">
+      <div class="lamp" id="l_lights">Lights</div>
+      <div class="lamp blue" id="l_high_beam">High beam</div>
+      <div class="lamp blue" id="l_flash">Flash</div>
+      <div class="lamp" id="l_fog">Fog</div>
+      <div class="lamp amber blink" id="l_hazard">Hazard</div>
+      <div class="lamp red" id="l_brake">Brake</div>
+      <div class="lamp" id="l_wipers_front">Wipers</div>
+      <div class="lamp" id="l_wiper_rear">Rear wiper</div>
+      <div class="lamp blue" id="l_ac">A/C</div>
+      <div class="lamp amber" id="l_asc_off">ASC off</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Engine</h2>
+    <div class="row"><span>Coolant</span><b id="coolant">--</b></div>
+    <div class="bar"><i id="coolbar" style="background:var(--warn)"></i></div>
+    <div class="row"><span>CVT fluid <span class="likely">likely</span></span><b id="cvt">--</b></div>
+    <div class="bar"><i id="cvtbar" style="background:var(--warn)"></i></div>
+    <div class="row"><span>Fuel flow <span class="likely">likely</span></span><b id="flow">--</b></div>
+    <div class="row"><span>Fuel level (raw) <span class="likely">unconfirmed</span></span><b id="fuellvl">--</b></div>
+  </section>
+
+  <section class="card">
+    <h2>Economy (worked out by the decoder)</h2>
+    <div class="row"><span>Instant</span><b id="kmli">--</b></div>
+    <div class="row"><span>Average since start</span><b id="kmlt">--</b></div>
+    <div class="row"><span>Distance</span><b id="tkm">--</b></div>
+    <div class="row"><span>Fuel used</span><b id="tl_used">--</b></div>
+    <div class="sub" style="margin-top:8px">Instant is blank while coasting: the engine uses no fuel then. "Since start" counts from the beginning of the log, even when you play from later.</div>
+  </section>
+
+  <section class="card">
+    <h2>Your marks (from the capture page)</h2>
+    <div id="marks"><span class="na">none yet</span></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const SPEEDS = [1, 5, 20, 60];
+let speed = 1;
+$('speeds').innerHTML = SPEEDS.map(s => `<button data-s="${s}">${s}×</button>`).join(' ');
+function markSpeed() { document.querySelectorAll('#speeds button').forEach(b => b.classList.toggle('on', +b.dataset.s === speed)); }
+markSpeed();
+document.querySelectorAll('#speeds button').forEach(b => b.onclick = async () => {
+  speed = +b.dataset.s; markSpeed();
+  await fetch('/api/speed', { method:'POST', body: JSON.stringify({ speed }) });
+});
+'PRND2L'.split('').forEach(g => $('gears').insertAdjacentHTML('beforeend', `<span id="g_${g}">${g}</span>`));
+
+fetch('/api/logs').then(r => r.json()).then(list => {
+  $('log').innerHTML = list.map(f => `<option>${f}</option>`).join('');
+});
+$('play').onclick = async () => {
+  const r = await fetch('/api/start', { method:'POST', body: JSON.stringify({ log: $('log').value, speed, from_min: +$('from').value || 0 }) });
+  const j = await r.json(); if (!j.ok) alert(j.error);
+};
+$('stopb').onclick = () => fetch('/api/stop', { method:'POST', body:'{}' });
+
+const num = (v, d = 0) => (v === undefined || v === null) ? '--' : (+v).toFixed(d);
+const onoff = (id, v) => $(id).classList.toggle('on', v === true);
+function clock(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return `${m}:${String(s).padStart(2, '0')}`; }
+
+async function poll() {
+  try {
+    const s = await (await fetch('/api/state')).json();
+    const v = s.values;
+    if (s.running && s.speed !== speed) { speed = s.speed; markSpeed(); }
+    $('clock').textContent = clock(s.t || 0);
+    $('status').textContent = s.running ? `playing ${s.log} at ${s.speed}×` : s.done ? 'end of log' : (s.log ? 'stopped' : 'pick a log and press Play');
+    $('speed').textContent = num(v.speed_kmh);
+    $('dash').textContent = v.speed_kmh == null ? '--' : num(v.speed_kmh * 1.06);
+    $('rpm').textContent = num(v.rpm); $('rpmbar').style.width = Math.min(100, (v.rpm || 0) / 60) + '%';
+    $('pedal').textContent = v.pedal_pct == null ? '--' : num(v.pedal_pct) + ' %'; $('pedalbar').style.width = Math.min(100, v.pedal_pct || 0) + '%';
+    'PRND2L'.split('').forEach(g => $('g_' + g).classList.toggle('on', v.gear === g));
+    $('d_driver').classList.toggle('open', v.door_driver === true);
+    $('d_pass').classList.toggle('open', v.door_passenger === true);
+    const other = v.door_any === true && !v.door_driver && !v.door_passenger;
+    ['d_rl', 'd_rr', 'd_tail'].forEach(id => $(id).classList.toggle('open', other));
+    $('lockst').textContent = v.lock || '--'; $('lockst').className = v.lock ? '' : 'na';
+    $('lockst').style.color = v.lock === 'locked' ? 'var(--on)' : v.lock === 'unlocked' ? 'var(--warn)' : '';
+    $('belt_d').textContent = v.belt_driver_off == null ? '--' : (v.belt_driver_off ? 'UNBUCKLED' : 'buckled');
+    $('belt_p').textContent = v.belt_passenger_off == null ? '--' : (v.belt_passenger_off ? 'UNBUCKLED' : 'buckled');
+    $('belt_d').style.color = v.belt_driver_off ? 'var(--bad)' : ''; $('belt_p').style.color = v.belt_passenger_off ? 'var(--bad)' : '';
+    $('tl').classList.toggle('on', v.turn_left === true || v.hazard === true);
+    $('tr').classList.toggle('on', v.turn_right === true || v.hazard === true);
+    ['lights', 'high_beam', 'flash', 'fog', 'hazard', 'brake', 'wipers_front', 'wiper_rear', 'ac', 'asc_off'].forEach(n => onoff('l_' + n, v[n]));
+    $('coolant').textContent = v.coolant_c == null ? '--' : num(v.coolant_c) + ' °C'; $('coolbar').style.width = Math.max(0, Math.min(100, ((v.coolant_c || 0) - 20) / 1)) + '%';
+    $('cvt').textContent = v.cvt_c == null ? '--' : num(v.cvt_c) + ' °C'; $('cvtbar').style.width = Math.max(0, Math.min(100, ((v.cvt_c || 0) - 20) / 1)) + '%';
+    $('flow').textContent = v.fuel_lph == null ? '--' : num(v.fuel_lph, 1) + ' L/h';
+    $('fuellvl').textContent = num(v.fuel_level_raw);
+    $('kmli').textContent = v.kml_instant == null ? (v.speed_kmh > 5 ? 'coasting' : '--') : num(v.kml_instant, 1) + ' km/L';
+    $('kmlt').textContent = v.kml_trip == null ? '--' : num(v.kml_trip, 1) + ' km/L';
+    $('tkm').textContent = v.trip_km == null ? '--' : num(v.trip_km, 2) + ' km';
+    $('tl_used').textContent = v.trip_l == null ? '--' : num(v.trip_l, 2) + ' L';
+    $('marks').innerHTML = s.marks.length ? s.marks.slice().reverse().map(([t, m]) => `<div><span>${clock(t)}</span>${m}</div>`).join('') : '<span class="na">none yet</span>';
+  } catch (e) { $('status').textContent = 'server not reachable'; }
+  setTimeout(poll, 150);
+}
+poll();
+</script>
+</body>
+</html>

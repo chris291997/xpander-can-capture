@@ -86,7 +86,7 @@ SIGNALS = [
     # cabin
     Signal("belt_driver_off", 0x347, bit(0, 0), label="Driver seatbelt unbuckled"),
     Signal("belt_passenger_off", 0x347, bit(0, 4), label="Passenger seatbelt unbuckled"),
-    Signal("ac", 0x349, bit(0, 1), sure="likely", label="A/C on (may be the compressor running, not the button)"),
+    Signal("ac", 0x349, bit(0, 1), sure="likely", label="A/C on (or the compressor running)"),
 ]
 
 # computed from the decoded signals (not on the bus)

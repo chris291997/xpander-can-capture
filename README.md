@@ -1053,6 +1053,12 @@ python3 replay.py LOG --summary                                        # overvie
 python3 replay.py LOG --realtime                                       # at the recorded speed
 python3 replay.py --list                                               # all signal names
 ```
+**As a dashboard:** `python3 replay_web.py --logs ~/xpander-can-logs`, then open
+http://localhost:8090: pick a log, a speed (1× = as recorded, up to 60×) and a start minute, press Play.
+The page shows the decoded values live; the terminal prints every change the decoder reports, with
+your marks. On the Windows PC, start it inside Ubuntu (`wsl -d Ubuntu`): the default WSL distro there
+is docker-desktop.
+
 A 26-minute drive replays in a few seconds. Signals marked `likely` or `candidate` still need a
 confirming recording (fuel level: the refuel; fuel-flow scale: a drive after resetting the dash's
 average km/L).

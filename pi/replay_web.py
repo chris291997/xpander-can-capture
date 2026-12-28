@@ -22,6 +22,67 @@ import signals
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+# Simulator: how to write each signal back into a CAN frame (the reverse of signals.py).
+# kind: bit (byte, bit) | u8 (byte, scale, offset) | be16 (byte, scale, offset)
+ENCODE = {
+    "door_driver": (0x425, "bit", 1, 1), "door_passenger": (0x425, "bit", 1, 2), "door_rear": (0x425, "bit", 1, 0),
+    "hazard": (0x425, "bit", 6, 0),
+    "turn_left": (0x315, "bit", 2, 3), "turn_right": (0x315, "bit", 2, 4), "brake": (0x315, "bit", 0, 0),
+    "lights": (0x424, "bit", 6, 1), "high_beam": (0x424, "bit", 6, 2), "flash": (0x424, "bit", 6, 0),
+    "fog": (0x424, "bit", 6, 3), "wipers_front": (0x424, "bit", 3, 6), "wiper_rear": (0x424, "bit", 3, 7),
+    "asc_off": (0x200, "bit", 0, 4),
+    "belt_driver_off": (0x347, "bit", 0, 0), "belt_passenger_off": (0x347, "bit", 0, 4),
+    "ac": (0x349, "bit", 0, 1),
+    "speed_kmh": (0x215, "be16", 0, 1 / 128, 0), "rpm": (0x308, "be16", 1, 1, 0),
+    "pedal_pct": (0x210, "u8", 2, 1 / 2.5, 0), "coolant_c": (0x608, "u8", 0, 1, -40),
+    "fuel_lph": (0x608, "be16", 5, 0.01, 0), "cvt_c": (0x418, "u8", 2, 1, -40),
+    "fuel_level_raw": (0x3AC, "u8", 2, 1, 0),
+}
+SIM_START = {"gear": "P", "lock": "unlocked", "speed_kmh": 0, "rpm": 750, "pedal_pct": 0, "coolant_c": 85,
+             "cvt_c": 60, "fuel_lph": 0.8, "fuel_level_raw": 128}
+
+
+class SimCar:
+    """Holds 8 bytes per CAN ID and changes them like the real car would."""
+
+    def __init__(self):
+        self.frames = {i: bytearray(8) for i in {e[0] for e in ENCODE.values()} | {0x418}}
+        self.doors = {"door_driver": False, "door_passenger": False, "door_rear": False}
+        for k, v in SIM_START.items():
+            self.set(k, v)
+
+    def set(self, name, value):
+        if name == "gear":
+            if value not in "PRND2L" or len(value) != 1:
+                raise ValueError("gear must be one of P R N D 2 L")
+            self.frames[0x418][0] = ord(value)
+            return
+        if name == "lock":
+            f = self.frames[0x425]
+            f[2] = (f[2] & ~0x03) | (0x01 if value == "locked" else 0x02)
+            return
+        if name not in ENCODE:
+            raise ValueError(f"unknown signal {name}")
+        can_id, kind, byte, *rest = ENCODE[name]
+        f = self.frames[can_id]
+        if kind == "bit":
+            on = value in (True, 1, "1", "true", "on")
+            if name in self.doors:                      # any door open also sets the shared door bit
+                self.doors[name] = on
+                f[1] = (f[1] & ~0x07) | (0x02 if self.doors["door_driver"] else 0) | \
+                    (0x04 if self.doors["door_passenger"] else 0) | (0x01 if any(self.doors.values()) else 0)
+            else:
+                f[byte] = (f[byte] | (1 << rest[0])) if on else (f[byte] & ~(1 << rest[0]))
+            return
+        scale, offset = rest
+        raw = max(0, round((float(value) - offset) / scale))
+        if kind == "u8":
+            f[byte] = min(255, raw)
+        else:
+            raw = min(0xFFFF, raw)
+            f[byte], f[byte + 1] = raw >> 8, raw & 0xFF
+
+
 class Session:
     """One replay at a time, in a background thread."""
 
@@ -36,6 +97,46 @@ class Session:
     def logs(self):
         files = glob.glob(os.path.join(self.logs_dir, "capture-*.log")) + glob.glob(os.path.join(self.logs_dir, "capture-*.log.gz"))
         return sorted((os.path.basename(f) for f in files), reverse=True)
+
+    def start_sim(self):
+        """Live simulator: the page's clicks change a fake car; frames go through the decoder 10x a second."""
+        self.stop()
+        self.sim = SimCar()
+        self.stop_flag = threading.Event()
+        with self.lock:
+            self.state = {"log": None, "sim": True, "running": True, "done": False, "t": 0, "values": {}, "marks": [], "frames": 0}
+        self.thread = threading.Thread(target=self._run_sim, args=(self.stop_flag,), daemon=True)
+        self.thread.start()
+
+    def sim_set(self, name, value):
+        if not (self.state.get("sim") and self.state.get("running")):
+            raise ValueError("press Simulate first")
+        with self.lock:
+            self.sim.set(name, value)
+            self.state["marks"] = (self.state["marks"] + [[self.state["t"], f"you set {name} = {value}"]])[-12:]
+
+    def _run_sim(self, stop):
+        dec = signals.Decoder()
+        printer = replay.Printer()
+        print("\n▶ simulator: click things on the page; the decoder's answers appear here\n", flush=True)
+        t0 = time.monotonic()
+        while not stop.is_set():
+            t = time.monotonic() - t0
+            with self.lock:
+                frames = {i: bytes(f) for i, f in self.sim.frames.items()}
+            changed = {}
+            for can_id, data in frames.items():
+                changed.update(dec.feed(t, can_id, data))
+            for name, v in changed.items():
+                printer.change(t, name, v)
+            with self.lock:
+                self.state["t"] = round(t, 1)
+                self.state["frames"] += len(frames)
+                self.state["values"].update(changed)
+            stop.wait(0.1)
+        with self.lock:
+            self.state["running"] = False
+        print("\n■ simulator stopped", flush=True)
 
     def start(self, log, speed, start_min):
         self.stop()
@@ -154,6 +255,10 @@ def make_handler(session):
                     session.start(body["log"], body.get("speed", 1), body.get("from_min", 0))
                 elif self.path == "/api/stop":
                     session.stop()
+                elif self.path == "/api/sim/start":
+                    session.start_sim()
+                elif self.path == "/api/sim/set":
+                    session.sim_set(str(body["name"]), body["value"])
                 elif self.path == "/api/speed":
                     session.speed = max(0.1, float(body["speed"]))
                     print(f"  (speed {session.speed:g}x)", flush=True)

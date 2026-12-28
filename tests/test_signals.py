@@ -98,5 +98,39 @@ class ReplayTest(unittest.TestCase):
         self.assertIn("not seen", out.getvalue())
 
 
+
+class SimulatorTest(unittest.TestCase):
+    """Every simulated value must come back out of the decoder unchanged."""
+
+    def decode(self, car):
+        d = signals.Decoder()
+        for can_id, f in car.frames.items():
+            d.feed(0, can_id, bytes(f))
+        return d.values
+
+    def test_round_trip(self):
+        import replay_web
+        car = replay_web.SimCar()
+        for name, kind in [(n, e[1]) for n, e in replay_web.ENCODE.items() if n != "door_rear"]:
+            want = True if kind == "bit" else {"speed_kmh": 72.5, "rpm": 2400, "pedal_pct": 40, "coolant_c": 92,
+                                               "fuel_lph": 6.3, "cvt_c": 75, "fuel_level_raw": 140}[name]
+            car.set(name, want)
+            self.assertEqual(self.decode(car)[name], want, name)
+        for g in "PRND2L":
+            car.set("gear", g)
+            self.assertEqual(self.decode(car)["gear"], g)
+        car.set("lock", "locked")
+        self.assertEqual(self.decode(car)["lock"], "locked")
+
+    def test_rear_door_only_sets_the_shared_bit(self):
+        import replay_web
+        car = replay_web.SimCar()
+        car.set("door_rear", True)
+        v = self.decode(car)
+        self.assertEqual((v["door_any"], v["door_driver"], v["door_passenger"]), (True, False, False))
+        car.set("door_rear", False)
+        self.assertFalse(self.decode(car)["door_any"])
+
+
 if __name__ == "__main__":
     unittest.main()

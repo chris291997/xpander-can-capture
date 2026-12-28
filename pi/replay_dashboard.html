@@ -47,6 +47,13 @@
   #marks div { padding:2px 0; } #marks span { color:var(--dim); margin-right:8px; }
   .likely { font-size:11px; color:var(--warn); margin-left:6px; }
   .na { color:#4d5560; }
+  #simb { background:#8957e5; border-color:#8957e5; font-weight:700; }
+  body.sim [data-sim] { cursor:pointer; }
+  body.sim [data-sim]:hover { outline:2px solid #8957e5; outline-offset:2px; }
+  #simcard { display:none; border-color:#8957e5; } body.sim #simcard { display:block; }
+  .sl { display:grid; grid-template-columns: 120px 1fr 64px; gap:8px; align-items:center; margin:6px 0; }
+  .sl input { padding:0; } .sl b { font:700 15px ui-monospace, monospace; text-align:right; }
+  #simhint { display:none; color:#d2a8ff; } body.sim #simhint { display:inline; }
   @media (max-width: 1100px) { main { grid-template-columns: 1fr 1fr; } }
 </style>
 </head>
@@ -56,8 +63,8 @@
   <select id="log"></select>
   <span class="sub">from</span><input id="from" type="number" min="0" step="0.5" value="0" style="width:70px"><span class="sub">min</span>
   <span id="speeds"></span>
-  <button id="play">▶ Play</button><button id="stopb">■ Stop</button>
-  <span id="status"></span>
+  <button id="play">▶ Play</button><button id="stopb">■ Stop</button><button id="simb">🕹 Simulate</button>
+  <span id="status"></span><span id="simhint">click doors, lights, gears, locks, belts · sliders below</span>
   <span id="clock">0:00</span>
 </header>
 <main>
@@ -78,34 +85,34 @@
       <rect x="55" y="20" width="110" height="260" rx="40" fill="#0d1117" stroke="#484f58" stroke-width="2"/>
       <rect x="70" y="60" width="80" height="40" rx="8" fill="#161b22"/>
       <rect x="70" y="210" width="80" height="30" rx="8" fill="#161b22"/>
-      <rect class="door" id="d_driver" x="35" y="100" width="20" height="55" rx="4"/>
-      <rect class="door" id="d_pass" x="165" y="100" width="20" height="55" rx="4"/>
-      <rect class="door" id="d_rl" x="35" y="160" width="20" height="50" rx="4"/>
-      <rect class="door" id="d_rr" x="165" y="160" width="20" height="50" rx="4"/>
-      <rect class="door" id="d_tail" x="75" y="282" width="70" height="12" rx="4"/>
+      <rect class="door" id="d_driver" data-sim="door_driver" x="35" y="100" width="20" height="55" rx="4"/>
+      <rect class="door" id="d_pass" data-sim="door_passenger" x="165" y="100" width="20" height="55" rx="4"/>
+      <rect class="door" id="d_rl" data-sim="door_rear" x="35" y="160" width="20" height="50" rx="4"/>
+      <rect class="door" id="d_rr" data-sim="door_rear" x="165" y="160" width="20" height="50" rx="4"/>
+      <rect class="door" id="d_tail" data-sim="door_rear" x="75" y="282" width="70" height="12" rx="4"/>
       <text x="110" y="14" fill="#7d8590" font-size="11" text-anchor="middle">front</text>
       <text x="22" y="132" fill="#7d8590" font-size="10" text-anchor="middle" transform="rotate(-90 22 132)">driver</text>
     </svg>
     <div class="sub">Rear doors and tailgate share one signal: they light together.</div>
-    <div class="row"><span>Locks</span><span id="lockst" class="na">--</span></div>
-    <div class="row"><span>Driver seatbelt</span><b id="belt_d">--</b></div>
-    <div class="row"><span>Passenger seatbelt</span><b id="belt_p">--</b></div>
+    <div class="row"><span>Locks</span><span id="lockst" class="na" data-sim="lock">--</span></div>
+    <div class="row"><span>Driver seatbelt</span><b id="belt_d" data-sim="belt_driver_off">--</b></div>
+    <div class="row"><span>Passenger seatbelt</span><b id="belt_p" data-sim="belt_passenger_off">--</b></div>
   </section>
 
   <section class="card">
     <h2>Lights &amp; switches</h2>
-    <div class="turns"><span id="tl">◀</span><span id="tr">▶</span></div>
+    <div class="turns"><span id="tl" data-sim="turn_left">◀</span><span id="tr" data-sim="turn_right">▶</span></div>
     <div class="lamps">
-      <div class="lamp" id="l_lights">Lights</div>
-      <div class="lamp blue" id="l_high_beam">High beam</div>
-      <div class="lamp blue" id="l_flash">Flash</div>
-      <div class="lamp" id="l_fog">Fog</div>
-      <div class="lamp amber blink" id="l_hazard">Hazard</div>
-      <div class="lamp red" id="l_brake">Brake</div>
-      <div class="lamp" id="l_wipers_front">Wipers</div>
-      <div class="lamp" id="l_wiper_rear">Rear wiper</div>
-      <div class="lamp blue" id="l_ac">A/C</div>
-      <div class="lamp amber" id="l_asc_off">ASC off</div>
+      <div class="lamp" id="l_lights" data-sim="lights">Lights</div>
+      <div class="lamp blue" id="l_high_beam" data-sim="high_beam">High beam</div>
+      <div class="lamp blue" id="l_flash" data-sim="flash">Flash</div>
+      <div class="lamp" id="l_fog" data-sim="fog">Fog</div>
+      <div class="lamp amber blink" id="l_hazard" data-sim="hazard">Hazard</div>
+      <div class="lamp red" id="l_brake" data-sim="brake">Brake</div>
+      <div class="lamp" id="l_wipers_front" data-sim="wipers_front">Wipers</div>
+      <div class="lamp" id="l_wiper_rear" data-sim="wiper_rear">Rear wiper</div>
+      <div class="lamp blue" id="l_ac" data-sim="ac">A/C</div>
+      <div class="lamp amber" id="l_asc_off" data-sim="asc_off">ASC off</div>
     </div>
   </section>
 
@@ -128,8 +135,14 @@
     <div class="sub" style="margin-top:8px">Instant is blank while coasting: the engine uses no fuel then. "Since start" counts from the beginning of the log, even when you play from later.</div>
   </section>
 
+  <section class="card" id="simcard">
+    <h2>Simulator · drag to change what the car sends</h2>
+    <div id="sliders"></div>
+    <div class="sub">Every change becomes a real CAN frame fed to the decoder; the terminal shows what it decoded.</div>
+  </section>
+
   <section class="card">
-    <h2>Your marks (from the capture page)</h2>
+    <h2>Marks · your taps while recording, or your simulator clicks</h2>
     <div id="marks"><span class="na">none yet</span></div>
   </section>
 </main>
@@ -144,7 +157,28 @@ document.querySelectorAll('#speeds button').forEach(b => b.onclick = async () =>
   speed = +b.dataset.s; markSpeed();
   await fetch('/api/speed', { method:'POST', body: JSON.stringify({ speed }) });
 });
-'PRND2L'.split('').forEach(g => $('gears').insertAdjacentHTML('beforeend', `<span id="g_${g}">${g}</span>`));
+'PRND2L'.split('').forEach(g => $('gears').insertAdjacentHTML('beforeend', `<span id="g_${g}" data-sim="gear" data-v="${g}">${g}</span>`));
+const SLIDERS = [['speed_kmh', 'Speed km/h', 0, 140, 1], ['rpm', 'RPM', 0, 6000, 50], ['pedal_pct', 'Gas pedal %', 0, 100, 1],
+  ['coolant_c', 'Coolant °C', 40, 120, 1], ['cvt_c', 'CVT °C', 20, 120, 1], ['fuel_lph', 'Fuel flow L/h', 0, 20, 0.1],
+  ['fuel_level_raw', 'Fuel level raw', 0, 255, 1]];
+SLIDERS.forEach(([n, l, lo, hi, st]) => $('sliders').insertAdjacentHTML('beforeend',
+  `<div class="sl"><span>${l}</span><input type="range" id="s_${n}" min="${lo}" max="${hi}" step="${st}"><b id="sv_${n}">--</b></div>`));
+let lastV = {}, simOn = false, rearOpen = false, dragging = null;
+const simSet = (name, value) => fetch('/api/sim/set', { method:'POST', body: JSON.stringify({ name, value }) });
+SLIDERS.forEach(([n]) => {
+  const el = $('s_' + n);
+  el.oninput = () => { dragging = n; $('sv_' + n).textContent = el.value; simSet(n, +el.value); };
+  el.onchange = () => { dragging = null; };
+});
+$('simb').onclick = () => { rearOpen = false; fetch('/api/sim/start', { method:'POST', body:'{}' }); };
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-sim]'); if (!t || !simOn) return;
+  const n = t.dataset.sim, v = lastV;
+  if (n === 'gear') return simSet('gear', t.dataset.v);
+  if (n === 'lock') return simSet('lock', v.lock === 'locked' ? 'unlocked' : 'locked');
+  if (n === 'door_rear') { rearOpen = !rearOpen; return simSet('door_rear', rearOpen); }
+  simSet(n, !(v[n] === true));
+});
 
 fetch('/api/logs').then(r => r.json()).then(list => {
   $('log').replaceChildren(...list.map(f => new Option(f, f)));
@@ -163,9 +197,11 @@ async function poll() {
   try {
     const s = await (await fetch('/api/state')).json();
     const v = s.values;
+    lastV = v; simOn = !!(s.sim && s.running); document.body.classList.toggle('sim', simOn);
+    if (simOn) SLIDERS.forEach(([n]) => { if (dragging !== n && v[n] != null) { $('s_' + n).value = v[n]; $('sv_' + n).textContent = (+v[n]).toFixed(n === 'fuel_lph' ? 1 : 0); } });
     if (s.running && s.speed !== speed) { speed = s.speed; markSpeed(); }
     $('clock').textContent = clock(s.t || 0);
-    $('status').textContent = s.running ? `playing ${s.log} at ${s.speed}×` : s.done ? 'end of log' : (s.log ? 'stopped' : 'pick a log and press Play');
+    $('status').textContent = (s.sim && s.running) ? 'SIMULATOR' : s.running ? `playing ${s.log} at ${s.speed}×` : s.done ? 'end of log' : (s.log ? 'stopped' : 'pick a log and press Play');
     $('speed').textContent = num(v.speed_kmh);
     $('dash').textContent = v.speed_kmh == null ? '--' : num(v.speed_kmh * 1.06);
     $('rpm').textContent = num(v.rpm); $('rpmbar').style.width = Math.min(100, (v.rpm || 0) / 60) + '%';

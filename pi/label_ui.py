@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 TABS = [
     ("To do", "driving", "Still to capture · 2 short sessions",
      "Everything else is already found (coolant too: it reads in degrees). 1) DRIVE (passenger taps): the speed once it has been steady a few seconds, and type the AVG km/L "
-     "when it changes (e.g. kml:12.4). 2) NEXT REFUEL: tap the fuel bar before and after filling up. "
+     "from the dash in the box each time it changes (just the number, e.g. 10.2) and tap Mark. 2) NEXT REFUEL: tap the fuel bar before and after filling up. "
      "Start the engine first, then start capture.py, and check the CAN chip is green before you go.", [
      ] + [(f"{v} km/h", f"speed:{v}") for v in range(0, 101, 10)] + [
          ("Fuel before refuel", "fuel:before"), ("Fuel after refuel", "fuel:after"),
@@ -248,7 +248,7 @@ def page_html():
             return LABEL_TARGET.get(label, TARGET.get(name, 1))
         btns = "".join(f'<button class=b data-l="{label}" data-g="{goal(label)}">{text}<span class=n>0/{goal(label)}</span></button>'
                        for text, label in buttons)
-        own = ('<div class=row><input class=own placeholder="kml:16.2" autocapitalize=off>'
+        own = ('<div class=row><input class=own placeholder="AVG km/L from the dash, e.g. 10.2" inputmode=decimal autocapitalize=off>'
                '<button class=go>Mark</button></div>') if box else ""
         stop = ""
         if name == "Logs":
@@ -348,7 +348,9 @@ async function mark(l,btn){
   if(navigator.vibrate)navigator.vibrate(60);
 }
 $$('.b').forEach(b=>b.onclick=()=>mark(b.dataset.l,b));
-$$('.go').forEach(g=>g.onclick=()=>{const i=g.previousElementSibling;if(i.value)mark(i.value,g);i.value='';});
+$$('.go').forEach(g=>g.onclick=()=>{const i=g.previousElementSibling,v=i.value.trim();
+  if(v)mark(/^\d+([.,]\d+)?$/.test(v)?'kml:'+v.replace(',','.'):v,g);i.value='';});
+$$('.own').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter')i.nextElementSibling.click();});
 let recording=null,canOk=true;
 function setRec(on){if(on===recording)return;recording=on;
   const r=$('#rec');r.className=on?'on':'';r.textContent=on?'REC':'\u25a0 STOPPED';document.body.classList.toggle('stopped',!on);

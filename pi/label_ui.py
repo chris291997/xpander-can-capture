@@ -14,11 +14,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # Tabs: (tab name, "parked" | "driving" | "other", title, how-to, [(button text, label), ...], show_text_box)
 TABS = [
-    ("To do", "driving", "Still to capture · 2 short sessions",
-     "Everything else is already found (coolant too: it reads in degrees). 1) DRIVE (passenger taps): the speed once it has been steady a few seconds, and type the AVG km/L "
-     "from the dash in the box each time it changes (just the number, e.g. 10.2) and tap Mark. 2) NEXT REFUEL: tap the fuel bar before and after filling up. "
-     "Start the engine first, then start capture.py, and check the CAN chip is green before you go.", [
-     ] + [(f"{v} km/h", f"speed:{v}") for v in range(0, 101, 10)] + [
+    ("To do", "driving", "Still to capture · the refuel",
+     "Speed is found. 1) NEXT REFUEL: tap 'Fuel before refuel' just before filling up and 'Fuel after refuel' once the tank is full. "
+     "2) OPTIONAL: reset the dash's AVG km/L, drive, and type the dash's km/L in the box at the end (just the number, e.g. 10.2), then tap Mark. "
+     "Start the engine first, then start capture.py, and check the CAN chip is green.", [
          ("Fuel before refuel", "fuel:before"), ("Fuel after refuel", "fuel:after"),
          ("Fuel 1/4", "fuel:quarter"), ("Fuel 3/4", "fuel:3quarter"),
          ("Fuel full (at F)", "fuel:full"), ("Low-fuel warning", "fuel:warning"),
@@ -108,8 +107,7 @@ TABS = [
 
 # How often to do each tab's actions (shown in a highlighted box on the tab).
 REPEAT = {
-    "To do": "Speed: 3+ different steady speeds. "
-             "km/L: 3-5 values over the drive. Fuel: before and after one refuel",
+    "To do": "Fuel: before and after one refuel. km/L (optional): once, at the end of a drive after resetting the dash average",
     "Lights": "3 times each light: ON, then OFF",
     "Cabin": "3 times each lamp: ON, then OFF",
     "Seatbelt": "3 times each: buckle, then unbuckle. Sit down / get out: 2 times",

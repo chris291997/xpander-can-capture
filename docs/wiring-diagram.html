@@ -56,6 +56,7 @@ Object.assign(DARK, { '#e0ac00':'#f5c542', '#7048e8':'#9775fa' });
 const STAGES = [
   { n:0, name:'Stage 1 · desk test (no GPS, no DHT11)' },
   { n:1, name:'Stage 1 · Pi + CAN reader + GPS / compass + safe shutdown' },
+  { n:4, name:'Stage 1 (ESP-NOW) · key signal by radio, no optocoupler' },
   { n:2, name:'Stage 2 · + DFRobot screen' },
   { n:3, name:'Stage 3 · complete (dashcam)' },
 ];
@@ -112,6 +113,7 @@ const M = {
     { id:'pi', st:S123, x:880, y:420, w:340, h:520, title:'Raspberry Pi 4B', sub:'SD card read-only (overlay file system)', ty:52, fill:'#eef8f0',
       draw(g, p, s) {
         const used = s === 0 ? { 5:COL.sig, 9:COL.lgnd } : { 1:COL.v33, 5:COL.sig, 6:COL.lgnd, 7:COL.sig, 8:COL.gps, 9:COL.lgnd, 10:COL.gps, 14:COL.lgnd, 15:COL.i2c, 16:COL.i2c, 17:COL.v33 };
+        if (s === 4) used[2] = COL.v5;
         piHeader(g, HX, HY, used);
         el('text', { x:HX + 15, y:HY - 32, 'text-anchor':'middle', 'font-size':10.5, fill:'#555' }, g, 'GPIO header, pins 1–20');
       },
@@ -546,6 +548,145 @@ NOTES[0] = [
   'CAN module: jumper off, “121” removed, TX tied to 3.3V. CANH / CANL stay empty: <code>capture.py --check</code> finds the ESP32 and says “no CAN frames”, which is expected at the desk.',
 ];
 
+// ---------- Stage 1 (ESP-NOW) (stage 4) ----------
+// Stage 1 with the optocoupler replaced by two ESP32s: ESP32-A runs from ACC (being powered = key on) and radios
+// "KEY ON" over ESP-NOW; ESP32-B, powered from Pi pin 2, holds pin 5 LOW while it hears A. Nothing else moves:
+// ESP32-B takes the optocoupler's place, ESP32-A and its buck sit in the empty space left of it.
+const COL_RADIO = '#ae3ec9';
+M.parts.forEach(p => { if (p.draw && p.id !== 'pi') { const d = p.draw; p.draw = (g, q, s) => d(g, q, s === 4 ? 1 : s); } });
+for (const id in M.tips) { const o = M.tips[id]; if (typeof o === 'function') M.tips[id] = s => o(s === 4 ? 1 : s); }
+const OPTO_WIRES = ['gop', 'opout', 'opgnd'];
+const isOptoAcc = w => w.id === 'accsig' && w.pts[w.pts.length - 1][1] === 700;
+const addEN = it => { if (it.st && it.st.includes(1)) it.st = it.st.concat(4); };
+M.parts.forEach(p => { if (p.id !== 'op') addEN(p); });
+M.wires.forEach(w => { if (!OPTO_WIRES.includes(w.id) && !isOptoAcc(w)) addEN(w); });
+M.notes.forEach(n => addEN(n));
+M.notes.push(
+  { st:[4], x:pinXY(2)[0] + 16, y:pinXY(2)[1] + 4, text:'2 · 5V', b:1, c:'#111' },
+  { st:[4], x:365, y:770, a:'middle', text:'ESP-NOW radio', b:1, c:COL_RADIO });
+M.parts.push(
+  { id:'enbuck', st:[4], x:60, y:450, w:250, h:170, title:'12 V → 5 V buck', sub:'set to 5.0 V first', ty:44,
+    draw(g, p) { el('text', { x:p.x + 14, y:p.y + 105, 'font-size':11, fill:'#666' }, g, 'Mini-360 / MP1584 (adjustable),');
+                 el('text', { x:p.x + 14, y:p.y + 120, 'font-size':11, fill:'#666' }, g, 'or a fixed 5 V USB buck module');
+                 el('text', { x:p.x + 14, y:p.y + 135, 'font-size':11, fill:'#666' }, g, '+ USB cable into ESP32-A'); },
+    pins:[{ at:[310, 520, 'r', 'IN+', COL.v12] }, { at:[310, 580, 'r', 'IN−', COL.pgnd] },
+          { at:[120, 620, 'b', 'OUT+ 5 V', COL.v5] }, { at:[230, 620, 'b', 'OUT−', COL.pgnd] }] },
+  { id:'ena', st:[4], x:60, y:690, w:250, h:190, title:'ESP32-A · sender', sub:'near the fuse box · runs from ACC', ty:68,
+    draw(g, p) { el('text', { x:p.x + 14, y:p.y + 110, 'font-size':11.5, fill:'#333' }, g, 'Powered = key is ON.');
+                 el('text', { x:p.x + 14, y:p.y + 126, 'font-size':11.5, fill:'#333' }, g, 'Sends "KEY ON" 5× a second.');
+                 el('text', { x:p.x + 14, y:p.y + 142, 'font-size':11, fill:'#666' }, g, 'Key off: no power, silent.'); },
+    pins:[{ at:[120, 690, 't', 'VIN 5V', COL.v5] }, { at:[230, 690, 't', 'GND', COL.pgnd] }, { at:[310, 790, 'r', 'radio', COL_RADIO] }] },
+  { id:'enb', st:[4], x:420, y:630, w:250, h:260, title:'ESP32-B · receiver', sub:'next to the Pi', ty:50,
+    draw(g, p) { el('text', { x:p.x + 14, y:p.y + 180, 'font-size':11.5, fill:'#333' }, g, '5 V from Pi pin 2 (live while halted).');
+                 el('text', { x:p.x + 14, y:p.y + 196, 'font-size':11.5, fill:'#333' }, g, 'Hears A → GPIO27 LOW.');
+                 el('text', { x:p.x + 14, y:p.y + 212, 'font-size':11.5, fill:'#333' }, g, '3 s silence → lets go (input).');
+                 el('text', { x:p.x + 14, y:p.y + 228, 'font-size':11, fill:'#666' }, g, 'Never drives the pin HIGH.'); },
+    pins:[{ at:[670, 650, 'r', 'VIN 5V', COL.v5] }, { at:[670, 702, 'r', 'GPIO27', COL.sig] }, { at:[670, 754, 'r', 'GND', COL.lgnd] },
+          { at:[420, 790, 'l', 'radio', COL_RADIO] }] });
+M.wires.push(
+  { id:'enacc', st:[4], c:COL.v12, dash:'9 6', pts:[[365, 445], [365, 520], [310, 520]], label:[372, 500, 'ACC'] },
+  { id:'engbuck', st:[4], c:COL.pgnd, pts:[[310, 580], [335, 580], [335, 600]], gnd:[[335, 600]] },
+  { id:'en5a', st:[4], c:COL.v5, pts:[[120, 620], [120, 690]] },
+  { id:'enga', st:[4], c:COL.pgnd, pts:[[230, 620], [230, 690]] },
+  { id:'enradio', st:[4], c:COL_RADIO, dash:'6 6', pts:[[310, 790], [420, 790]] },
+  { id:'en5b', st:[4], c:COL.v5, pts:[[670, 650], [700, 650], [700, 598], [pinXY(2)[0], 598], [pinXY(2)[0], pinXY(2)[1] - 10]], label:[800, 590, '5 V ← pin 2'] },
+  { id:'ensig', st:[4], c:COL.sig, pts:[[670, 702], [pinXY(5)[0] - 10, 702]] },
+  { id:'engb', st:[4], c:COL.lgnd, pts:[[670, 754], [pinXY(9)[0] - 10, 754]] });
+
+Object.assign(M.tips, {
+  enbuck: { k:'Part · small power supply (ESP-NOW stage)', t:'12 V → 5 V buck for ESP32-A',
+    facts:[['Input', 'ACC 12 V from the slot #2 Wago, IN− to chassis ground'], ['Output', '5.0 V to ESP32-A VIN and GND'], ['Load', 'about 0.1 A']],
+    h:'<p>ESP32-A needs 5 V, and it must only get it <b>while the key is on</b>, so this small converter runs from ACC, not from the always-on slot.</p><p>An <b>adjustable</b> one (Mini-360, MP1584) must be set to 5.0 V with the meter <b>before</b> ESP32-A is connected: they often come set much higher. A <b>fixed 5 V USB buck module</b> needs no adjusting: plug ESP32-A in with a USB cable.</p>',
+    warn:'Never power ESP32-A from the always-on slot #5: it would run all night and drain the battery.' },
+  ena: { k:'Part · key sender (ESP-NOW stage)', t:'ESP32-A: tells the Pi the key is on, by radio',
+    facts:[['Power', 'from ACC through the buck, so it is only on with the key'], ['Sends', '"KEY ON" over ESP-NOW about 5× a second'], ['Wires', 'only VIN and GND: no signal wire at all']],
+    h:'<p>This board replaces the optocoupler. It needs no sensing input: <b>being powered is the key-on signal</b>. While the key is on it keeps broadcasting a short "KEY ON" message; when the key goes off it simply loses power and falls silent, and the silence is the "key off".</p><p>It sits near the fuse box, so only the 12 V ACC wire has to reach it.</p>' },
+  enb: { k:'Part · key receiver (ESP-NOW stage)', t:'ESP32-B: holds Pi pin 5 LOW while the key is on',
+    facts:[['Power', 'Pi pin 2 (5 V) and pin 9 (GND): live even while the Pi is shut down'], ['Output', 'GPIO27 → Pi pin 5 (GPIO3)'], ['Listens to', 'only ESP32-A’s MAC address']],
+    h:'<p>Takes the optocoupler’s place next to the Pi. While it hears ESP32-A it drives <b>GPIO27 LOW</b>, which pulls Pi pin 5 LOW: “key on”. After <b>3 s</b> without a message it switches GPIO27 to an <b>input</b> (lets go), and the Pi’s own pull-up makes pin 5 HIGH: “key off”. The Pi’s <code>acc-shutdown</code> service then shuts down after 10 s, unchanged.</p><p>Because the 5 V GPIO pins stay live while the Pi is halted, B keeps listening through the relay’s 90 s, and pulling pin 5 LOW when the key comes back <b>wakes the Pi</b>.</p><p>GPIO27 is not a boot “strapping” pin, so it doesn’t glitch while B starts up.</p>',
+    warn:'Never drive GPIO27 HIGH: let go instead. Then an unpowered or rebooting B reads as “key off”, never a stuck “on”. Radio dropout while driving would also read as “key off”: the HUD service must refuse to shut down while the CAN bus is busy.' },
+  enacc: { k:'Wire · ACC 12 V (ESP-NOW stage)', t:'ACC Wago → buck IN+',
+    facts:[['From', 'the slot #2 (ACC) Wago, same feed as the relay Trigger'], ['Carries', 'about 50 mA at 12 V']],
+    h:'<p>The only “signal” wire left: ACC now powers ESP32-A’s little converter instead of lighting the optocoupler’s LED. The same Wago still feeds the relay Trigger.</p>' },
+  engbuck: GROUND_TIP('Buck IN−'),
+  en5a: { k:'Wire · 5 V', t:'Buck OUT+ → ESP32-A VIN', facts:[['Voltage', '5.0 V, set before connecting']], h:'<p>Powers ESP32-A. Use the ESP32’s <b>VIN / 5V</b> pin (its own regulator makes 3.3 V), never the 3V3 pin.</p>' },
+  enga: { k:'Wire · ground', t:'Buck OUT− → ESP32-A GND', h:'<p>The return for ESP32-A’s power. On these small converters OUT− and IN− are the same ground.</p>' },
+  enradio: { k:'Radio link · ESP-NOW', t:'ESP32-A → ESP32-B, no wire',
+    facts:[['What', '“KEY ON” heartbeat, about 5× a second'], ['Range', 'easily across the dash'], ['Security', 'B accepts only A’s MAC address']],
+    h:'<p>ESP-NOW is a direct ESP32-to-ESP32 radio protocol: no Wi-Fi network, no router, a few milliseconds per message. It carries only this tiny heartbeat. If the boards end up far apart, behind metal, move them closer or give A an external-antenna board.</p>' },
+  en5b: { k:'Wire · 5 V', t:'Pi pin 2 (5 V) → ESP32-B VIN',
+    facts:[['Live', 'whenever the relay powers the Pi, running or halted']],
+    h:'<p>The 5 V header pins connect straight to the Pi’s power input, so ESP32-B stays on while the Pi is shut down and can wake it. Don’t use a 3.3 V pin or a USB port: those can switch off when the Pi halts.</p>' },
+  ensig: { k:'Wire · key signal', t:'ESP32-B GPIO27 → Pi pin 5 (GPIO3)',
+    facts:[['Key on', 'LOW (B drives it to ground)'], ['Key off', 'HIGH (B lets go; the Pi’s pull-up)']],
+    h:'<p>Exactly the same signal the optocoupler gave: the <code>acc-shutdown</code> service and the wake-up don’t change.</p>' },
+  engb: { k:'Wire · ground', t:'ESP32-B GND → Pi pin 9 (GND)', h:'<p>Common ground between ESP32-B and the Pi, the same pin the optocoupler used.</p>' },
+});
+
+CONN.push(
+  R([4], 'Key signal (ESP-NOW)', 'Slot #2 <b>ACC</b> Wago', 'Buck <b>IN+</b>', COL.v12, 'thin wire', '9 6'),
+  R([4], 'Key signal (ESP-NOW)', 'Buck <b>IN−</b>', 'chassis ground bolt', COL.pgnd, 'black'),
+  R([4], 'Key signal (ESP-NOW)', 'Buck <b>OUT+ (5.0 V)</b> / <b>OUT−</b>', 'ESP32-A <b>VIN</b> / <b>GND</b>', COL.v5, 'short wires, or USB cable (fixed USB buck)'),
+  R([4], 'Key signal (ESP-NOW)', 'ESP32-A (radio)', 'ESP32-B (radio)', COL_RADIO, 'ESP-NOW, no wire', '6 6'),
+  R([4], 'Key signal (ESP-NOW)', 'Pi <b>pin 2</b> (5 V)', 'ESP32-B <b>VIN</b>', COL.v5, 'Dupont'),
+  R([4], 'Key signal (ESP-NOW)', 'ESP32-B <b>GPIO27</b>', 'Pi <b>pin 5</b> (GPIO3)', COL.sig, 'Dupont'),
+  R([4], 'Key signal (ESP-NOW)', 'ESP32-B <b>GND</b>', 'Pi <b>pin 9</b> (GND)', COL.lgnd, 'Dupont'));
+for (const r of CONN) {
+  if (r.st.includes(4) || !r.st.includes(1)) continue;
+  if (/^Opto /.test(r.from)) continue;
+  if (/opto <b>IN4/.test(r.to)) { CONN.push(R([4], r.grp, r.from, 'Relay <b>trigger (+)</b> and a Wago feeding the ESP32-A buck', r.c, r.cable, r.dash)); continue; }
+  if (/opto <b>G<\/b>/.test(r.from)) { CONN.push(R([4], r.grp, 'Relay <b>GND</b>, <b>GND_T</b>; buck <b>IN−</b>', r.to, r.c, r.cable, r.dash)); continue; }
+  r.st = r.st.concat(4);
+}
+FUSES[4] = [FUSES[1][0],
+  `${fz('2 A')}<b>Slot #2 (accessory socket) ACC add-a-fuse: 2 A</b> (grey), or <b>3 A</b> (violet). Feeds the relay trigger and the ESP32-A buck (together about 0.1 A).`];
+NOTES[4] = [
+  'Key on: relay closes, everything boots; ESP32-A powers up and radios “KEY ON”; ESP32-B holds pin 5 LOW. Key off: A goes silent → B lets go after 3 s → the Pi shuts down 10 s later → the relay cuts power at 90 s.',
+  'Key back on within the 90 s: A talks again, B pulls pin 5 LOW, the halted Pi wakes. Leave <code>POWER_OFF_ON_HALT</code> at its default (off).',
+  'ESP32-B: GPIO27 LOW for key on, <b>input</b> (let go) for key off, never driven HIGH. Accept only A’s MAC address.',
+  'Radio dropout reads as key off: the HUD service must not shut down while the CAN bus is busy. Add that guard before relying on this in the car.',
+  'Buck: set to <b>5.0 V</b> with no load before connecting ESP32-A (or use a fixed 5 V USB buck). Power ESP32-A from ACC only, never from slot #5.',
+  'Pin 2 (5 V) and pin 9 (GND) power ESP32-B; pin 6 stays the GPS ground. The optocoupler and its wires are not used.',
+  'Everything else is the same as Stage 1: GPS, compass, DHT11, CAN reader, relay, converter.'].concat(NOTES[1].filter(t => !/opto|Opto|Shutdown signal/.test(t)));
+
+if (typeof GUIDE !== 'undefined') {
+  const g1 = GUIDE[1], wiring = [], tests = [];
+  const W = (t, o) => Object.assign({ where:'home', t }, o);
+  for (const st of g1.wiring) {
+    if (st.t === 'Set the delay relay') {
+      wiring.push(st,
+        W('Flash ESP32-A and ESP32-B', { p:['ena', 'enb'], h:'A: send “KEY ON” over ESP-NOW about 5× a second. B: accept only A’s MAC address; heard within 3 s → GPIO27 output LOW, otherwise GPIO27 <b>input</b> (never HIGH). Note A’s MAC address for B’s firmware.' }),
+        W('Set the buck to 5.0 V', { p:['enbuck'], h:'12 V on IN+ / IN−, nothing on the output. DC 20 V on OUT+ / OUT−, turn the screw to <b>5.0 V</b>. (Fixed 5 V USB buck: just check it reads about 5 V.)', test:'E1' }),
+        W('Desk test of the radio link', { p:['ena', 'enb', 'pi'], w:['enradio', 'en5b', 'ensig', 'engb'], h:'Pi on the desk. B: VIN → <b>pin 2</b>, GND → <b>pin 9</b>, GPIO27 → <b>pin 5</b>. Power A from a USB phone charger (stands in for ACC).', test:'E2' }));
+      continue;
+    }
+    if (st.t === 'Ground point and ground wires') { wiring.push(Object.assign({}, st, { w:['gcv', 'grl', 'engbuck'], h:st.h.replace('relay, opto and converter', 'relay, converter and the ESP32-A buck') })); continue; }
+    if (st.t === 'Mount the relay, opto board and converter') { wiring.push(Object.assign({}, st, { t:'Mount the relay and converter', p:['rl', 'cv'], h:st.h.replace(', opto <b>G</b>', '') })); continue; }
+    if (st.t === 'Run the 12 V wires to the relay') { wiring.push(Object.assign({}, st, { p:['fb', 'rl'], h:st.h.replace('(opto IN4 comes later)', '(and later the ESP32-A buck)') })); continue; }
+    if (st.t === 'Opto input') {
+      wiring.push(W('ESP32-A and its buck', { where:'car', p:['enbuck', 'ena'], w:['enacc', 'engbuck', 'en5a', 'enga'], h:'Key out. Mount them near the fuse box, in a small plastic box. ACC Wago → buck <b>IN+</b>, buck <b>IN−</b> → chassis ground, buck <b>OUT+ / OUT−</b> → ESP32-A <b>VIN / GND</b>.', test:'E3' }));
+      continue;
+    }
+    if (st.t === 'Opto output → Pi') {
+      wiring.push(W('ESP32-B → Pi', { where:'car', p:['enb', 'pi'], w:['en5b', 'ensig', 'engb'], h:'Pi off. ESP32-B next to the Pi: VIN → <b>pin 2</b> (5 V), GND → <b>pin 9</b>, GPIO27 → <b>pin 5</b>.' }));
+      continue;
+    }
+    wiring.push(st);
+  }
+  for (const t of g1.tests) {
+    if (t.id === 'T9') continue;
+    if (t.id === 'T11') { tests.push({ id:'T11', where:'car', t:'Key signal at the Pi', p:['pi', 'enb'], w:['ensig', 'engb'], h:'Pi on. DC V, black on pin 9, red on pin 5. Key on: <b>below 0.4 V</b>. Key off: <b>~3.3 V</b> after about 3 s. Above 3.4 V: disconnect at once. Or watch <code>pinctrl get 3</code>: <code>lo</code> / <code>hi</code>.' }); continue; }
+    tests.push(t);
+    if (t.id === 'T4') tests.push(
+      { id:'E1', where:'home', t:'Buck output', p:['enbuck'], h:'12 V in, no load: OUT+ to OUT− reads <b>4.9–5.1 V</b>. Above 5.5 V: don’t connect ESP32-A.' },
+      { id:'E2', where:'home', t:'Radio link on the desk', p:['ena', 'enb', 'pi'], w:['enradio', 'ensig'], h:'<code>pinctrl get 3</code> on the Pi: A plugged in → <code>lo</code>. Unplug A → <code>hi</code> after about 3 s. Then <code>sudo halt</code>, wait for the green LED to stop, unplug and replug A: <b>the Pi boots</b>.' });
+    if (t.id === 'T8') tests.push(
+      { id:'E3', where:'car', t:'ESP32-A follows the key', p:['enbuck', 'ena'], w:['enacc', 'en5a'], h:'Key on: buck OUT+ about 5.0 V and ESP32-A’s power LED on. Key off: 0 V, LED off.' });
+  }
+  GUIDE[4] = { intro:'Stage 1 with the key signal sent by radio instead of through the optocoupler. Same order as Stage 1; the optocoupler steps are replaced by the two ESP32s. Each step lists the test that must pass before the next one.',
+    safety:g1.safety, wiring, tests };
+}
+
 let CUR = 1;
 function show(stage) {
   CUR = stage;
@@ -568,7 +709,7 @@ function show(stage) {
 const bar = document.getElementById('bar');
 for (const s of STAGES) { const b = document.createElement('button'); b.dataset.s = s.n; b.textContent = s.name; b.onclick = () => show(s.n); bar.appendChild(b); }
 setupTheme(() => show(CUR));
-{ const h = { '#s0':0, '#s1':1, '#s2':2, '#s3':3 }[location.hash]; show(h === undefined ? 1 : h); }
+{ const h = { '#s0':0, '#s1':1, '#s4':4, '#s2':2, '#s3':3 }[location.hash]; show(h === undefined ? 1 : h); }
 </script>
 </body>
 </html>

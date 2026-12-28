@@ -1,0 +1,102 @@
+"""The CAN decoder (signals.py) and the log replay (replay.py)."""
+import io
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "pi"))
+import replay  # noqa: E402
+import signals  # noqa: E402
+
+
+def frame(*b):
+    return bytes(b) + bytes(8 - len(b))
+
+
+class DecodeTest(unittest.TestCase):
+    def test_speed(self):
+        d = signals.Decoder()
+        self.assertEqual(d.feed(0, 0x215, frame(0x2A, 0x44))["speed_kmh"], 84.53)
+
+    def test_doors_and_lock(self):
+        d = signals.Decoder()
+        ch = d.feed(0, 0x425, frame(0, 0b011, 0x01))
+        self.assertTrue(ch["door_driver"])
+        self.assertTrue(ch["door_any"])
+        self.assertFalse(ch["door_passenger"])
+        self.assertEqual(ch["lock"], "locked")
+        self.assertEqual(d.feed(1, 0x425, frame(0, 0, 0x02))["lock"], "unlocked")
+
+    def test_only_changes_are_returned(self):
+        d = signals.Decoder()
+        d.feed(0, 0x608, frame(129))
+        self.assertNotIn("coolant_c", d.feed(1, 0x608, frame(129)))
+        self.assertEqual(d.values["coolant_c"], 89)
+
+    def test_gear_rpm_cvt(self):
+        d = signals.Decoder()
+        d.feed(0, 0x418, frame(ord("D"), 0, 120))
+        d.feed(0, 0x308, frame(0, 0x02, 0xD0))
+        self.assertEqual((d.values["gear"], d.values["cvt_c"], d.values["rpm"]), ("D", 80, 720))
+
+    def test_short_frames_are_ignored(self):
+        d = signals.Decoder()
+        self.assertEqual(d.feed(0, 0x215, b"\x2A"), {})
+
+    def test_trip_distance_fuel_and_kml(self):
+        d = signals.Decoder()
+        speed, flow = frame(0x19, 0x00), frame(0, 0, 0, 0, 0, 0x01, 0xF4)   # 50 km/h, 5.00 L/h
+        for k in range(36001):                                               # one hour at 10 Hz
+            d.feed(k / 10, 0x215, speed)
+            d.feed(k / 10, 0x608, flow)
+        self.assertAlmostEqual(d.values["trip_km"], 50, delta=0.1)
+        self.assertAlmostEqual(d.values["trip_l"], 5, delta=0.01)
+        self.assertEqual(d.values["kml_trip"], 10.0)
+        self.assertEqual(d.values["kml_instant"], 10.0)
+
+    def test_gaps_dont_count(self):
+        d = signals.Decoder()
+        d.feed(0, 0x215, frame(0x19, 0x00))
+        d.feed(60, 0x215, frame(0x19, 0x00))        # a minute of lost data
+        self.assertEqual(d.trip_km, 0)
+
+    def test_coasting_kml_is_none(self):
+        d = signals.Decoder()
+        d.feed(0, 0x215, frame(0x19, 0x00))
+        d.feed(0, 0x608, frame(0, 0, 0, 0, 0, 0, 5))   # 0.05 L/h: fuel cut
+        self.assertIsNone(d.values["kml_instant"])
+
+    def test_parse_frame_line(self):
+        self.assertEqual(signals.parse_frame_line("F 1.5 9 3AC 8 0000800000000000"), (1.5, 0x3AC, bytes.fromhex("0000800000000000")))
+        self.assertIsNone(signals.parse_frame_line("M 1.5 door:open"))
+        self.assertIsNone(signals.parse_frame_line("F 1.5 9 3AC 8 zz"))
+
+
+class ReplayTest(unittest.TestCase):
+    LOG = ["I 0.0 stats fps=1\n",
+           "F 10.0 1 425 8 0000000000000000\n",
+           "M 11.0 door_fl:open\n",
+           "F 11.2 2 425 8 0003000000000000\n",
+           "F 12.0 3 215 8 0A00000000000000\n",
+           "F 12.1 4 215 8 0A20000000000000\n"]
+
+    def test_prints_changes_and_marks(self):
+        out = io.StringIO()
+        dec, stats = replay.replay(self.LOG, replay.Printer({"door_driver", "speed_kmh"}, out))
+        text = out.getvalue()
+        self.assertIn("── mark: door_fl:open", text)
+        self.assertIn("Driver door open", text)
+        self.assertIn("ON", text)
+        self.assertEqual(text.count("Speed"), 1)     # 20.0 -> 20.25 km/h is under the 1 km/h step
+        self.assertEqual((stats["frames"], stats["marks"]), (4, 1))
+
+    def test_summary(self):
+        dec, stats = replay.replay(self.LOG)
+        out = io.StringIO()
+        replay.print_summary(dec, stats, out)
+        self.assertIn("turned on 1×", out.getvalue())
+        self.assertIn("not seen", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

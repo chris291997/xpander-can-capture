@@ -1037,6 +1037,26 @@ Turn signals usually show as `blinking`. Bring the log back to the PC (`scp`) to
 asking the ETACS module directly with read-only diagnostic requests (needs more work; not in this
 repo yet).
 
+## Decode and replay
+
+[`pi/signals.py`](pi/signals.py) is the **decoder**: one table of every signal found so far (doors,
+locks, lights, wipers, speed, RPM, gear, pedals, coolant, CVT temperature, fuel flow, seatbelts, A/C,
+ASC) and the code that turns raw frames into named values, plus km/L worked out from speed and fuel
+flow (the car doesn't send km/L). The live HUD backend will use the same decoder.
+
+[`pi/replay.py`](pi/replay.py) plays a recorded log through the decoder, so it can be checked against
+real drives on any PC:
+```
+python3 replay.py ~/xpander-can-logs/capture-<...>.log.gz             # every change, with your marks
+python3 replay.py LOG --only door_driver,lock,gear                     # just these signals
+python3 replay.py LOG --summary                                        # overview: min / max / how often on
+python3 replay.py LOG --realtime                                       # at the recorded speed
+python3 replay.py --list                                               # all signal names
+```
+A 26-minute drive replays in a few seconds. Signals marked `likely` or `candidate` still need a
+confirming recording (fuel level: the refuel; fuel-flow scale: a drive after resetting the dash's
+average km/L).
+
 ---
 
 ## Tests

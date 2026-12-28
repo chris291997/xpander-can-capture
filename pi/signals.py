@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Decode the 2025 Xpander's body CAN into named values.
+
+One table (SIGNALS) holds every signal found so far (see FINDINGS.md in the
+private logs repo). The Decoder takes raw frames, keeps the latest value of
+each signal, and also works out km/L from speed and fuel flow.
+
+    dec = Decoder()
+    changed = dec.feed(t, 0x215, bytes.fromhex("2A44000000000700"))
+    # -> {"speed_kmh": 84.5}   only the signals whose value changed
+    dec.values                  # every signal seen so far
+
+Same code for the live HUD (frames from the ESP32) and for replay.py (frames
+from a recorded log): it can't tell the difference.
+"""
+from dataclasses import dataclass
+from typing import Callable, Optional
+
+
+@dataclass(frozen=True)
+class Signal:
+    name: str
+    can_id: int
+    decode: Callable[[bytes], object]
+    unit: str = ""
+    step: float = 0          # replay prints a numeric change only when it moves by at least this
+    sure: str = "strong"     # how certain the finding is: strong / likely / candidate
+    label: str = ""
+
+
+def bit(byte, n):
+    return lambda d: bool(d[byte] >> n & 1)
+
+
+def u8(byte, scale=1.0, offset=0.0):
+    return lambda d: round(d[byte] * scale + offset, 2)
+
+
+def be16(byte, scale=1.0, offset=0.0):
+    return lambda d: round((d[byte] << 8 | d[byte + 1]) * scale + offset, 2)
+
+
+GEARS = {"P": "P", "R": "R", "N": "N", "D": "D", "2": "2", "L": "L"}
+
+
+def gear(d):
+    return GEARS.get(chr(d[0]), None)
+
+
+def lock_state(d):
+    if d[2] & 0x01:
+        return "locked"
+    if d[2] & 0x02:
+        return "unlocked"
+    return None
+
+
+SIGNALS = [
+    # doors, locks, signals
+    Signal("door_driver", 0x425, bit(1, 1), label="Driver door open"),
+    Signal("door_passenger", 0x425, bit(1, 2), label="Passenger door open"),
+    Signal("door_any", 0x425, bit(1, 0), label="Any door or tailgate open (rear doors share it)"),
+    Signal("lock", 0x425, lock_state, label="Lock state"),
+    Signal("hazard", 0x425, bit(6, 0), label="Hazard switch"),
+    Signal("turn_left", 0x315, bit(2, 3), label="Left turn signal (stalk)"),
+    Signal("turn_right", 0x315, bit(2, 4), label="Right turn signal (stalk)"),
+    # lights, wipers
+    Signal("lights", 0x424, bit(6, 1), label="Position / low beam on"),
+    Signal("high_beam", 0x424, bit(6, 2), label="High beam"),
+    Signal("flash", 0x424, bit(6, 0), label="Flash-to-pass"),
+    Signal("fog", 0x424, bit(6, 3), label="Front fog lights"),
+    Signal("wipers_front", 0x424, bit(3, 6), label="Front wipers moving"),
+    Signal("wiper_rear", 0x424, bit(3, 7), label="Rear wiper"),
+    # driving
+    Signal("speed_kmh", 0x215, be16(0, 1 / 128), "km/h", step=1, label="Speed (true; the dash shows ~6 % more)"),
+    Signal("rpm", 0x308, be16(1), "rpm", step=100, label="Engine RPM"),
+    Signal("gear", 0x418, gear, label="Gear"),
+    Signal("pedal_pct", 0x210, u8(2, 1 / 2.5), "%", step=10, label="Gas pedal"),
+    Signal("brake", 0x315, bit(0, 0), label="Brake pedal"),
+    Signal("asc_off", 0x200, bit(0, 4), label="Traction control switched off"),
+    # engine, fuel
+    Signal("coolant_c", 0x608, u8(0, 1, -40), "°C", step=1, label="Coolant temperature"),
+    Signal("fuel_lph", 0x608, be16(5, 0.01), "L/h", step=1, sure="likely", label="Fuel flow (0 when coasting)"),
+    Signal("cvt_c", 0x418, u8(2, 1, -40), "°C", step=1, sure="likely", label="CVT fluid temperature"),
+    Signal("fuel_level_raw", 0x3AC, u8(2), "", step=2, sure="candidate", label="Fuel level (raw, unconfirmed)"),
+    # cabin
+    Signal("belt_driver_off", 0x347, bit(0, 0), label="Driver seatbelt unbuckled"),
+    Signal("belt_passenger_off", 0x347, bit(0, 4), label="Passenger seatbelt unbuckled"),
+    Signal("ac", 0x349, bit(0, 1), sure="likely", label="A/C on (may be the compressor running, not the button)"),
+]
+
+# computed from the decoded signals (not on the bus)
+COMPUTED = {
+    "kml_instant": Signal("kml_instant", -1, None, "km/L", step=2, sure="likely", label="Instant km/L"),
+    "trip_km": Signal("trip_km", -1, None, "km", step=0.5, label="Distance since start"),
+    "trip_l": Signal("trip_l", -1, None, "L", step=0.1, sure="likely", label="Fuel used since start"),
+    "kml_trip": Signal("kml_trip", -1, None, "km/L", step=0.5, sure="likely", label="Average km/L since start"),
+}
+
+BY_NAME = {s.name: s for s in SIGNALS} | COMPUTED
+BY_ID = {}
+for _s in SIGNALS:
+    BY_ID.setdefault(_s.can_id, []).append(_s)
+
+
+class Decoder:
+    """Latest value of every signal. feed() returns only what changed."""
+
+    MAX_GAP = 2.0    # s: longer gaps in a signal (lost data) don't count towards distance / fuel
+
+    def __init__(self):
+        self.values = {}
+        self.updated = {}           # name -> time of the last frame that carried it
+        self._last = {}             # integration state: name -> (t, value)
+        self.trip_km = 0.0
+        self.trip_l = 0.0
+
+    def feed(self, t: float, can_id: int, data: bytes) -> dict:
+        changed = {}
+        if len(data) < 8 or can_id not in BY_ID:
+            return changed
+        for s in BY_ID[can_id]:
+            v = s.decode(data)
+            self.updated[s.name] = t
+            if s.name not in self.values or self.values[s.name] != v:
+                self.values[s.name] = v
+                changed[s.name] = v
+        if can_id == 0x215:
+            self._integrate(t, "speed_kmh", lambda v: v / 3600, "trip_km")
+        elif can_id == 0x608:
+            self._integrate(t, "fuel_lph", lambda v: v / 3600, "trip_l")
+        if can_id in (0x215, 0x608):
+            changed.update(self._computed())
+        return changed
+
+    def _integrate(self, t, name, per_second, total):
+        v = self.values.get(name)
+        prev = self._last.get(name)
+        self._last[name] = (t, v)
+        if prev is None or v is None or prev[1] is None:
+            return
+        dt = t - prev[0]
+        if 0 < dt <= self.MAX_GAP:
+            setattr(self, total, getattr(self, total) + per_second(prev[1]) * dt)
+
+    def _computed(self):
+        out = {}
+        speed, flow = self.values.get("speed_kmh"), self.values.get("fuel_lph")
+        new = {
+            # below 0.3 L/h the engine is coasting on fuel cut: km/L is "infinite", shown as None
+            "kml_instant": min(99.9, round(speed / flow, 1)) if speed and flow and speed > 5 and flow >= 0.3 else None,
+            "trip_km": round(self.trip_km, 2),
+            "trip_l": round(self.trip_l, 3),
+            "kml_trip": round(self.trip_km / self.trip_l, 1) if self.trip_l > 0.05 else None,
+        }
+        for k, v in new.items():
+            if k not in self.values or self.values[k] != v:
+                self.values[k] = v
+                out[k] = v
+        return out
+
+
+def parse_frame_line(line: str) -> Optional[tuple]:
+    """'F <t> <esp_ms> <ID> <DLC> <DATA>' -> (t, id, data); anything else -> None."""
+    p = line.split()
+    if len(p) < 6 or p[0] != "F":
+        return None
+    try:
+        return float(p[1]), int(p[3], 16), bytes.fromhex(p[5])
+    except ValueError:
+        return None

@@ -147,7 +147,7 @@ document.querySelectorAll('#speeds button').forEach(b => b.onclick = async () =>
 'PRND2L'.split('').forEach(g => $('gears').insertAdjacentHTML('beforeend', `<span id="g_${g}">${g}</span>`));
 
 fetch('/api/logs').then(r => r.json()).then(list => {
-  $('log').innerHTML = list.map(f => `<option>${f}</option>`).join('');
+  $('log').replaceChildren(...list.map(f => new Option(f, f)));
 });
 $('play').onclick = async () => {
   const r = await fetch('/api/start', { method:'POST', body: JSON.stringify({ log: $('log').value, speed, from_min: +$('from').value || 0 }) });
@@ -191,7 +191,14 @@ async function poll() {
     $('kmlt').textContent = v.kml_trip == null ? '--' : num(v.kml_trip, 1) + ' km/L';
     $('tkm').textContent = v.trip_km == null ? '--' : num(v.trip_km, 2) + ' km';
     $('tl_used').textContent = v.trip_l == null ? '--' : num(v.trip_l, 2) + ' L';
-    $('marks').innerHTML = s.marks.length ? s.marks.slice().reverse().map(([t, m]) => `<div><span>${clock(t)}</span>${m}</div>`).join('') : '<span class="na">none yet</span>';
+    if (s.marks.length) {
+      $('marks').replaceChildren(...s.marks.slice().reverse().map(([t, m]) => {
+        const d = document.createElement('div'), sp = document.createElement('span');
+        sp.textContent = clock(t); d.append(sp, document.createTextNode(m)); return d;
+      }));
+    } else {
+      const na = document.createElement('span'); na.className = 'na'; na.textContent = 'none yet'; $('marks').replaceChildren(na);
+    }
   } catch (e) { $('status').textContent = 'server not reachable'; }
   setTimeout(poll, 150);
 }

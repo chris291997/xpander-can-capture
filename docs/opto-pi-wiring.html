@@ -186,29 +186,58 @@ s += callout(P.iin, OPTO.x + 940, OPTO.y + 1190, '① IN3 ← ACC 12 V', RED, 'e
 s += callout(P.led, OPTO.x + 480, OPTO.y + 240, 'LED: lit with key on', '#d9480f', 'middle');
 s += tag(OPTO.x + 480, OPTO.y + 1250, 'channel 3 = 2nd row (where your LED lights) · jumpers: leave', '#495057', 'middle', 26);
 // labels: Pi
-if (!OHM) s += M11 ? tag(SIG[0] + 40, SIG[1] + 10, '③ pin 11 (6th from the bottom)', '#d9480f', 'start', 28)
+if (!OHM) s += M11 ? tag(SIG[0] + 40, SIG[1] - 8, '③ pin 11 (6th from the bottom)', '#d9480f', 'start', 28)
            + tag(P.pin5[0] + 40, P.pin5[1] + 10, 'pin 5: now empty', '#868e96', 'start', 24)
          : tag(SIG[0] + 40, SIG[1] + 10, '③ pin 5 (3rd from the bottom)', '#d9480f', 'start', 28);
-s += tag(P.pin9[0] + 40, P.pin9[1] + 10, '④ pin 9 (5th from the bottom)', BLK, 'start', 28);
-s += tag(P.pin1[0] + 40, P.pin1[1] + 12, 'pin 1', '#495057', 'start', 24);
-s += tag(PI.x + 480, PI.y + 1250, 'right-hand column of the header, USB ports at the top', '#495057', 'middle', 26);
+if (!OHM) s += tag(P.pin9[0] + 40, P.pin9[1] + 22, '④ pin 9 (5th from the bottom)', BLK, 'start', 28);
+if (!OHM) s += tag(P.pin1[0] + 40, P.pin1[1] + 12, 'pin 1', '#495057', 'start', 24);
+if (!OHM) s += tag(PI.x + 480, PI.y + 1250, 'right-hand column of the header, USB ports at the top', '#495057', 'middle', 26);
 s += tag(1050, 760, '① ACC', RED, 'middle', 22) + tag(1050, 690, '② GND', '#1864ab', 'middle', 22);
 if (OHM) {
   // meter probes on the two output screws of the lit row, nothing else connected to them
-  const probe = (pt, fx, fy, col) => `<line x1="${fx}" y1="${fy}" x2="${pt[0]}" y2="${pt[1]}" stroke="#fff" stroke-width="22" stroke-linecap="round"/>
+  const probeTip = (pt, fx, fy, col) => `<line x1="${fx}" y1="${fy}" x2="${pt[0]}" y2="${pt[1]}" stroke="#fff" stroke-width="22" stroke-linecap="round"/>
     <line x1="${fx}" y1="${fy}" x2="${pt[0]}" y2="${pt[1]}" stroke="${col}" stroke-width="14" stroke-linecap="round"/>
     <circle cx="${pt[0]}" cy="${pt[1]}" r="20" fill="none" stroke="#fab005" stroke-width="6"/>`;
-  s += probe(P.og, 20, 330, '#212529') + probe(P.ov, 20, 1000, RED);
-  s += tag(OPTO.x + 40, OPTO.y + 300, 'probe on one screw', BLK, 'start', 28) + tag(OPTO.x + 40, OPTO.y + 1000, 'probe on the other', RED, 'start', 28);
+  // the multimeter, drawn over the (unused) Pi photo
+  const MX = 1150, MY = 150, MW = 500, MH = 1000, cx = MX + MW / 2, dy = MY + 560;
+  s += `<rect x="${PI.x}" y="${PI.y}" width="960" height="1280" fill="#e9ecef" opacity=".82"/>`;
+  s += `<rect x="${MX}" y="${MY}" width="${MW}" height="${MH}" rx="40" fill="#212529" stroke="#f08c00" stroke-width="10"/>`;
+  s += tag(cx, MY + 60, 'ANENG SZ304', '#adb5bd', 'middle', 26).replace('stroke="#fff"', 'stroke="none"');
+  // display
+  s += `<rect x="${MX + 40}" y="${MY + 90}" width="${MW - 80}" height="190" rx="12" fill="#b2c2a2" stroke="#495057" stroke-width="4"/>`;
+  s += `<text x="${MX + MW - 100}" y="${MY + 235}" font-size="96" font-weight="700" text-anchor="end" fill="#1b1f24" font-family="monospace">3.00</text>`;
+  s += `<text x="${MX + MW - 52}" y="${MY + 235}" font-size="38" font-weight="800" text-anchor="middle" fill="#1b1f24" font-family="sans-serif">kΩ</text>`;
+  s += `<text x="${MX + 60}" y="${MY + 130}" font-size="26" font-weight="800" fill="#1b1f24" font-family="sans-serif">Ω</text>`;
+  // dial with the pointer on 20kΩ
+  s += `<circle cx="${cx}" cy="${dy}" r="125" fill="#343a40" stroke="#f08c00" stroke-width="6"/>`;
+  const marks = [['OFF', -90], ['200Ω', -150], ['2kΩ', -170], ['20kΩ', 170], ['200kΩ', 150], ['20V', -30], ['200V', -10]];
+  marks.forEach(([t, deg]) => {
+    const r = Math.PI * deg / 180, x = cx + 178 * Math.cos(r), y = dy + 178 * Math.sin(r) + 10;
+    s += `<text x="${x}" y="${y}" font-size="${t === '20kΩ' ? 30 : 22}" font-weight="800" text-anchor="middle" fill="${t === '20kΩ' ? '#ffd43b' : '#ced4da'}" font-family="sans-serif">${t}</text>`;
+  });
+  const pr = Math.PI * 170 / 180;
+  s += `<line x1="${cx - 90 * Math.cos(pr)}" y1="${dy - 90 * Math.sin(pr)}" x2="${cx + 105 * Math.cos(pr)}" y2="${dy + 105 * Math.sin(pr)}" stroke="#adb5bd" stroke-width="44" stroke-linecap="round"/>`;
+  s += `<polygon points="${cx + 112 * Math.cos(pr)},${dy + 112 * Math.sin(pr)} ${cx + 80 * Math.cos(pr) - 16 * Math.sin(pr)},${dy + 80 * Math.sin(pr) + 16 * Math.cos(pr)} ${cx + 80 * Math.cos(pr) + 16 * Math.sin(pr)},${dy + 80 * Math.sin(pr) - 16 * Math.cos(pr)}" fill="#ffd43b"/>`;
+  s += tag(cx, dy + 200, 'dial: 20kΩ', '#f08c00', 'middle', 32).replace('stroke="#fff"', 'stroke="#212529"');
+  // sockets: COM (black) and VΩHz (red); the 10A and mA sockets are not used
+  const sy = MY + MH - 120, com = [cx - 70, sy], vo = [cx + 110, sy], a10 = [cx - 170, sy];
+  s += `<circle cx="${a10[0]}" cy="${sy}" r="30" fill="#495057" stroke="#868e96" stroke-width="5"/>`;
+  s += `<circle cx="${com[0]}" cy="${sy}" r="30" fill="#111" stroke="#f08c00" stroke-width="7"/><circle cx="${vo[0]}" cy="${sy}" r="30" fill="${RED}" stroke="#f08c00" stroke-width="7"/>`;
+  s += `<text x="${a10[0]}" y="${sy - 48}" font-size="22" font-weight="800" text-anchor="middle" fill="#868e96" font-family="sans-serif">10A</text>`;
+  s += `<text x="${com[0]}" y="${sy - 48}" font-size="26" font-weight="800" text-anchor="middle" fill="#fff" font-family="sans-serif">COM</text>`;
+  s += `<text x="${vo[0]}" y="${sy - 48}" font-size="26" font-weight="800" text-anchor="middle" fill="#fff" font-family="sans-serif">VΩHz</text>`;
+  // leads: from the sockets down, along the bottom, up the left edge to the probes on the screws
+  s += wire([com, [com[0], 1395], [20, 1395], [20, 330]], '#343a40', '#adb5bd');
+  s += wire([vo, [vo[0], 1405], [8, 1405], [8, 1000]], RED, '#fff');
+  s += probeTip(P.og, 20, 330, '#212529') + probeTip(P.ov, 8, 1000, RED);
+  s += tag(OPTO.x + 40, OPTO.y + 300, 'black probe (COM)', BLK, 'start', 28) + tag(OPTO.x + 40, OPTO.y + 1000, 'red probe (VΩHz)', RED, 'start', 28);
   s += tag(OPTO.x + 480, OPTO.y + 1190, 'the two LEFT screws of the lit row · wires OFF the Pi', '#d9480f', 'middle', 28);
-  s += `<rect x="1130" y="200" width="920" height="420" rx="20" fill="#fff" stroke="#495057" stroke-width="4" opacity=".95"/>`;
-  s += tag(1590, 270, 'Meter on 20kΩ · car OFF', BLU, 'middle', 38);
-  s += tag(1590, 350, '≈ 3.0  →  wrong pair of terminals', '#2b8a3e', 'middle', 34);
-  s += tag(1590, 395, '(a 3 kΩ resistor sits between them:', '#495057', 'middle', 26);
-  s += tag(1590, 430, 'keep pin 5, move one wire on the board)', '#495057', 'middle', 26);
-  s += tag(1590, 510, 'OL  →  the optocoupler is too weak', '#c92a2a', 'middle', 34);
-  s += tag(1590, 555, '(use pin 11: button ② above)', '#495057', 'middle', 26);
-  s += tag(PI.x + 480, PI.y + 760, 'Pi not involved in this test', '#868e96', 'middle', 30);
+  // how to read it
+  s += `<rect x="1670" y="200" width="440" height="560" rx="20" fill="#fff" stroke="#495057" stroke-width="4"/>`;
+  s += tag(1890, 260, 'car OFF', BLU, 'middle', 34);
+  s += tag(1890, 340, '≈ 3.00 kΩ', '#2b8a3e', 'middle', 40) + tag(1890, 385, 'wrong pair of', '#2b8a3e', 'middle', 28) + tag(1890, 420, 'terminals: keep pin 5,', '#2b8a3e', 'middle', 28) + tag(1890, 455, 'move one wire', '#2b8a3e', 'middle', 28);
+  s += tag(1890, 560, '0L', '#c92a2a', 'middle', 44) + tag(1890, 605, 'optocoupler too weak:', '#c92a2a', 'middle', 28) + tag(1890, 640, 'use pin 11 (button ②)', '#c92a2a', 'middle', 28);
+  s += tag(1890, 720, 'display shows 3.00 as an example', '#868e96', 'middle', 20);
 }
 document.getElementById('dia').innerHTML = s;
 // photo missing? (e.g. on GitHub Pages)

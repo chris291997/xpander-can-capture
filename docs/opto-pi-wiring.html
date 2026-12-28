@@ -45,6 +45,7 @@
 <main>
   <section class="card">
     <p id="missing" class="warn">The board photos aren't here (they're kept out of git, so they only show on the PC where they were saved: <code>docs/parts/</code>). The wires and labels below still show where everything goes.</p>
+    <div class="modes"><button data-m="pin11">Test: white wire on pin 11</button><button data-m="pin5">Original: pin 5 (too weak)</button></div>
     <svg id="dia" viewBox="0 0 2130 1420" role="img" aria-label="Wiring between the optocoupler and the Raspberry Pi"></svg>
   </section>
   <section class="card">
@@ -58,7 +59,22 @@
     <p><b>Timeline after you switch the car off:</b> 0 s pin 5 goes <code>hi</code> → 10 s the Pi shuts down → 90 s the relay clicks and cuts the power.
       Without this signal the Pi would run until the power is cut, like pulling the plug: that can corrupt the SD card.</p>
     <p><b>Why not a plain wire:</b> the car's 12 V would destroy the Pi's 3.3 V pin. Inside the optocoupler the signal crosses as <b>light</b>, so the car's 12 V never touches the Pi.</p>
-    <p class="warn"><b>Right now:</b> pin 5 reads <code>hi</code> with the car ON, so the Pi would think the car is off. Next step: <b>swap the white and black wires at the optocoupler</b> (car OFF), then car ON → <code>pinctrl get 3</code> → <code>lo</code>.</p>
+    <h2>Finding: pin 5 is too strong for the optocoupler</h2>
+    <p>Car ON, LED lit, you measured <b>2.14 V</b> between the white and black wires' screws. The optocoupler <b>is</b> switching, but only pulls pin 5 down to 2.14 V, and the Pi still counts that as <b>high</b>.
+      Pin 5 (GPIO3) has a <b>strong resistor</b> on the Pi's board that holds it at 3.3 V; the optocoupler gets only a small current from the car's 12 V through its own resistor, so it can't beat it. <b>Your wiring is right</b>: it's a strength mismatch.</p>
+    <h3>Test: move the white wire to pin 11</h3>
+    <p>Pin 11 (GPIO17) only has a <b>weak</b> built-in resistor, which the optocoupler can easily pull down.</p>
+    <ol>
+      <li><b>Car OFF.</b> Move the <b>white</b> wire from pin 5 to <b>pin 11</b>: inner column (next to the heatsink), <b>6th pin from the bottom</b>. Black stays on pin 9.</li>
+      <li><b>Car ON</b>, SSH in, then: <code>sudo pinctrl set 17 ip pu</code> (switches on pin 11's weak pull-up) and <code>pinctrl get 17</code>.</li>
+    </ol>
+    <table>
+      <tr><th>Car</th><th><code>pinctrl get 17</code></th><th>Meter pin 11 → pin 9</th></tr>
+      <tr><td>ON</td><td class="ok"><code>| lo</code></td><td class="ok">≈ 0.1–0.3 V</td></tr>
+      <tr><td>OFF (during the 90 s)</td><td class="ok"><code>| hi</code></td><td class="ok">≈ 3.3 V</td></tr>
+    </table>
+    <p>Works → I switch the shutdown script to pin 11. <b>Trade-off:</b> only pin 5 can wake a Pi that has shut down, so if you switch the car off and back on <b>within the same 90 s</b>, the Pi stays off until the next time you switch the car off and on.</p>
+    <p class="warn" style="display:none"><b>Right now:</b> pin 5 reads <code>hi</code> with the car ON, so the Pi would think the car is off. Next step: <b>swap the white and black wires at the optocoupler</b> (car OFF), then car ON → <code>pinctrl get 3</code> → <code>lo</code>.</p>
     <h2>4 wires: 2 from the car, 2 to the Pi</h2>
     <p>Your wires are now on <b>channel 3</b> = the <b>2nd row from the top</b> (the bottom row is channel 1). Any channel works, as long as the input, the lit LED and the output are all on the <b>same row</b>. <b>Car OFF while you wire.</b></p>
     <table>
@@ -78,7 +94,7 @@
     </ul>
     <h3>Test (SSH into the Pi)</h3>
     <table>
-      <tr><th>Car</th><th>Channel 2 LED</th><th><code>pinctrl get 3</code></th><th>Meter pin 5 → pin 9</th></tr>
+      <tr><th>Car</th><th>LED</th><th><code>pinctrl get 3</code></th><th>Meter pin 5 → pin 9</th></tr>
       <tr><td>ON</td><td class="ok">lit</td><td class="ok"><code>| lo</code></td><td class="ok">≈ 0.1 V</td></tr>
       <tr><td>OFF (during the relay's 90 s)</td><td class="ok">off</td><td class="ok"><code>| hi</code></td><td class="ok">≈ 3.3 V</td></tr>
     </table>
@@ -101,10 +117,16 @@
 const OPTO = { x:60, y:70 }, PI = { x:1110, y:70 };
 const op = (x, y) => [OPTO.x + x, OPTO.y + y], pp = (x, y) => [PI.x + x, PI.y + y];
 const hdr = k => pp(196, 1094 - (k - 1) * 25.8);   // right column of the header, k-th pin from the bottom
+const M11 = location.hash !== '#pin5';
+document.querySelectorAll('.modes button').forEach(b => {
+  b.classList.toggle('on', (b.dataset.m === 'pin11') === M11);
+  b.onclick = () => { location.hash = b.dataset.m; location.reload(); };
+});
 const P = {
   og: op(122, 625), ov: op(122, 682), ig: op(622, 625), iin: op(622, 682), led: op(410, 612),
-  pin1: hdr(1), pin5: hdr(3), pin9: hdr(5),
+  pin1: hdr(1), pin5: hdr(3), pin9: hdr(5), pin11: hdr(6),
 };
+const SIG = M11 ? P.pin11 : P.pin5;
 const pts = a => a.map(p => p.join(',')).join(' ');
 function wire(path, col, under) {
   return `<polyline points="${pts(path)}" fill="none" stroke="${under}" stroke-width="20" stroke-linejoin="round" stroke-linecap="round"/>
@@ -125,7 +147,7 @@ s += `<image href="parts/pi-mine.png" x="${PI.x}" y="${PI.y}" width="960" height
 s += tag(OPTO.x + 20, OPTO.y + 50, 'Optocoupler (HY-M154)', BLU, 'start', 34);
 s += tag(PI.x + 940, PI.y + 50, 'Raspberry Pi 4', BLU, 'end', 34);
 // Pi side: ③ V2 → pin 5 (outer lane), ④ G → pin 9 (inner lane); both run under the photos
-s += wire([P.ov, [40, P.ov[1]], [40, 1400], [1080, 1400], [1080, P.pin5[1]], P.pin5], ORG, '#fff');
+s += wire([P.ov, [40, P.ov[1]], [40, 1400], [1080, 1400], [1080, SIG[1]], SIG], ORG, '#fff');
 s += wire([P.og, [62, P.og[1]], [62, 1378], [1058, 1378], [1058, P.pin9[1]], P.pin9], BLK, '#adb5bd');
 // car side: ① ACC → IN2, ② chassis → input G, coming in from the gap between the photos
 s += wire([[1035, 700], [900, 700], [900, P.iin[1]], P.iin], RED, '#fff');
@@ -134,7 +156,7 @@ s += `<rect x="1000" y="560" width="100" height="170" rx="10" fill="#fff" stroke
 s += tag(1050, 600, 'car', '#495057', 'middle', 26);
 // rings
 s += ring(P.ov, ORG) + ring(P.og, BLK) + ring(P.iin, RED) + ring(P.ig, LBL) + ring(P.led, '#f08c00', 18, true);
-s += ring(P.pin5, ORG, 14) + ring(P.pin9, BLK, 14) + ring(P.pin1, '#495057', 14, true);
+s += ring(SIG, ORG, 14) + (M11 ? ring(P.pin5, '#adb5bd', 14, true) : '') + ring(P.pin9, BLK, 14) + ring(P.pin1, '#495057', 14, true);
 // labels: optocoupler, outside the board with leader lines
 function callout(pt, lx, ly, t, col, anchor) {
   const ex = anchor === 'end' ? lx + 12 : anchor === 'start' ? lx - 12 : lx;
@@ -142,13 +164,15 @@ function callout(pt, lx, ly, t, col, anchor) {
     <line x1="${pt[0]}" y1="${pt[1]}" x2="${ex}" y2="${ly - 10}" stroke="${col}" stroke-width="4"/>` + tag(lx, ly, t, col, anchor, 28);
 }
 s += callout(P.og, OPTO.x + 30, OPTO.y + 300, '④ G → Pi pin 9', BLK, 'start');
-s += callout(P.ov, OPTO.x + 30, OPTO.y + 1190, '③ V3 → Pi pin 5', '#d9480f', 'start');
+s += callout(P.ov, OPTO.x + 30, OPTO.y + 1190, M11 ? '③ V3 (white) → Pi pin 11' : '③ V3 (white) → Pi pin 5', '#d9480f', 'start');
 s += callout(P.ig, OPTO.x + 940, OPTO.y + 300, '② G ← chassis', '#1864ab', 'end');
 s += callout(P.iin, OPTO.x + 940, OPTO.y + 1190, '① IN3 ← ACC 12 V', RED, 'end');
 s += callout(P.led, OPTO.x + 480, OPTO.y + 240, 'LED: lit with key on', '#d9480f', 'middle');
 s += tag(OPTO.x + 480, OPTO.y + 1250, 'channel 3 = 2nd row (where your LED lights) · jumpers: leave', '#495057', 'middle', 26);
 // labels: Pi
-s += tag(P.pin5[0] + 40, P.pin5[1] + 10, '③ pin 5 (3rd from the bottom)', '#d9480f', 'start', 28);
+s += M11 ? tag(SIG[0] + 40, SIG[1] + 10, '③ pin 11 (6th from the bottom)', '#d9480f', 'start', 28)
+           + tag(P.pin5[0] + 40, P.pin5[1] + 10, 'pin 5: now empty', '#868e96', 'start', 24)
+         : tag(SIG[0] + 40, SIG[1] + 10, '③ pin 5 (3rd from the bottom)', '#d9480f', 'start', 28);
 s += tag(P.pin9[0] + 40, P.pin9[1] + 10, '④ pin 9 (5th from the bottom)', BLK, 'start', 28);
 s += tag(P.pin1[0] + 40, P.pin1[1] + 12, 'pin 1', '#495057', 'start', 24);
 s += tag(PI.x + 480, PI.y + 1250, 'right-hand column of the header, USB ports at the top', '#495057', 'middle', 26);

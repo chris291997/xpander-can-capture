@@ -54,16 +54,19 @@
       <li><b>Optocoupler:</b> input side unchanged (IN4 ← ACC from slot #2, G → chassis). Its output (V4 and G) now goes
         to <b>ESP32-A</b> instead of Pi pins 5 and 9.</li>
       <li><b>ESP32-A is the CAN reader ESP32</b> you already have. Key on: the opto pulls its <b>GPIO32 LOW</b>, so it
-        radios "KEY ON" 5 times a second. Its CAN side stays listen-only; the radio never talks to the car.</li>
+        radios "KEY ON" 5 times a second. Its CAN side stays listen-only; the radio never talks to the car.
+        It is now <b>powered from the XY-3606T's USB 4</b> (cut USB cable → 5V / GND), so it keeps running while the Pi
+        is shut down; its USB-C cable to the Pi stays, for the CAN data.</li>
       <li><b>ESP32-B</b> (your spare) sits next to the Pi, powered from <b>Pi pin 2 (5 V)</b>, which stays live while
         the Pi is shut down. While it hears A, it holds <b>pin 5 low</b>.</li>
       <li>Key off → opto off → A stops sending → after <b>3 s</b> of silence B lets pin 5 go high → after <b>10 s</b>
         the Pi shuts down (the <code>acc-shutdown</code> service, unchanged).</li>
     </ul>
 
-    <p class="warn"><b>One check before this goes in the car:</b> ESP32-A gets its power from the Pi's USB, and it must
-      stay on while the Pi is shut down or it can't wake it. <code>sudo halt</code>, wait for the green LED to stop:
-      ESP32-A's red LED must <b>stay on</b>.</p>
+    <p class="warn"><b>Back-feed check before plugging ESP32-A into the Pi:</b> power it only through its 5V pin from
+      the converter, plug a USB-C cable into it and the other end into your <b>USB voltage tester</b> (nothing else).
+      The tester must stay <b>dark / 0 V</b>. If it lights up, the board pushes 5 V back out of its USB-C into the Pi's
+      port: don't connect it like that.</p>
 
     <h2>Wires</h2>
     <table>
@@ -71,19 +74,20 @@
       <tr><td><span class="sw" style="background:#e8590c"></span></td><td>Slot #2 ACC (Wago)</td><td>Opto <b>IN4 (+)</b> and relay Trigger: unchanged</td></tr>
       <tr><td><span class="sw" style="background:#2f9e44"></span></td><td>Opto <b>V4</b> (resistor A bridged)</td><td>ESP32-A <b>GPIO32</b> (was Pi pin 5)</td></tr>
       <tr><td><span class="sw" style="background:var(--gnd)"></span></td><td>Opto <b>G</b> (output side)</td><td>ESP32-A <b>GND</b> (was Pi pin 9)</td></tr>
+      <tr><td><span class="sw" style="background:#e03131"></span></td><td>XY-3606T <b>USB 4</b> (cut USB cable)</td><td>ESP32-A <b>5V (VIN)</b> red, <b>GND</b> black</td></tr>
       <tr><td><span class="sw" style="background:#7048e8"></span></td><td>ESP32-A (radio)</td><td>ESP32-B (radio): no wire</td></tr>
       <tr><td><span class="sw" style="background:#e03131"></span></td><td>Pi <b>pin 2 (5 V)</b></td><td>ESP32-B <b>5V / VIN</b></td></tr>
       <tr><td><span class="sw" style="background:var(--gnd)"></span></td><td>Pi <b>pin 9 (GND)</b></td><td>ESP32-B <b>GND</b></td></tr>
       <tr><td><span class="sw" style="background:#2f9e44"></span></td><td>ESP32-B <b>GPIO27</b></td><td>Pi <b>pin 5 (GPIO3)</b></td></tr>
     </table>
-    <p>Pin 6 stays the GPS ground. ESP32-A's CAN wiring (SN65HVD230) and its USB cable to the Pi don't change.</p>
+    <p>Pin 6 stays the GPS ground. ESP32-A's CAN wiring (SN65HVD230) doesn't change; its USB-C cable to the Pi now only carries data in practice (power comes from the converter).</p>
 
     <h2>Timeline</h2>
     <table>
       <tr><th>Moment</th><th>ESP32-A (CAN reader)</th><th>ESP32-B → pin 5</th><th>Pi</th></tr>
       <tr><td>Key on</td><td>opto LOW on GPIO32, sends</td><td>LOW</td><td>boots / keeps running</td></tr>
       <tr><td>Key off</td><td>GPIO32 HIGH, stops sending</td><td>LOW for 3 s more, then released (HIGH)</td><td>shuts down 10 s later</td></tr>
-      <tr><td>Pi halted, within 90 s</td><td>still powered by the Pi's USB, listening</td><td>HIGH</td><td>halted</td></tr>
+      <tr><td>Pi halted, within 90 s</td><td>still powered by the converter, listening</td><td>HIGH</td><td>halted</td></tr>
       <tr><td>Key on again within 90 s</td><td>sends again</td><td>LOW</td><td><b>wakes up</b></td></tr>
       <tr><td>After 90 s off</td><td>off (relay cut the power)</td><td>off</td><td>off; boots by itself next time</td></tr>
     </table>
@@ -107,11 +111,12 @@
     <h2>Shopping</h2>
     <ul>
       <li>Nothing new: ESP32-B is your spare ESP32. Dupont female–female jumper wires for the Pi side.</li>
+      <li>One spare USB-A cable to cut for ESP32-A's power (red = 5 V, black = GND; ignore green / white).</li>
     </ul>
 
     <p class="note"><b>Desk test first</b> (the desk setup, KEY wire = ignition): opto V4 → ESP32-A GPIO32, opto output
-      G → ESP32-A GND; B on Pi pins 2, 9 and 5. Watch <code>pinctrl get 3</code>: KEY in → <code>lo</code>; KEY out →
-      <code>hi</code> after ~3 s. Then KEY out, <code>sudo halt</code>: ESP32-A's red LED must stay on. KEY back in
+      G → ESP32-A GND; ESP32-A 5V / GND from converter USB 4; B on Pi pins 2, 9 and 5. Watch <code>pinctrl get 3</code>:
+      KEY in → <code>lo</code>; KEY out → <code>hi</code> after ~3 s. Then KEY out, <code>sudo halt</code>, KEY back in
       within the 90 s: the Pi boots.</p>
   </section>
 </main>
@@ -152,7 +157,7 @@ wire([[310, 190], [370, 190]], '#7048e8', 'L', 334, 215, { dash: '10 6' });
 box(690, 80, 330, 235, 'ESP32-A · CAN reader', null);
 ['the ESP32 you already have', 'GPIO32 ← opto: LOW = key on', 'sends "KEY ON" 5×/s while LOW', 'TX tied to 3.3 V: never transmits on CAN'].forEach((l, i) => text(704, 140 + i * 22, l, { cls: 'muted', size: 15 }));
 wire([[610, 170], [690, 170]], '#868e96', '3 wires', 650, 198, { anchor: 'middle' });
-wire([[1020, 200], [1420, 200], [1420, 455]], '#1c7ed6', 'USB-C → Pi USB: power + CAN data (unchanged)', 1040, 190);
+wire([[1020, 200], [1420, 200], [1420, 455]], '#1c7ed6', 'USB-C → Pi USB: CAN data (power now from the converter)', 1040, 190);
 
 // ── radio
 wire([[855, 315], [855, 340], [820, 365], [890, 395], [820, 425], [855, 450], [855, 470]], C.radio, null, 0, 0, { dash: '10 10' });
@@ -194,7 +199,10 @@ wire([[300, 470], [300, 385], [730, 385], [730, 315]], C.sig, 'V4 → GPIO32', 4
 wire([[380, 470], [380, 410], [770, 410], [770, 315]], C.gnd, 'G (out) → GND', 470, 432);
 box(20, 655, 420, 120, 'Fuse slot #2 (ACC) · Wago', 'feeds opto IN4 (+) and the relay Trigger\n(unchanged)');
 wire([[150, 655], [150, 620]], C.acc, 'ACC', 162, 645);
-box(1085, 800, 395, 80, 'Pi power', 'unchanged: HW-688 via the delay-off relay');
+box(1085, 800, 395, 80, 'Pi power', 'unchanged: XY-3606T USB 1, via the delay-off relay');
+box(440, 30, 470, 34, '', null);
+text(454, 53, 'XY-3606T USB 4 (cut cable) → ESP32-A 5V / GND', { size: 15, bold: true });
+wire([[860, 64], [860, 80]], C.v5);
 
 // legend
 [[C.acc, 'ACC 12 V'], ['#1c7ed6', 'USB'], [C.v5, '5 V'], ['var(--gnd)', 'ground'], [C.sig, 'key signal'], [C.radio, 'radio']].forEach(([c, l], i) => {

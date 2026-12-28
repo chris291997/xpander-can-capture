@@ -115,7 +115,7 @@ const M = {
         const used = s === 0 ? { 5:COL.sig, 9:COL.lgnd } : { 1:COL.v33, 5:COL.sig, 6:COL.lgnd, 7:COL.sig, 8:COL.gps, 9:COL.lgnd, 10:COL.gps, 14:COL.lgnd, 15:COL.i2c, 16:COL.i2c, 17:COL.v33 };
         if (s === 4) used[2] = COL.v5;
         piHeader(g, HX, HY, used);
-        el('text', { x:HX + 15, y:HY - 32, 'text-anchor':'middle', 'font-size':10.5, fill:'#555' }, g, 'GPIO header, pins 1–20');
+        el('text', s === 4 ? { x:HX - 22, y:HY - 26, 'text-anchor':'end', 'font-size':10.5, fill:'#555' } : { x:HX + 15, y:HY - 32, 'text-anchor':'middle', 'font-size':10.5, fill:'#555' }, g, 'GPIO header, pins 1–20');
       },
       pins:[{ at:[940, 420, 't', 'USB-C power', COL.v5] }, { st:S23, at:[1160, 420, 't', 'DSI', COL.dsi] },
             { st:S3, at:[1220, 880, 'r', 'USB 3 (blue)', COL.usb] },
@@ -574,21 +574,32 @@ espPart.pins.push({ st:[4], at:[900, 990, 't', '', COL.off] });
       .forEach(([t, bold, c], i) => el('text', { x:828, y:1050 + i * 16, 'font-size':11, 'font-weight':bold ? 800 : 400, fill:c }, g, t)); }; }
 M.notes.push({ st:[4], x:pinXY(2)[0] + 16, y:pinXY(2)[1] + 4, text:'2 · 5V', b:1, c:'#111' });
 M.parts.push(
-  { id:'enb', st:[4], x:685, y:430, w:160, h:190, title:'ESP32-B', sub:'receiver, at the Pi', ty:46,
+  { id:'enb', st:[4], x:1300, y:380, w:250, h:200, title:'ESP32-B', sub:'receiver, right of the Pi', ty:46,
     draw(g, p) { [['((•)) from ESP32-A', 1, COL_RADIO], ['TX2: CAN data → Pi', 0, '#333'], ['KEY ON → GPIO27 LOW', 0, '#333'], ['KEY OFF 2 s → let go', 0, '#333'], ['silence: keeps state', 0, '#333']]
-      .forEach(([t, bold, c], i) => el('text', { x:p.x + 10, y:p.y + 80 + i * 16, 'font-size':11, 'font-weight':bold ? 800 : 400, fill:c }, g, t)); },
-    pins:[{ at:[845, 560, 'r', '5V', COL.v5] }, { at:[830, 620, 'b', 'GPIO27', COL.sig] }, { at:[775, 620, 'b', 'GND', COL.lgnd] },
-          { at:[685, 600, 'l', 'TX2', COL.sig] }] });
-M.notes.push({ st:[4], x:1040, y:963, text:'Pi pin 33 (below pin 20) · RXD5 ← ESP32-B TX2', b:1, c:'#111' });
+      .forEach(([t, bold, c], i) => el('text', { x:p.x + 92, y:p.y + 78 + i * 16, 'font-size':11, 'font-weight':bold ? 800 : 400, fill:c }, g, t)); },
+    pins:[{ at:[1330, 380, 't', 'GPIO27', COL.sig] }, { at:[1300, 460, 'l', '5V', COL.v5] },
+          { at:[1300, 500, 'l', 'TX2', COL.sig] }, { at:[1300, 556, 'l', 'GND', COL.lgnd] }] });
+{ const piP = M.parts.find(q => q.id === 'pi'), d0 = piP.draw, sub0 = piP.sub;
+  piP.sub = st => st === 4 ? 'SD card read-only' : sub0;
+  piP.draw = (g, p, st) => { d0(g, p, st); if (st !== 4) return;
+    el('rect', { x:1135, y:516, width:60, height:80, rx:4, fill:'#1e1e1e' }, g);
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) {
+      const n = 31 + r * 2 + c, col = n === 33 ? COL.sig : n === 34 ? COL.lgnd : null;
+      el('circle', { cx:1150 + c * 30, cy:530 + r * 26, r:9.5, fill:col || '#ced4da', stroke:'#111', 'stroke-width':1 }, g);
+      el('text', { x:1150 + c * 30, y:533.5 + r * 26, 'text-anchor':'middle', 'font-size':9.5, 'font-weight':800, fill:col ? '#fefefe' : '#495057' }, g, n);
+    }
+    el('text', { x:1195, y:608, 'text-anchor':'end', 'font-size':10, fill:'#555' }, g, 'pins 31–36 ↑');
+  }; }
+M.notes.push({ st:[4], x:1104, y:560, a:'end', text:'33 · RXD5', b:1, c:'#111' });
 M.wires.push(
   { id:'opgA', st:[4], c:COL.lgnd, pts:[[500, 890], [500, 960], [760, 960], [760, 990]] },
   { id:'opsA', st:[4], c:COL.sig, pts:[[560, 890], [560, 945], [800, 945], [800, 990]], label:[640, 938, 'opto → ESP32-A'] },
   { id:'en5a', st:[4], c:COL.v5, pts:[[880, 1190], [880, 1238]], label:[960, 1256, '← converter USB 4 (cut USB cable): red → 5V, black → GND'] },
   { id:'en5a', st:[4], c:COL.pgnd, pts:[[920, 1190], [920, 1238]] },
-  { id:'enuart', st:[4], c:COL.sig, pts:[[685, 600], [672, 600]], label:[590, 619, 'TX2 → Pi pin 33 (UART5 RX)'] },
-  { id:'en5b', st:[4], c:COL.v5, pts:[[845, 560], [pinXY(2)[0], 560], [pinXY(2)[0], pinXY(2)[1] - 10]], label:[905, 552, '5 V ← pin 2'] },
-  { id:'ensig', st:[4], c:COL.sig, pts:[[830, 620], [830, 702], [pinXY(5)[0] - 10, 702]] },
-  { id:'engb', st:[4], c:COL.lgnd, pts:[[775, 620], [775, 754], [pinXY(9)[0] - 10, 754]] });
+  { id:'enuart', st:[4], c:COL.sig, pts:[[1300, 500], [1122, 500], [1122, 530], [1110, 530], [1110, 556], [1140, 556]], label:[1222, 492, 'TX2 → pin 33'] },
+  { id:'en5b', st:[4], c:COL.v5, pts:[[1300, 460], [pinXY(2)[0], 460], [pinXY(2)[0], pinXY(2)[1] - 10]], label:[1180, 452, '5 V ← pin 2'] },
+  { id:'ensig', st:[4], c:COL.sig, pts:[[1330, 380], [1330, 366], [870, 366], [870, 702], [pinXY(5)[0] - 10, 702]], label:[1180, 358, 'GPIO27 → pin 5 (key)'] },
+  { id:'engb', st:[4], c:COL.lgnd, pts:[[1300, 556], [1190, 556]], label:[1245, 548, 'GND → 34'] });
 
 const ESP_A_TIP = { k:'Part · CAN reader + key sender (ESP-NOW stage)', t:'ESP32-A: reads the CAN and the optocoupler, radios everything to ESP32-B',
   facts:[['CAN side', 'unchanged: SN65HVD230 on 3V3 / GND / G4, listen-only'], ['Key input', 'GPIO32 (internal pull-up) ← opto V4; GND ← opto output G'], ['Radio', 'ESP-NOW to ESP32-B only: CAN messages (~10 per packet) plus KEY ON / KEY OFF in every packet, at least 5× a second'], ['Power', 'converter USB 4 → 5V / GND'], ['USB-C', 'no cable to the Pi in the car; only for flashing, or a USB capture when you need a perfect log']],
@@ -603,12 +614,12 @@ const OP_TIP = { k:'Part · signal isolator (ESP-NOW stage)', t:'PC817 optocoupl
   M.tips.op = s => s === 4 ? OP_TIP : (typeof oo === 'function' ? oo(s) : oo); }
 Object.assign(M.tips, {
   enb: { k:'Part · radio receiver (ESP-NOW stage)', t:'ESP32-B: receives everything from ESP32-A, feeds the Pi',
-    facts:[['Power', 'Pi pin 2 (5 V) and pin 9 (GND): live even while the Pi is shut down'], ['CAN data', 'TX2 (GPIO17) → Pi pin 33 (UART5 RX), 921600 baud, same text lines as the USB capture'], ['Key', 'GPIO27 → Pi pin 5 (GPIO3)'], ['Listens to', 'only ESP32-A’s MAC address']],
+    facts:[['Power', 'Pi pin 2 (5 V) and pin 34 (GND): live even while the Pi is shut down'], ['CAN data', 'TX2 (GPIO17) → Pi pin 33 (UART5 RX), 921600 baud, same text lines as the USB capture'], ['Key', 'GPIO27 → Pi pin 5 (GPIO3)'], ['Listens to', 'only ESP32-A’s MAC address']],
     h:'<p>Writes every CAN message it receives to the Pi’s second serial port in the same format the capture rig used, so <code>capture.py</code> and the decoder work unchanged (<code>--port /dev/ttyAMA5</code>). It also writes a status line when packets were lost.</p><p><b>Key:</b> “KEY ON” → GPIO27 LOW (Pi pin 5 LOW). “KEY OFF” for 2 s → GPIO27 becomes an <b>input</b> (lets go) and the Pi’s pull-up makes pin 5 HIGH; the <code>acc-shutdown</code> service shuts down 10 s later. <b>Silence is not “off”</b>: if packets stop, B keeps the last state, so a radio dropout while driving can’t shut the Pi down. Only after 60 s of silence does it let go.</p><p>Pin 2 stays live while the Pi is halted, so B keeps listening and <b>wakes the Pi</b> when the key comes back.</p>',
     warn:'Never drive GPIO27 HIGH: let go instead, so a dead or rebooting B reads as “key off”, never a stuck “on”.' },
   enuart: { k:'Wire · CAN data', t:'ESP32-B TX2 (GPIO17) → Pi pin 33 (GPIO13, UART5 RX)',
     facts:[['Speed', '921600 baud, 3.3 V logic on both sides'], ['Pi setup', '<code>dtoverlay=uart5</code> in config.txt; the port shows up as /dev/ttyAMA5 (check <code>ls /dev/ttyAMA*</code>)'], ['Why not pins 8 / 10', 'the GPS uses the main serial port']],
-    h:'<p>The wired last metre of the CAN data: radio from ESP32-A to B, then this one wire into the Pi. Pin 33 is in the lower half of the header (not drawn): left row, 17th pin from the top. Ground is shared through pin 9.</p>' },
+    h:'<p>The wired last metre of the CAN data: radio from ESP32-A to B, then this one wire into the Pi. Pin 33 is in the lower half of the header (not drawn): left row, 17th pin from the top. Ground is shared through pin 34, right next to pin 33.</p>' },
   en5a: { k:'Wire · 5 V power', t:'Converter USB 4 → ESP32-A 5V / GND',
     facts:[['Cable', 'a USB-A cable with the far end cut: red = 5 V → ESP32 5V (VIN), black = GND → ESP32 GND'], ['Live', 'whenever the relay is on: key on, and the 90 s after key off, even while the Pi is halted']],
     h:'<p>ESP32-A now gets its power straight from the converter, like the Pi, so it keeps running while the Pi is shut down and can wake it. Its USB-C cable to the Pi stays, for the CAN data.</p><p>Drawn as two short ends: the cable runs from the converter’s <b>USB 4</b> (top) to these pins.</p>',
@@ -617,7 +628,7 @@ Object.assign(M.tips, {
   opgA: { k:'Wire · ground', t:'Opto output G → ESP32-A GND', h:'<p>Output-side ground of the optocoupler to an ESP32-A GND pin (not the input-side G).</p>' },
   en5b: { k:'Wire · 5 V', t:'Pi pin 2 (5 V) → ESP32-B 5V / VIN', facts:[['Live', 'whenever the relay powers the Pi, running or halted']], h:'<p>The 5 V header pins connect straight to the Pi’s power input, so ESP32-B stays on while the Pi is shut down and can wake it. Never the ESP32’s 3V3 pin.</p>' },
   ensig: { k:'Wire · key signal', t:'ESP32-B GPIO27 → Pi pin 5 (GPIO3)', facts:[['Key on', 'LOW'], ['Key off', 'HIGH (B lets go; the Pi’s pull-up)']], h:'<p>Exactly the signal the optocoupler gave the Pi before: the <code>acc-shutdown</code> service and the wake-up don’t change.</p>' },
-  engb: { k:'Wire · ground', t:'ESP32-B GND → Pi pin 9 (GND)', h:'<p>Common ground between ESP32-B and the Pi, the pin the optocoupler used.</p>' },
+  engb: { k:'Wire · ground', t:'ESP32-B GND → Pi pin 34 (GND)', h:'<p>Common ground between ESP32-B and the Pi, the pin the optocoupler used.</p>' },
 });
 
 CONN.push(
@@ -628,11 +639,11 @@ CONN.push(
   R([4], 'Power', 'Converter <b>USB 4</b> (cut USB cable)', 'ESP32-A <b>5V</b> (red), <b>GND</b> (black)', COL.v5, 'USB-A cable, far end cut'),
   R([4], 'Key signal (ESP-NOW)', 'Pi <b>pin 2</b> (5 V)', 'ESP32-B <b>5V / VIN</b>', COL.v5, 'Dupont'),
   R([4], 'Key signal (ESP-NOW)', 'ESP32-B <b>GPIO27</b>', 'Pi <b>pin 5</b> (GPIO3)', COL.sig, 'Dupont'),
-  R([4], 'Key signal (ESP-NOW)', 'ESP32-B <b>GND</b>', 'Pi <b>pin 9</b> (GND)', COL.lgnd, 'Dupont'));
+  R([4], 'Key signal (ESP-NOW)', 'ESP32-B <b>GND</b>', 'Pi <b>pin 34</b> (GND, next to pin 33)', COL.lgnd, 'Dupont'));
 for (const r of CONN) if (!r.st.includes(4) && r.st.includes(1) && !/^Opto <b>(V4|GND)/.test(r.from) && !/^ESP32 <b>USB-C/.test(r.from)) r.st = r.st.concat(4);
 FUSES[4] = FUSES[1];
 NOTES[4] = [
-  'Two ESP32s, <b>everything by radio</b>. <b>ESP32-A</b> = the CAN reader (SN65HVD230 unchanged) plus the optocoupler, powered from converter USB 4. <b>ESP32-B</b> at the Pi: TX2 → pin 33 (CAN data), GPIO27 → pin 5 (key), power from pin 2, GND pin 9. No USB cable between ESP32-A and the Pi.',
+  'Two ESP32s, <b>everything by radio</b>. <b>ESP32-A</b> = the CAN reader (SN65HVD230 unchanged) plus the optocoupler, powered from converter USB 4. <b>ESP32-B</b> at the Pi: TX2 → pin 33 (CAN data), GPIO27 → pin 5 (key), power from pin 2, GND pin 34. No USB cable between ESP32-A and the Pi.',
   'Key on: opto → A’s GPIO32 LOW → packets say KEY ON → B holds pin 5 LOW. Key off: packets say KEY OFF → after 2 s B lets go → the Pi shuts down 10 s later → the relay cuts power at 90 s. Key back on within the 90 s: the halted Pi wakes.',
   '<b>Lost packets, handled:</b> (1) A sends addressed to B, so the radio confirms and retries each packet, and A resends once more if it still failed. (2) Every packet has a sequence number; B reports any gap to the Pi, so the logs show exactly what was missed. (3) The car repeats each CAN message every 10–100 ms, so a lost one is replaced by the next copy; the decoder keeps the last value and marks a signal stale after 1 s without news. (4) Trip distance and fuel bridge gaps up to 2 s. (5) The key state is sent in every packet and B only lets go on an explicit KEY OFF (or after 60 s of silence), so a dropout while driving can’t shut the Pi down.',
   'For a recording that must be complete (new signal hunting), plug ESP32-A’s USB-C into the Pi as before: same firmware, same lines.',
@@ -650,13 +661,13 @@ if (typeof GUIDE !== 'undefined') {
         { where:'home', t:'Power ESP32-A from the converter', p:['esp', 'cv'], w:['en5a'],
           h:'Cut the far end off a USB-A cable: red → ESP32-A <b>5V (VIN)</b>, black → <b>GND</b>. Plug it into converter <b>USB 4</b>. Do the back-feed check before also plugging its USB-C into the Pi.', test:'E1' },
         { where:'home', t:'Desk test of the radio link', p:['esp', 'enb', 'op', 'pi'], w:['opsA', 'opgA', 'en5b', 'ensig', 'engb'],
-          h:'On the desk setup: opto V4 → ESP32-A <b>GPIO32</b>, opto output G → ESP32-A <b>GND</b>. B: 5V → Pi <b>pin 2</b>, GND → <b>pin 9</b>, GPIO27 → <b>pin 5</b>, TX2 → <b>pin 33</b>. The KEY wire plays the ignition.', test:'E2' });
+          h:'On the desk setup: opto V4 → ESP32-A <b>GPIO32</b>, opto output G → ESP32-A <b>GND</b>. B: 5V → Pi <b>pin 2</b>, GND → <b>pin 34</b>, GPIO27 → <b>pin 5</b>, TX2 → <b>pin 33</b>. The KEY wire plays the ignition.', test:'E2' });
       continue;
     }
     if (st.t === 'ESP32 → Pi') { wiring.push({ where:'car', t:'No USB cable to the Pi', p:['esp'], h:'ESP32-A’s USB-C stays empty in the car: its data goes by radio to ESP32-B. Keep a cable handy for flashing or a USB capture.' }); continue; }
     if (st.t === 'Opto output → Pi') {
       wiring.push({ where:'car', t:'Opto output → ESP32-A', p:['op', 'esp'], w:['opsA', 'opgA'], h:'Opto <b>V4</b> → ESP32-A <b>GPIO32</b>, opto output <b>G</b> → an ESP32-A <b>GND</b> pin. Output VCC: not connected.' },
-                  { where:'car', t:'ESP32-B → Pi', p:['enb', 'pi'], w:['en5b', 'ensig', 'engb', 'enuart'], h:'Pi off. ESP32-B next to the Pi: 5V → <b>pin 2</b>, GND → <b>pin 9</b>, GPIO27 → <b>pin 5</b>, TX2 (GPIO17) → <b>pin 33</b>.' });
+                  { where:'car', t:'ESP32-B → Pi', p:['enb', 'pi'], w:['en5b', 'ensig', 'engb', 'enuart'], h:'Pi off. ESP32-B next to the Pi: 5V → <b>pin 2</b>, GND → <b>pin 34</b>, GPIO27 → <b>pin 5</b>, TX2 (GPIO17) → <b>pin 33</b>.' });
       continue;
     }
     wiring.push(st);

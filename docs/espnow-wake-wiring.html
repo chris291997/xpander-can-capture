@@ -89,7 +89,7 @@
       <tr><td><span class="sw" style="background:#e03131"></span></td><td>XY-3606T <b>USB 4</b> (cut USB cable)</td><td>ESP32-A <b>5V</b> red, <b>GND</b> black</td></tr>
       <tr><td><span class="sw" style="background:#7048e8"></span></td><td>ESP32-A (radio)</td><td>ESP32-B (radio): no wire</td></tr>
       <tr><td><span class="sw" style="background:#e03131"></span></td><td>Pi <b>pin 2 (5 V)</b></td><td>ESP32-B <b>5V / VIN</b></td></tr>
-      <tr><td><span class="sw" style="background:var(--gnd)"></span></td><td>Pi <b>pin 9 (GND)</b></td><td>ESP32-B <b>GND</b></td></tr>
+      <tr><td><span class="sw" style="background:var(--gnd)"></span></td><td>Pi <b>pin 34 (GND)</b>, right next to pin 33</td><td>ESP32-B <b>GND</b></td></tr>
       <tr><td><span class="sw" style="background:#2f9e44"></span></td><td>ESP32-B <b>GPIO27</b></td><td>Pi <b>pin 5 (GPIO3)</b>: key</td></tr>
       <tr><td><span class="sw" style="background:#1c7ed6"></span></td><td>ESP32-B <b>TX2</b> (GPIO17)</td><td>Pi <b>pin 33</b> (GPIO13, UART5 RX): CAN data</td></tr>
     </table>
@@ -177,7 +177,7 @@ text(440, 742, 'odd pins on the bottom row, even pins on the top row', { size: 1
 const px = k => 466 + Math.floor((k - 1) / 2) * 28;
 const py = k => k % 2 ? 518 : 490;
 el('rect', { x: 448, y: 474, width: 570, height: 62, rx: 6, fill: '#111', opacity: 0.85 });
-const USED = { 2: C.v5, 5: C.sig, 9: '#888', 33: '#1c7ed6' };
+const USED = { 2: C.v5, 5: C.sig, 33: '#1c7ed6', 34: '#888' };
 const OTHER = [1, 6, 8, 10, 7, 14, 17, 15, 16];   // GPS, DHT11, compass: unchanged
 for (let k = 1; k <= 40; k++) {
   const c = USED[k] || (OTHER.includes(k) ? '#868e96' : '#d4af37');
@@ -191,13 +191,13 @@ text(440, 765, 'grey pins = already used (GPS, DHT11, compass), unchanged', { si
 
 // ── ESP32-B, right of the Pi
 box(1130, 455, 350, 290, 'ESP32-B · receiver', null);
-pin(1130, 500, '5V / VIN', 'left'); pin(1130, 575, 'TX2 (GPIO17)', 'left'); pin(1130, 610, 'GND', 'left'); pin(1130, 645, 'GPIO27', 'left');
+pin(1130, 500, '5V / VIN', 'left'); pin(1130, 530, 'GND', 'left'); pin(1130, 575, 'TX2 (GPIO17)', 'left'); pin(1130, 645, 'GPIO27', 'left');
 ['next to the Pi', 'TX2 → pin 33: CAN data', 'KEY ON → pin 5 LOW', 'KEY OFF 2 s → let go', 'silence: keeps state'].forEach((l, i) => text(1290, 520 + i * 21, l, { cls: 'muted', size: 14 }));
 
 // wires B → Pi: top-row pin from above, bottom-row pins from below (no crossings)
 wire([[1123, 500], [1090, 500], [1090, 445], [px(2), 445], [px(2), py(2) - 13]], C.v5, 'pin 2 · 5V → ESP32-B', 620, 465);
 wire([[1123, 575], [px(33), 575], [px(33), py(33) + 13]], '#1c7ed6', 'pin 33 · GPIO13 · UART5 RX ← TX2', px(33) - 4, 598, { anchor: 'end' });
-wire([[1123, 610], [px(9), 610], [px(9), py(9) + 13]], C.gnd, 'pin 9 · GND', px(9) + 10, 632);
+wire([[1123, 530], [1075, 530], [1075, 460], [px(34), 460], [px(34), py(34) - 13]], C.gnd, 'pin 34 · GND (next to 33)', 820, 436);
 wire([[1123, 645], [px(5), 645], [px(5), py(5) + 13]], C.sig, 'pin 5 · GPIO3 · key (LOW = on)', px(5) + 10, 667);
 
 // ── optocoupler: ACC in, output to ESP32-A

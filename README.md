@@ -771,6 +771,13 @@ Chassis ground ──> relay GND, GND_T, optocoupler G, XY-3606T VIN−
   Pi's own built-in 1.8 kΩ pull-up on GPIO3 supplies the HIGH. No wire from this board carries any
   voltage to the Pi.
   - **Key on** → LED lit → OUT1 pulls pin 5 **LOW**. **Key off** → pin 5 goes **HIGH**.
+  - ⚠️ **HY-M154 boards: bridge the output resistor.** Each of its 4 channels has a **3 kΩ (302) resistor
+    in series with its output** (Vx). Against GPIO3's strong 1.8 kΩ pull-up, pin 5 then only falls to
+    ≈ 2.1 V and the Pi still reads `hi`. Fix: solder a wire strand (or blob) across that channel's output
+    302, leaving the resistor in place (channel 4 = the one just below the top-left terminal). Check: V4 ↔
+    far end of the resistor beeps, V4 ↔ G doesn't; car ON → `pinctrl get 3` = `lo`. Our build uses
+    **channel 4** (ACC → IN4, V4 → pin 5, G → pin 9). Tested 2026-12-28: `lo`/`hi`, clean shutdown and
+    wake all work. Wiring photos: [docs/opto-pi-wiring.html](docs/opto-pi-wiring.html).
   - **Shutdown:** a small script shuts the Pi down once pin 5 has stayed HIGH for **10 s**. Not the
     instant `gpio-shutdown` overlay: on many cars ACC drops for a moment while the engine cranks.
     That script is [`pi/acc_shutdown.py`](pi/acc_shutdown.py). It only arms after it has seen the key **on**

@@ -45,7 +45,6 @@
 <main>
   <section class="card">
     <p id="missing" class="warn">The board photos aren't here (they're kept out of git, so they only show on the PC where they were saved: <code>docs/parts/</code>). The wires and labels below still show where everything goes.</p>
-    <div class="modes"><button data-m="ohm">① Resistance test (do this first)</button><button data-m="pin11">② If OL: white wire on pin 11</button><button data-m="pin5">Now: pin 5 (reads 2.14 V)</button></div>
     <svg id="dia" viewBox="0 0 2130 1420" role="img" aria-label="Wiring between the optocoupler and the Raspberry Pi"></svg>
   </section>
   <section class="card">
@@ -59,43 +58,29 @@
     <p><b>Timeline after you switch the car off:</b> 0 s pin 5 goes <code>hi</code> → 10 s the Pi shuts down → 90 s the relay clicks and cuts the power.
       Without this signal the Pi would run until the power is cut, like pulling the plug: that can corrupt the SD card.</p>
     <p><b>Why not a plain wire:</b> the car's 12 V would destroy the Pi's 3.3 V pin. Inside the optocoupler the signal crosses as <b>light</b>, so the car's 12 V never touches the Pi.</p>
-    <h2>Next test: resistance across the two output screws</h2>
-    <p>Your <b>2.14 V</b> matches a 3 kΩ resistor (the board's "302" parts) against the Pi's 1.8 kΩ on pin 5: 3.3 V × 3 ÷ (3 + 1.8) ≈ 2.1 V. This test shows whether such a resistor sits between your two output screws.</p>
-    <ol>
-      <li><b>Car OFF.</b> Pull the white and black wires <b>off the Pi</b>, so the board is on its own.</li>
-      <li>Meter on <b>20kΩ</b>. Probes on the <b>two left screws of the lit row</b> (where white and black are). Either way round.</li>
-    </ol>
+    <h2>The fix: resistor A bridged (done, works)</h2>
+    <p>Each of the 4 optocouplers has a <b>3 kΩ resistor (302) in series with its output</b>. For channel 4 that's resistor <b>A</b>, just below the top-left terminal.
+      Against pin 5's strong pull-up on the Pi (≈ 1.8 kΩ) it only let pin 5 fall to <b>≈ 2.1 V</b>, which the Pi still reads as <code>hi</code>.</p>
     <table>
-      <tr><th>Reading</th><th>Means</th><th>Fix</th></tr>
-      <tr><td><b>≈ 3.0</b> (3 kΩ)</td><td>The wires are on a terminal pair with a resistor across it, so pin 5 sits at ≈ 2.1 V whatever the car does</td><td class="ok">Keep pin 5 (keeps the wake feature). Move one wire to the real output: send a close-up of the <b>small print beside the left screws</b></td></tr>
-      <tr><td><b>OL</b></td><td>Right terminals, but the optocoupler can't pull hard enough against pin 5</td><td>Use <b>pin 11</b> (button ② above the drawing)</td></tr>
+      <tr><th>Measurement</th><th>Before</th><th>After bridging A</th></tr>
+      <tr><td>V4 → G, 20kΩ, car OFF</td><td>0L</td><td class="ok">0L</td></tr>
+      <tr><td>V4 → G, 20kΩ, car ON</td><td>3.64 kΩ</td><td class="ok">≈ 0</td></tr>
+      <tr><td>Pi pin 5, car ON</td><td>2.14 V, <code>hi</code></td><td class="ok"><code>lo</code></td></tr>
+      <tr><td>Pi pin 5, car OFF</td><td><code>hi</code></td><td class="ok"><code>hi</code></td></tr>
     </table>
-    <h2>Earlier idea: pin 5 is too strong for the optocoupler</h2>
-    <p>Car ON, LED lit, you measured <b>2.14 V</b> between the white and black wires' screws. The optocoupler <b>is</b> switching, but only pulls pin 5 down to 2.14 V, and the Pi still counts that as <b>high</b>.
-      Pin 5 (GPIO3) has a <b>strong resistor</b> on the Pi's board that holds it at 3.3 V; the optocoupler gets only a small current from the car's 12 V through its own resistor, so it can't beat it. <b>Your wiring is right</b>: it's a strength mismatch.</p>
-    <h3>Test: move the white wire to pin 11</h3>
-    <p>Pin 11 (GPIO17) only has a <b>weak</b> built-in resistor, which the optocoupler can easily pull down.</p>
-    <ol>
-      <li><b>Car OFF.</b> Move the <b>white</b> wire from pin 5 to <b>pin 11</b>: inner column (next to the heatsink), <b>6th pin from the bottom</b>. Black stays on pin 9.</li>
-      <li><b>Car ON</b>, SSH in, then: <code>sudo pinctrl set 17 ip pu</code> (switches on pin 11's weak pull-up) and <code>pinctrl get 17</code>.</li>
-    </ol>
-    <table>
-      <tr><th>Car</th><th><code>pinctrl get 17</code></th><th>Meter pin 11 → pin 9</th></tr>
-      <tr><td>ON</td><td class="ok"><code>| lo</code></td><td class="ok">≈ 0.1–0.3 V</td></tr>
-      <tr><td>OFF (during the 90 s)</td><td class="ok"><code>| hi</code></td><td class="ok">≈ 3.3 V</td></tr>
-    </table>
-    <p>Works → I switch the shutdown script to pin 11. <b>Trade-off:</b> only pin 5 can wake a Pi that has shut down, so if you switch the car off and back on <b>within the same 90 s</b>, the Pi stays off until the next time you switch the car off and on.</p>
-    <p class="warn" style="display:none"><b>Right now:</b> pin 5 reads <code>hi</code> with the car ON, so the Pi would think the car is off. Next step: <b>swap the white and black wires at the optocoupler</b> (car OFF), then car ON → <code>pinctrl get 3</code> → <code>lo</code>.</p>
+    <p><b>How:</b> a strand of copper wire (or a solder blob) across resistor A's two metal ends, resistor left in place. Checks: V4 ↔ far end of A beeps; V4 ↔ G does <b>not</b> beep.</p>
+    <p><b>Wake works too:</b> switch the car off and quickly back on, and the Pi that had shut down boots again, because pin 5 going low wakes it. That's why we kept pin 5 instead of moving to pin 11.</p>
+    <p class="warn"><b>Replacing the board?</b> Any HY-M154 needs the same bridge on the channel you use (A = ch 4, B = ch 3, C = ch 2, D = ch 1).</p>
     <h2>4 wires: 2 from the car, 2 to the Pi</h2>
-    <p>Your wires are now on <b>channel 3</b> = the <b>2nd row from the top</b> (the bottom row is channel 1). Any channel works, as long as the input, the lit LED and the output are all on the <b>same row</b>. <b>Car OFF while you wire.</b></p>
+    <p>Everything is on <b>channel 4</b> = the <b>top row</b> (the bottom row is channel 1). The input, the lit LED and the output must all be on the <b>same row</b>. <b>Car OFF while you wire.</b></p>
     <table>
       <tr><th>Wire</th><th>From</th><th>To</th></tr>
-      <tr><td><span class="sw" style="background:#e03131"></span>①</td><td>ACC 12 V (ignition fuse tap, same wire as the relay's Trigger)</td><td>Board <b>IN3</b> (right side, lower screw)</td></tr>
+      <tr><td><span class="sw" style="background:#e03131"></span>①</td><td>ACC 12 V (ignition fuse tap, same wire as the relay's Trigger)</td><td>Board <b>IN4</b> (right side, lower screw)</td></tr>
       <tr><td><span class="sw" style="background:#4dabf7"></span>②</td><td>Chassis ground</td><td>Board input <b>G</b> (right side, upper screw)</td></tr>
-      <tr><td><span class="sw" style="background:#f76707"></span>③</td><td>Board <b>V3</b> (left side, lower screw)</td><td>Pi <b>pin 5</b> (GPIO3)</td></tr>
+      <tr><td><span class="sw" style="background:#f76707"></span>③</td><td>Board <b>V4</b> (left side, lower screw)</td><td>Pi <b>pin 5</b> (GPIO3)</td></tr>
       <tr><td><span class="sw" style="background:#212529;outline:2px solid #adb5bd"></span>④</td><td>Board output <b>G</b> (left side, upper screw)</td><td>Pi <b>pin 9</b> (ground)</td></tr>
     </table>
-    <p class="warn"><b>Which left screw is V3 and which is G?</b> Go by the tiny print beside the left screws, not by the drawing. If you can't read it: wire it as drawn, and if pin 5 stays <code>hi</code> with the car on, swap ③ and ④ at the board. Swapping can't damage anything.</p>
+    <p class="warn"><b>Which left screw is V4 and which is G?</b> Go by the tiny print beside the left screws, not by the drawing. If you can't read it: wire it as drawn, and if pin 5 stays <code>hi</code> with the car on, swap ③ and ④ at the board. Swapping can't damage anything.</p>
     <h3>Finding pin 5 and pin 9</h3>
     <ul>
       <li>Hold the Pi as in the photo: <b>USB ports at the top</b>, the pin header down the <b>left</b> side.</li>
@@ -112,15 +97,15 @@
     <p><b>Pi on its own</b> (wires ③ ④ not plugged in) always reads <code>hi</code> / 3.3 V: that's normal, it isn't a fault.</p>
     <h3>If it's <code>hi</code> with the car ON</h3>
     <ol>
-      <li><b>LED off?</b> The problem is the car side: ① has no 12 V or ② isn't grounded. Meter IN3 → G: ≈ 12 V with the car on.</li>
-      <li><b>LED lit?</b> Car OFF, <b>swap ③ and ④</b> at the board, car ON, try again.</li>
-      <li>Still <code>hi</code>: check the Dupont ends are fully on the <b>3rd</b> and <b>5th</b> pins of the right column. Car OFF and beep: V3 screw ↔ pin 5, G screw ↔ pin 9.</li>
+      <li><b>LED off?</b> The problem is the car side: ① has no 12 V or ② isn't grounded. Meter IN4 → G: ≈ 12 V with the car on.</li>
+      <li><b>LED lit?</b> Meter pin 5 → pin 9: ≈ 2.1 V means resistor A isn't bridged (or the bridge broke). Otherwise car OFF, <b>swap ③ and ④</b> at the board, try again.</li>
+      <li>Still <code>hi</code>: check the Dupont ends are fully on the <b>3rd</b> and <b>5th</b> pins of the right column. Car OFF and beep: V4 screw ↔ pin 5, G screw ↔ pin 9.</li>
     </ol>
     <h3>When it works</h3>
     <p>Install the clean shutdown once (README, under the delay relay):</p>
     <p><code>sudo cp ~/xpander-can-capture/pi/acc-shutdown.service /etc/systemd/system/</code><br>
        <code>sudo systemctl enable --now acc-shutdown</code></p>
-    <p>Car off → after 10 s the Pi shuts down by itself → at 90 s the relay cuts the power.</p>
+    <p>Car off → after 10 s the Pi shuts down by itself → at 90 s the relay cuts the power. <b>Tested 2026-12-28: works</b>, including the wake when the car comes back on within the 90 s.</p>
   </section>
 </main>
 <script>
@@ -128,14 +113,14 @@
 const OPTO = { x:60, y:70 }, PI = { x:1110, y:70 };
 const op = (x, y) => [OPTO.x + x, OPTO.y + y], pp = (x, y) => [PI.x + x, PI.y + y];
 const hdr = k => pp(196, 1094 - (k - 1) * 25.8);   // right column of the header, k-th pin from the bottom
-const MODE = ['#pin5', '#pin11'].includes(location.hash) ? location.hash.slice(1) : 'ohm';
+const MODE = 'pin5';
 const M11 = MODE === 'pin11', OHM = MODE === 'ohm';
 document.querySelectorAll('.modes button').forEach(b => {
   b.classList.toggle('on', b.dataset.m === MODE);
   b.onclick = () => { location.hash = b.dataset.m; location.reload(); };
 });
 const P = {
-  og: op(122, 625), ov: op(122, 682), ig: op(622, 625), iin: op(622, 682), led: op(410, 612),
+  og: op(122, 460), ov: op(122, 517), ig: op(622, 460), iin: op(622, 517), led: op(410, 447),
   pin1: hdr(1), pin5: hdr(3), pin9: hdr(5), pin11: hdr(6),
 };
 const SIG = M11 ? P.pin11 : P.pin5;
@@ -179,12 +164,12 @@ function callout(pt, lx, ly, t, col, anchor) {
 }
 if (!OHM) {
   s += callout(P.og, OPTO.x + 30, OPTO.y + 300, '④ G → Pi pin 9', BLK, 'start');
-  s += callout(P.ov, OPTO.x + 30, OPTO.y + 1190, M11 ? '③ V3 (white) → Pi pin 11' : '③ V3 (white) → Pi pin 5', '#d9480f', 'start');
+  s += callout(P.ov, OPTO.x + 30, OPTO.y + 1190, M11 ? '③ V3 (white) → Pi pin 11' : '③ V4 (white) → Pi pin 5', '#d9480f', 'start');
 }
 s += callout(P.ig, OPTO.x + 940, OPTO.y + 300, '② G ← chassis', '#1864ab', 'end');
-s += callout(P.iin, OPTO.x + 940, OPTO.y + 1190, '① IN3 ← ACC 12 V', RED, 'end');
+s += callout(P.iin, OPTO.x + 940, OPTO.y + 1190, '① IN4 ← ACC 12 V', RED, 'end');
 s += callout(P.led, OPTO.x + 480, OPTO.y + 240, 'LED: lit with key on', '#d9480f', 'middle');
-s += tag(OPTO.x + 480, OPTO.y + 1250, 'channel 3 = 2nd row (where your LED lights) · jumpers: leave', '#495057', 'middle', 26);
+s += tag(OPTO.x + 480, OPTO.y + 1250, 'channel 4 = top row · its output resistor A is bridged', '#495057', 'middle', 26);
 // labels: Pi
 if (!OHM) s += M11 ? tag(SIG[0] + 40, SIG[1] - 8, '③ pin 11 (6th from the bottom)', '#d9480f', 'start', 28)
            + tag(P.pin5[0] + 40, P.pin5[1] + 10, 'pin 5: now empty', '#868e96', 'start', 24)

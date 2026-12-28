@@ -45,7 +45,7 @@
 <main>
   <section class="card">
     <p id="missing" class="warn">The board photos aren't here (they're kept out of git, so they only show on the PC where they were saved: <code>docs/parts/</code>). The wires and labels below still show where everything goes.</p>
-    <div class="modes"><button data-m="pin11">Test: white wire on pin 11</button><button data-m="pin5">Original: pin 5 (too weak)</button></div>
+    <div class="modes"><button data-m="ohm">① Resistance test (do this first)</button><button data-m="pin11">② If OL: white wire on pin 11</button><button data-m="pin5">Now: pin 5 (reads 2.14 V)</button></div>
     <svg id="dia" viewBox="0 0 2130 1420" role="img" aria-label="Wiring between the optocoupler and the Raspberry Pi"></svg>
   </section>
   <section class="card">
@@ -59,7 +59,18 @@
     <p><b>Timeline after you switch the car off:</b> 0 s pin 5 goes <code>hi</code> → 10 s the Pi shuts down → 90 s the relay clicks and cuts the power.
       Without this signal the Pi would run until the power is cut, like pulling the plug: that can corrupt the SD card.</p>
     <p><b>Why not a plain wire:</b> the car's 12 V would destroy the Pi's 3.3 V pin. Inside the optocoupler the signal crosses as <b>light</b>, so the car's 12 V never touches the Pi.</p>
-    <h2>Finding: pin 5 is too strong for the optocoupler</h2>
+    <h2>Next test: resistance across the two output screws</h2>
+    <p>Your <b>2.14 V</b> matches a 3 kΩ resistor (the board's "302" parts) against the Pi's 1.8 kΩ on pin 5: 3.3 V × 3 ÷ (3 + 1.8) ≈ 2.1 V. This test shows whether such a resistor sits between your two output screws.</p>
+    <ol>
+      <li><b>Car OFF.</b> Pull the white and black wires <b>off the Pi</b>, so the board is on its own.</li>
+      <li>Meter on <b>20kΩ</b>. Probes on the <b>two left screws of the lit row</b> (where white and black are). Either way round.</li>
+    </ol>
+    <table>
+      <tr><th>Reading</th><th>Means</th><th>Fix</th></tr>
+      <tr><td><b>≈ 3.0</b> (3 kΩ)</td><td>The wires are on a terminal pair with a resistor across it, so pin 5 sits at ≈ 2.1 V whatever the car does</td><td class="ok">Keep pin 5 (keeps the wake feature). Move one wire to the real output: send a close-up of the <b>small print beside the left screws</b></td></tr>
+      <tr><td><b>OL</b></td><td>Right terminals, but the optocoupler can't pull hard enough against pin 5</td><td>Use <b>pin 11</b> (button ② above the drawing)</td></tr>
+    </table>
+    <h2>Earlier idea: pin 5 is too strong for the optocoupler</h2>
     <p>Car ON, LED lit, you measured <b>2.14 V</b> between the white and black wires' screws. The optocoupler <b>is</b> switching, but only pulls pin 5 down to 2.14 V, and the Pi still counts that as <b>high</b>.
       Pin 5 (GPIO3) has a <b>strong resistor</b> on the Pi's board that holds it at 3.3 V; the optocoupler gets only a small current from the car's 12 V through its own resistor, so it can't beat it. <b>Your wiring is right</b>: it's a strength mismatch.</p>
     <h3>Test: move the white wire to pin 11</h3>
@@ -117,9 +128,10 @@
 const OPTO = { x:60, y:70 }, PI = { x:1110, y:70 };
 const op = (x, y) => [OPTO.x + x, OPTO.y + y], pp = (x, y) => [PI.x + x, PI.y + y];
 const hdr = k => pp(196, 1094 - (k - 1) * 25.8);   // right column of the header, k-th pin from the bottom
-const M11 = location.hash !== '#pin5';
+const MODE = ['#pin5', '#pin11'].includes(location.hash) ? location.hash.slice(1) : 'ohm';
+const M11 = MODE === 'pin11', OHM = MODE === 'ohm';
 document.querySelectorAll('.modes button').forEach(b => {
-  b.classList.toggle('on', (b.dataset.m === 'pin11') === M11);
+  b.classList.toggle('on', b.dataset.m === MODE);
   b.onclick = () => { location.hash = b.dataset.m; location.reload(); };
 });
 const P = {
@@ -147,8 +159,10 @@ s += `<image href="parts/pi-mine.png" x="${PI.x}" y="${PI.y}" width="960" height
 s += tag(OPTO.x + 20, OPTO.y + 50, 'Optocoupler (HY-M154)', BLU, 'start', 34);
 s += tag(PI.x + 940, PI.y + 50, 'Raspberry Pi 4', BLU, 'end', 34);
 // Pi side: ③ V2 → pin 5 (outer lane), ④ G → pin 9 (inner lane); both run under the photos
-s += wire([P.ov, [40, P.ov[1]], [40, 1400], [1080, 1400], [1080, SIG[1]], SIG], ORG, '#fff');
-s += wire([P.og, [62, P.og[1]], [62, 1378], [1058, 1378], [1058, P.pin9[1]], P.pin9], BLK, '#adb5bd');
+if (!OHM) {
+  s += wire([P.ov, [40, P.ov[1]], [40, 1400], [1080, 1400], [1080, SIG[1]], SIG], ORG, '#fff');
+  s += wire([P.og, [62, P.og[1]], [62, 1378], [1058, 1378], [1058, P.pin9[1]], P.pin9], BLK, '#adb5bd');
+}
 // car side: ① ACC → IN2, ② chassis → input G, coming in from the gap between the photos
 s += wire([[1035, 700], [900, 700], [900, P.iin[1]], P.iin], RED, '#fff');
 s += wire([[1035, 640], [860, 640], [860, P.ig[1]], P.ig], LBL, '#fff');
@@ -156,27 +170,46 @@ s += `<rect x="1000" y="560" width="100" height="170" rx="10" fill="#fff" stroke
 s += tag(1050, 600, 'car', '#495057', 'middle', 26);
 // rings
 s += ring(P.ov, ORG) + ring(P.og, BLK) + ring(P.iin, RED) + ring(P.ig, LBL) + ring(P.led, '#f08c00', 18, true);
-s += ring(SIG, ORG, 14) + (M11 ? ring(P.pin5, '#adb5bd', 14, true) : '') + ring(P.pin9, BLK, 14) + ring(P.pin1, '#495057', 14, true);
+if (!OHM) s += ring(SIG, ORG, 14) + (M11 ? ring(P.pin5, '#adb5bd', 14, true) : '') + ring(P.pin9, BLK, 14) + ring(P.pin1, '#495057', 14, true);
 // labels: optocoupler, outside the board with leader lines
 function callout(pt, lx, ly, t, col, anchor) {
   const ex = anchor === 'end' ? lx + 12 : anchor === 'start' ? lx - 12 : lx;
   return `<line x1="${pt[0]}" y1="${pt[1]}" x2="${ex}" y2="${ly - 10}" stroke="#fff" stroke-width="8"/>
     <line x1="${pt[0]}" y1="${pt[1]}" x2="${ex}" y2="${ly - 10}" stroke="${col}" stroke-width="4"/>` + tag(lx, ly, t, col, anchor, 28);
 }
-s += callout(P.og, OPTO.x + 30, OPTO.y + 300, '④ G → Pi pin 9', BLK, 'start');
-s += callout(P.ov, OPTO.x + 30, OPTO.y + 1190, M11 ? '③ V3 (white) → Pi pin 11' : '③ V3 (white) → Pi pin 5', '#d9480f', 'start');
+if (!OHM) {
+  s += callout(P.og, OPTO.x + 30, OPTO.y + 300, '④ G → Pi pin 9', BLK, 'start');
+  s += callout(P.ov, OPTO.x + 30, OPTO.y + 1190, M11 ? '③ V3 (white) → Pi pin 11' : '③ V3 (white) → Pi pin 5', '#d9480f', 'start');
+}
 s += callout(P.ig, OPTO.x + 940, OPTO.y + 300, '② G ← chassis', '#1864ab', 'end');
 s += callout(P.iin, OPTO.x + 940, OPTO.y + 1190, '① IN3 ← ACC 12 V', RED, 'end');
 s += callout(P.led, OPTO.x + 480, OPTO.y + 240, 'LED: lit with key on', '#d9480f', 'middle');
 s += tag(OPTO.x + 480, OPTO.y + 1250, 'channel 3 = 2nd row (where your LED lights) · jumpers: leave', '#495057', 'middle', 26);
 // labels: Pi
-s += M11 ? tag(SIG[0] + 40, SIG[1] + 10, '③ pin 11 (6th from the bottom)', '#d9480f', 'start', 28)
+if (!OHM) s += M11 ? tag(SIG[0] + 40, SIG[1] + 10, '③ pin 11 (6th from the bottom)', '#d9480f', 'start', 28)
            + tag(P.pin5[0] + 40, P.pin5[1] + 10, 'pin 5: now empty', '#868e96', 'start', 24)
          : tag(SIG[0] + 40, SIG[1] + 10, '③ pin 5 (3rd from the bottom)', '#d9480f', 'start', 28);
 s += tag(P.pin9[0] + 40, P.pin9[1] + 10, '④ pin 9 (5th from the bottom)', BLK, 'start', 28);
 s += tag(P.pin1[0] + 40, P.pin1[1] + 12, 'pin 1', '#495057', 'start', 24);
 s += tag(PI.x + 480, PI.y + 1250, 'right-hand column of the header, USB ports at the top', '#495057', 'middle', 26);
 s += tag(1050, 760, '① ACC', RED, 'middle', 22) + tag(1050, 690, '② GND', '#1864ab', 'middle', 22);
+if (OHM) {
+  // meter probes on the two output screws of the lit row, nothing else connected to them
+  const probe = (pt, fx, fy, col) => `<line x1="${fx}" y1="${fy}" x2="${pt[0]}" y2="${pt[1]}" stroke="#fff" stroke-width="22" stroke-linecap="round"/>
+    <line x1="${fx}" y1="${fy}" x2="${pt[0]}" y2="${pt[1]}" stroke="${col}" stroke-width="14" stroke-linecap="round"/>
+    <circle cx="${pt[0]}" cy="${pt[1]}" r="20" fill="none" stroke="#fab005" stroke-width="6"/>`;
+  s += probe(P.og, 20, 330, '#212529') + probe(P.ov, 20, 1000, RED);
+  s += tag(OPTO.x + 40, OPTO.y + 300, 'probe on one screw', BLK, 'start', 28) + tag(OPTO.x + 40, OPTO.y + 1000, 'probe on the other', RED, 'start', 28);
+  s += tag(OPTO.x + 480, OPTO.y + 1190, 'the two LEFT screws of the lit row · wires OFF the Pi', '#d9480f', 'middle', 28);
+  s += `<rect x="1130" y="200" width="920" height="420" rx="20" fill="#fff" stroke="#495057" stroke-width="4" opacity=".95"/>`;
+  s += tag(1590, 270, 'Meter on 20kΩ · car OFF', BLU, 'middle', 38);
+  s += tag(1590, 350, '≈ 3.0  →  wrong pair of terminals', '#2b8a3e', 'middle', 34);
+  s += tag(1590, 395, '(a 3 kΩ resistor sits between them:', '#495057', 'middle', 26);
+  s += tag(1590, 430, 'keep pin 5, move one wire on the board)', '#495057', 'middle', 26);
+  s += tag(1590, 510, 'OL  →  the optocoupler is too weak', '#c92a2a', 'middle', 34);
+  s += tag(1590, 555, '(use pin 11: button ② above)', '#495057', 'middle', 26);
+  s += tag(PI.x + 480, PI.y + 760, 'Pi not involved in this test', '#868e96', 'middle', 30);
+}
 document.getElementById('dia').innerHTML = s;
 // photo missing? (e.g. on GitHub Pages)
 const probe = new Image();

@@ -48,16 +48,27 @@
     <svg id="dia" viewBox="0 0 2130 1420" role="img" aria-label="Wiring between the optocoupler and the Raspberry Pi"></svg>
   </section>
   <section class="card">
-    <h2 style="margin-top:0">4 wires: 2 from the car, 2 to the Pi</h2>
-    <p>Everything is on <b>channel 2</b> = the <b>3rd row</b> of the board as it sits in your photo (the bottom row is channel 1). <b>Car OFF while you wire.</b></p>
+    <h2 style="margin-top:0">What this is for</h2>
+    <p>The optocoupler tells the Pi <b>whether the car is on</b>, so the Pi can shut itself down safely before the delay relay cuts its power.</p>
+    <table>
+      <tr><th>Car</th><th>Optocoupler</th><th>Pi pin 5</th><th>The Pi</th></tr>
+      <tr><td><b>ON</b></td><td>12 V lights its LED → it <b>connects pin 5 to ground</b></td><td class="ok"><code>lo</code></td><td>keeps running</td></tr>
+      <tr><td><b>OFF</b></td><td>no 12 V, LED off → it <b>lets go</b> of pin 5</td><td class="ok"><code>hi</code></td><td>10 s later: <b>clean shutdown</b></td></tr>
+    </table>
+    <p><b>Timeline after you switch the car off:</b> 0 s pin 5 goes <code>hi</code> → 10 s the Pi shuts down → 90 s the relay clicks and cuts the power.
+      Without this signal the Pi would run until the power is cut, like pulling the plug: that can corrupt the SD card.</p>
+    <p><b>Why not a plain wire:</b> the car's 12 V would destroy the Pi's 3.3 V pin. Inside the optocoupler the signal crosses as <b>light</b>, so the car's 12 V never touches the Pi.</p>
+    <p class="warn"><b>Right now:</b> pin 5 reads <code>hi</code> with the car ON, so the Pi would think the car is off. Next step: <b>swap the white and black wires at the optocoupler</b> (car OFF), then car ON → <code>pinctrl get 3</code> → <code>lo</code>.</p>
+    <h2>4 wires: 2 from the car, 2 to the Pi</h2>
+    <p>Your wires are now on <b>channel 3</b> = the <b>2nd row from the top</b> (the bottom row is channel 1). Any channel works, as long as the input, the lit LED and the output are all on the <b>same row</b>. <b>Car OFF while you wire.</b></p>
     <table>
       <tr><th>Wire</th><th>From</th><th>To</th></tr>
-      <tr><td><span class="sw" style="background:#e03131"></span>①</td><td>ACC 12 V (ignition fuse tap, same wire as the relay's Trigger)</td><td>Board <b>IN2</b> (right side, lower screw)</td></tr>
+      <tr><td><span class="sw" style="background:#e03131"></span>①</td><td>ACC 12 V (ignition fuse tap, same wire as the relay's Trigger)</td><td>Board <b>IN3</b> (right side, lower screw)</td></tr>
       <tr><td><span class="sw" style="background:#4dabf7"></span>②</td><td>Chassis ground</td><td>Board input <b>G</b> (right side, upper screw)</td></tr>
-      <tr><td><span class="sw" style="background:#f76707"></span>③</td><td>Board <b>V2</b> (left side, lower screw)</td><td>Pi <b>pin 5</b> (GPIO3)</td></tr>
+      <tr><td><span class="sw" style="background:#f76707"></span>③</td><td>Board <b>V3</b> (left side, lower screw)</td><td>Pi <b>pin 5</b> (GPIO3)</td></tr>
       <tr><td><span class="sw" style="background:#212529;outline:2px solid #adb5bd"></span>④</td><td>Board output <b>G</b> (left side, upper screw)</td><td>Pi <b>pin 9</b> (ground)</td></tr>
     </table>
-    <p class="warn"><b>Which left screw is V2 and which is G?</b> Go by the tiny print beside the left screws, not by the drawing. If you can't read it: wire it as drawn, and if pin 5 stays <code>hi</code> with the car on, swap ③ and ④ at the board. Swapping can't damage anything.</p>
+    <p class="warn"><b>Which left screw is V3 and which is G?</b> Go by the tiny print beside the left screws, not by the drawing. If you can't read it: wire it as drawn, and if pin 5 stays <code>hi</code> with the car on, swap ③ and ④ at the board. Swapping can't damage anything.</p>
     <h3>Finding pin 5 and pin 9</h3>
     <ul>
       <li>Hold the Pi as in the photo: <b>USB ports at the top</b>, the pin header down the <b>left</b> side.</li>
@@ -74,9 +85,9 @@
     <p><b>Pi on its own</b> (wires ③ ④ not plugged in) always reads <code>hi</code> / 3.3 V: that's normal, it isn't a fault.</p>
     <h3>If it's <code>hi</code> with the car ON</h3>
     <ol>
-      <li><b>LED off?</b> The problem is the car side: ① has no 12 V or ② isn't grounded. Meter IN2 → G: ≈ 12 V with the car on.</li>
+      <li><b>LED off?</b> The problem is the car side: ① has no 12 V or ② isn't grounded. Meter IN3 → G: ≈ 12 V with the car on.</li>
       <li><b>LED lit?</b> Car OFF, <b>swap ③ and ④</b> at the board, car ON, try again.</li>
-      <li>Still <code>hi</code>: check the Dupont ends are fully on the <b>3rd</b> and <b>5th</b> pins of the right column. Car OFF and beep: V2 screw ↔ pin 5, G screw ↔ pin 9.</li>
+      <li>Still <code>hi</code>: check the Dupont ends are fully on the <b>3rd</b> and <b>5th</b> pins of the right column. Car OFF and beep: V3 screw ↔ pin 5, G screw ↔ pin 9.</li>
     </ol>
     <h3>When it works</h3>
     <p>Install the clean shutdown once (README, under the delay relay):</p>
@@ -91,7 +102,7 @@ const OPTO = { x:60, y:70 }, PI = { x:1110, y:70 };
 const op = (x, y) => [OPTO.x + x, OPTO.y + y], pp = (x, y) => [PI.x + x, PI.y + y];
 const hdr = k => pp(196, 1094 - (k - 1) * 25.8);   // right column of the header, k-th pin from the bottom
 const P = {
-  og: op(122, 790), ov: op(122, 850), ig: op(622, 790), iin: op(622, 850), led: op(410, 775),
+  og: op(122, 625), ov: op(122, 682), ig: op(622, 625), iin: op(622, 682), led: op(410, 612),
   pin1: hdr(1), pin5: hdr(3), pin9: hdr(5),
 };
 const pts = a => a.map(p => p.join(',')).join(' ');
@@ -131,11 +142,11 @@ function callout(pt, lx, ly, t, col, anchor) {
     <line x1="${pt[0]}" y1="${pt[1]}" x2="${ex}" y2="${ly - 10}" stroke="${col}" stroke-width="4"/>` + tag(lx, ly, t, col, anchor, 28);
 }
 s += callout(P.og, OPTO.x + 30, OPTO.y + 300, '④ G → Pi pin 9', BLK, 'start');
-s += callout(P.ov, OPTO.x + 30, OPTO.y + 1190, '③ V2 → Pi pin 5', '#d9480f', 'start');
+s += callout(P.ov, OPTO.x + 30, OPTO.y + 1190, '③ V3 → Pi pin 5', '#d9480f', 'start');
 s += callout(P.ig, OPTO.x + 940, OPTO.y + 300, '② G ← chassis', '#1864ab', 'end');
-s += callout(P.iin, OPTO.x + 940, OPTO.y + 1190, '① IN2 ← ACC 12 V', RED, 'end');
+s += callout(P.iin, OPTO.x + 940, OPTO.y + 1190, '① IN3 ← ACC 12 V', RED, 'end');
 s += callout(P.led, OPTO.x + 480, OPTO.y + 240, 'LED: lit with key on', '#d9480f', 'middle');
-s += tag(OPTO.x + 480, OPTO.y + 1250, 'channel 2 = 3rd row · jumpers: leave as they are', '#495057', 'middle', 26);
+s += tag(OPTO.x + 480, OPTO.y + 1250, 'channel 3 = 2nd row (where your LED lights) · jumpers: leave', '#495057', 'middle', 26);
 // labels: Pi
 s += tag(P.pin5[0] + 40, P.pin5[1] + 10, '③ pin 5 (3rd from the bottom)', '#d9480f', 'start', 28);
 s += tag(P.pin9[0] + 40, P.pin9[1] + 10, '④ pin 9 (5th from the bottom)', BLK, 'start', 28);

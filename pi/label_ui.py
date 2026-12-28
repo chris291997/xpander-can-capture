@@ -248,8 +248,9 @@ def page_html():
             return LABEL_TARGET.get(label, TARGET.get(name, 1))
         btns = "".join(f'<button class=b data-l="{label}" data-g="{goal(label)}">{text}<span class=n>0/{goal(label)}</span></button>'
                        for text, label in buttons)
-        own = ('<div class=row><input class=own placeholder="AVG km/L from the dash, e.g. 10.2" inputmode=decimal autocapitalize=off>'
-               '<button class=go>Mark</button></div>') if box else ""
+        field = ('<input class=own placeholder="group:state, e.g. wipers:on" autocapitalize=off>' if name == "Other" else
+                 '<input class="own num" type=number inputmode=decimal step=0.1 min=0 max=40 placeholder="AVG km/L, e.g. 10.2">')
+        own = f'<div class=row>{field}<button class=go>Mark</button></div>' if box else ""
         stop = ""
         if name == "Logs":
             own = ('<div id=recbox><div id=cur></div><button id=recbtn></button></div><button id=push disabled>Push to GitHub</button><div id=pushmsg></div><div id=logs class=logs>loading...</div>')

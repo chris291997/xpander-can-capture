@@ -1,0 +1,11 @@
+[Unit]
+Description=Clean shutdown when the ignition is off (GPIO3 / pin 5 HIGH for 10 s)
+After=multi-user.target
+
+[Service]
+ExecStart=/usr/bin/python3 /home/ceetoo/xpander-can-capture/pi/acc_shutdown.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

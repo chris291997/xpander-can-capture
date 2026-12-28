@@ -773,6 +773,18 @@ Chassis ground ──> relay GND, GND_T, optocoupler G, XY-3606T VIN−
   - **Key on** → LED lit → OUT1 pulls pin 5 **LOW**. **Key off** → pin 5 goes **HIGH**.
   - **Shutdown:** a small script shuts the Pi down once pin 5 has stayed HIGH for **10 s**. Not the
     instant `gpio-shutdown` overlay: on many cars ACC drops for a moment while the engine cranks.
+    That script is [`pi/acc_shutdown.py`](pi/acc_shutdown.py). It only arms after it has seen the key **on**
+    once since boot, so a Pi on the desk (pin 5 HIGH with nothing connected) never shuts itself down.
+    **Check the signal first:** `pinctrl get 3` shows `| lo` with the key on and `| hi` with it off.
+    **Install once:**
+    ```
+    sudo cp ~/xpander-can-capture/pi/acc-shutdown.service /etc/systemd/system/
+    sudo systemctl enable --now acc-shutdown
+    journalctl -u acc-shutdown -f     # watch it: "key on" / "key off" / "shutting down"
+    ```
+    **Test:** key off. About 10 s later the Pi shuts down (SSH drops, green LED stops), well before the
+    relay's 90 s cut. Stop `capture.py` (Logs tab → Stop recording) before you switch the key off, so the
+    log is closed properly.
   - **Wake:** a halted Pi 4 wakes when GPIO3 is pulled LOW, so turning the key back on during the
     90 s countdown starts it again. That's why the signal is LOW for "key on".
   - **Input side:** terminal names differ between boards. *IN1 + G*: ACC → IN1, chassis → G.

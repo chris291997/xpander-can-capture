@@ -1080,7 +1080,17 @@ See [The plan](#the-plan-step-by-step), Phases 4–6.
   odometer (type the reading each time the last digit changes, at least 3), the dash's AVG km/L (type it each time
   it changes), and the fuel scale end points (Fuel full, Low-fuel warning) whenever they happen.
 
-- [ ] **Reflash both ESP32s for the ESP-NOW link.** ESP32-A (the CAN reader): keep the CAN side listen-only, read
+- [ ] **Reflash both ESP32s for the ESP-NOW link.** Firmware is written and compiles (esp32 core 4.0.0):
+  `firmware/can_sniffer` (ESP32-A, fw 3) and `firmware/espnow_receiver` (ESP32-B, fw 1). Steps:
+  1. Flash ESP32-B (`espnow_receiver`). Serial Monitor at 921600: `# ... ready` and `waiting for ESP32-A`.
+  2. Flash ESP32-A (`can_sniffer`). Within a second both print `paired with ...` (they remember each other;
+     `pair` in either Serial Monitor forgets the partner).
+  3. Desk check on B's Serial Monitor: `# radio ... pkts=` rising, `lost=0`. Type `mirror` to see CAN lines too.
+  4. Wire B to the Pi (5V pin 2, GND pin 34, GPIO27 pin 5, TX2 pin 33), `dtoverlay=uart5`, reboot,
+     `python3 capture.py --check --port /dev/ttyAMA5`, then test E2 in the wiring guide.
+  By default only the 13 IDs the HUD decoder uses go over the radio (the bus has ~1,900 frames/s); `r all` on
+  ESP32-A sends everything. A's USB output always has every frame.
+  Original notes: ESP32-A (the CAN reader): keep the CAN side listen-only, read
   the optocoupler on GPIO32, send CAN messages + key state to ESP32-B (addressed to B, numbered packets, one
   resend). ESP32-B (the spare, at the Pi): CAN lines out on TX2 → Pi pin 33 (UART5, 921600 baud), GPIO27 → pin 5
   for the key (KEY OFF for 2 s or 60 s of silence → let go). Pi: `dtoverlay=uart5`, read with

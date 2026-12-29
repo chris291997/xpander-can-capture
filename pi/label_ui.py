@@ -14,12 +14,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # Tabs: (tab name, "parked" | "driving" | "other", title, how-to, [(button text, label), ...], show_text_box)
 TABS = [
-    ("To do", "driving", "Still to capture · the refuel",
-     "Speed is found. 1) NEXT REFUEL: tap 'Fuel before refuel' just before filling up and 'Fuel after refuel' once the tank is full. "
-     "2) OPTIONAL: reset the dash's AVG km/L, drive, and type the dash's km/L in the box at the end (just the number, e.g. 10.2), then tap Mark. "
+    ("To do", "driving", "Still to capture · optional extras",
+     "Fuel level and range are found (refuel 2026-12-29). Still useful, whenever it happens: 1) after a FULL tank, tap 'Fuel full (at F)'; "
+     "2) when the low-fuel light comes on, tap 'Low-fuel warning'. These two pin down the fuel % scale. "
+     "3) OPTIONAL: reset the dash's AVG km/L, drive, and type the dash's km/L in the box at the end (just the number, e.g. 10.2), then tap Mark. "
      "Start the engine first, then start capture.py, and check the CAN chip is green.", [
-         ("Fuel before refuel", "fuel:before"), ("Fuel after refuel", "fuel:after"),
-         ("Fuel 1/4", "fuel:quarter"), ("Fuel 3/4", "fuel:3quarter"),
          ("Fuel full (at F)", "fuel:full"), ("Low-fuel warning", "fuel:warning"),
      ], True),
     ("Lights", "parked", "Lights · engine running",

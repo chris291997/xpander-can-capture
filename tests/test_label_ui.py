@@ -53,7 +53,7 @@ class LabelUi(unittest.TestCase):
         try:
             base = f"http://127.0.0.1:{port}"
             html = urllib.request.urlopen(base + "/").read().decode()
-            self.assertIn('data-l="fuel:before"', html)
+            self.assertIn('data-l="fuel:full"', html)
             r = json.loads(urllib.request.urlopen(urllib.request.Request(base + "/mark", data=b"speed:40")).read())
             self.assertEqual(r, {"ok": True, "label": "speed:40"})
             st = json.loads(urllib.request.urlopen(base + "/status").read())

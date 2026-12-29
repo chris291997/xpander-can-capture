@@ -14,11 +14,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # Tabs: (tab name, "parked" | "driving" | "other", title, how-to, [(button text, label), ...], show_text_box)
 TABS = [
-    ("To do", "driving", "Still to capture · optional extras",
-     "Fuel level and range are found (refuel 2026-12-29). Still useful, whenever it happens: 1) after a FULL tank, tap 'Fuel full (at F)'; "
-     "2) when the low-fuel light comes on, tap 'Low-fuel warning'. These two pin down the fuel % scale. "
-     "3) OPTIONAL: reset the dash's AVG km/L, drive, and type the dash's km/L in the box at the end (just the number, e.g. 10.2), then tap Mark. "
-     "Start the engine first, then start capture.py, and check the CAN chip is green.", [
+    ("To do", "driving", "Still to capture · never looked for, and the fuel scale",
+     "Start the engine first, then start capture.py, and check the CAN chip is green. "
+     "1) PARKING BRAKE (parked, foot on the brake): pull it up, tap ON; release it, tap OFF. Three times. "
+     "2) ODOMETER (driving, passenger): type the dash odometer in the ODO box each time the last digit changes, e.g. 40662. At least 3 readings. "
+     "3) DASH AVG km/L (driving, passenger): type the AVG from the centre display each time it changes, e.g. 6.8. "
+     "4) FUEL SCALE, whenever it happens: tap 'Fuel full (at F)' after a full tank, 'Low-fuel warning' when that light comes on.", [
+         ("Parking brake ON", "pbrake:on"), ("Parking brake OFF", "pbrake:off"),
          ("Fuel full (at F)", "fuel:full"), ("Low-fuel warning", "fuel:warning"),
      ], True),
     ("Lights", "parked", "Lights · engine running",
@@ -106,7 +108,7 @@ TABS = [
 
 # How often to do each tab's actions (shown in a highlighted box on the tab).
 REPEAT = {
-    "To do": "Fuel: before and after one refuel. km/L (optional): once, at the end of a drive after resetting the dash average",
+    "To do": "Parking brake: 3× on and off. Odometer: every km, at least 3 readings. AVG km/L: each time it changes. Fuel full / warning: once each, when it happens",
     "Lights": "3 times each light: ON, then OFF",
     "Cabin": "3 times each lamp: ON, then OFF",
     "Seatbelt": "3 times each: buckle, then unbuckle. Sit down / get out: 2 times",
@@ -128,7 +130,8 @@ TARGET = {"To do": 1, "Lights": 3, "Cabin": 3, "Seatbelt": 3, "Horn": 3, "AC": 2
           "Wipers": 2, "Brake": 3, "Pedal": 3, "RPM": 1, "Coolant": 1, "Fuel": 1, "Speed": 1}
 # Buttons whose target differs from their tab's.
 LABEL_TARGET = {"ac:on": 3, "ac:off": 3, "recirc:on": 3, "recirc:off": 3, "rear_fan:on": 3, "rear_fan:off": 3,
-                "defog:on": 3, "defog:off": 3, "seat_pass:occupied": 2, "seat_pass:empty": 2}
+                "defog:on": 3, "defog:off": 3, "seat_pass:occupied": 2, "seat_pass:empty": 2,
+                "pbrake:on": 3, "pbrake:off": 3}
 
 _LOG_NAME = re.compile(r"^[A-Za-z0-9._-]+\.log(\.gz)?$")
 _STAMP = re.compile(r"^(capture-\d{8}-\d{6})")
@@ -246,8 +249,11 @@ def page_html():
         btns = "".join(f'<button class=b data-l="{label}" data-g="{goal(label)}">{text}<span class=n>0/{goal(label)}</span></button>'
                        for text, label in buttons)
         field = ('<input class=own placeholder="group:state, e.g. wipers:on" autocapitalize=off>' if name == "Other" else
-                 '<input class="own num" type=number inputmode=decimal step=0.1 min=0 max=40 placeholder="AVG km/L, e.g. 10.2">')
+                 '<input class="own num" data-p=kml type=number inputmode=decimal step=0.1 min=0 max=40 placeholder="AVG km/L, e.g. 10.2">')
         own = f'<div class=row>{field}<button class=go>Mark</button></div>' if box else ""
+        if name == "To do":
+            own += ('<div class=row><input class="own num" data-p=odo type=number inputmode=numeric step=1 min=0 max=999999 '
+                    'placeholder="ODO km, e.g. 40662"><button class=go>Mark</button></div>')
         stop = ""
         if name == "Logs":
             own = ('<div id=recbox><div id=cur></div><button id=recbtn></button></div><button id=push disabled>Push to GitHub</button><div id=pushmsg></div><div id=logs class=logs>loading...</div>')
@@ -347,7 +353,7 @@ async function mark(l,btn){
 }
 $$('.b').forEach(b=>b.onclick=()=>mark(b.dataset.l,b));
 $$('.go').forEach(g=>g.onclick=()=>{const i=g.previousElementSibling,v=i.value.trim();
-  if(v)mark(/^\d+([.,]\d+)?$/.test(v)?'kml:'+v.replace(',','.'):v,g);i.value='';});
+  if(v)mark(/^\\d+([.,]\\d+)?$/.test(v)?(i.dataset.p||'kml')+':'+v.replace(',','.'):v,g);i.value='';});
 $$('.own').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter')i.nextElementSibling.click();});
 let recording=null,canOk=true;
 function setRec(on){if(on===recording)return;recording=on;

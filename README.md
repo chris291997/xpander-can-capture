@@ -1076,6 +1076,10 @@ See [The plan](#the-plan-step-by-step), Phases 4–6.
 
 ### Later (recorded 2026-12-29)
 
+- [ ] **Capture the signals never looked for** (capture page → To do tab): parking brake (3× on/off, parked),
+  odometer (type the reading each time the last digit changes, at least 3), the dash's AVG km/L (type it each time
+  it changes), and the fuel scale end points (Fuel full, Low-fuel warning) whenever they happen.
+
 - [ ] **Reflash both ESP32s for the ESP-NOW link.** ESP32-A (the CAN reader): keep the CAN side listen-only, read
   the optocoupler on GPIO32, send CAN messages + key state to ESP32-B (addressed to B, numbered packets, one
   resend). ESP32-B (the spare, at the Pi): CAN lines out on TX2 → Pi pin 33 (UART5, 921600 baud), GPIO27 → pin 5

@@ -1076,9 +1076,10 @@ See [The plan](#the-plan-step-by-step), Phases 4–6.
 
 ### Later (recorded 2026-12-29)
 
-- [ ] **Capture the signals never looked for** (capture page → To do tab): parking brake (3× on/off, parked),
-  odometer (type the reading each time the last digit changes, at least 3), the dash's AVG km/L (type it each time
-  it changes), and the fuel scale end points (Fuel full, Low-fuel warning) whenever they happen.
+- [x] **Capture the signals never looked for.** Done 2026-12-29: parking brake `34A` b0.4, odometer `154` b5–7 × 0.1 km,
+  dash AVG km/L `152` b1 × 0.1 (in the decoder; ESP32-A radios them).
+- [ ] **Fuel scale end points** (capture page → To do tab): tap Fuel full (at F) after a full tank, Low-fuel warning
+  when that light comes on. Until then fuel % is a rough estimate.
 
 - [x] **Reflash both ESP32s for the ESP-NOW link.** Done 2026-12-29; desk test passed (paired, 2,600+ packets lost=0,
   key on → pin 5 lo, jumper off → Pi shut down, jumper on → Pi woke, data on /dev/ttyAMA5). Still to do: the car install.

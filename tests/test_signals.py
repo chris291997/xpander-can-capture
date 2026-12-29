@@ -160,7 +160,8 @@ class SimulatorTest(unittest.TestCase):
         car = replay_web.SimCar()
         for name, kind in [(n, e[1]) for n, e in replay_web.ENCODE.items() if n not in ("door_rear", "lamp_left", "lamp_right")]:
             want = True if kind == "bit" else {"speed_kmh": 72.5, "rpm": 2400, "pedal_pct": 40, "coolant_c": 92,
-                                               "fuel_lph": 6.3, "at_c": 75, "fuel_level_raw": 140, "range_km": 270}[name]
+                                               "fuel_lph": 6.3, "at_c": 75, "fuel_level_raw": 140, "range_km": 270,
+                                       "odometer_km": 40692.3, "kml_dash": 9.8}[name]
             car.set(name, want)
             self.assertEqual(self.decode(car)[name], want, name)
         for g in "PRND2L":
@@ -178,6 +179,21 @@ class SimulatorTest(unittest.TestCase):
         car.set("door_rear", False)
         self.assertFalse(self.decode(car)["door_any"])
 
+
+
+class NewSignalsTest(unittest.TestCase):
+    """Bytes copied from the 2026-12-29 drive: dash showed 40,668 km, 8.4 km/L, parking brake on."""
+
+    def test_real_frames(self):
+        d = signals.Decoder()
+        for t in (0.0, 0.1):                       # on/off signals need 2 frames in a row
+            d.feed(t, 0x154, bytes.fromhex("878700000e06349a"))
+            d.feed(t, 0x152, bytes.fromhex("0054006b000d0017"))
+            d.feed(t, 0x34A, bytes.fromhex("1100010000000000"))
+        v = d.values
+        self.assertEqual(v["odometer_km"], 40668.2)
+        self.assertEqual(v["kml_dash"], 8.4)
+        self.assertTrue(v["parking_brake"])
 
 if __name__ == "__main__":
     unittest.main()

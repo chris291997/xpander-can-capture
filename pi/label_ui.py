@@ -14,13 +14,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # Tabs: (tab name, "parked" | "driving" | "other", title, how-to, [(button text, label), ...], show_text_box)
 TABS = [
-    ("To do", "driving", "Still to capture · never looked for, and the fuel scale",
-     "Start the engine first, then start capture.py, and check the CAN chip is green. "
-     "1) PARKING BRAKE (parked, foot on the brake): pull it up, tap ON; release it, tap OFF. Three times. "
-     "2) ODOMETER (driving, passenger): type the dash odometer in the ODO box each time the last digit changes, e.g. 40662. At least 3 readings. "
-     "3) DASH AVG km/L (driving, passenger): type the AVG from the centre display each time it changes, e.g. 6.8. "
-     "4) FUEL SCALE, whenever it happens: tap 'Fuel full (at F)' after a full tank, 'Low-fuel warning' when that light comes on.", [
-         ("Parking brake ON", "pbrake:on"), ("Parking brake OFF", "pbrake:off"),
+    ("To do", "driving", "Still to capture · the fuel scale",
+     "Parking brake, odometer and dash AVG km/L are found (2026-12-29 drive). Only the fuel scale is left. "
+     "Whenever it happens: tap 'Fuel full (at F)' after a full tank, 'Low-fuel warning' when that light comes on.", [
          ("Fuel full (at F)", "fuel:full"), ("Low-fuel warning", "fuel:warning"),
      ], True),
     ("Lights", "parked", "Lights · engine running",
@@ -108,7 +104,7 @@ TABS = [
 
 # How often to do each tab's actions (shown in a highlighted box on the tab).
 REPEAT = {
-    "To do": "Parking brake: 3× on and off. Odometer: every km, at least 3 readings. AVG km/L: each time it changes. Fuel full / warning: once each, when it happens",
+    "To do": "Fuel full / warning: once each, when it happens",
     "Lights": "3 times each light: ON, then OFF",
     "Cabin": "3 times each lamp: ON, then OFF",
     "Seatbelt": "3 times each: buckle, then unbuckle. Sit down / get out: 2 times",
@@ -251,9 +247,6 @@ def page_html():
         field = ('<input class=own placeholder="group:state, e.g. wipers:on" autocapitalize=off>' if name == "Other" else
                  '<input class="own num" data-p=kml type=number inputmode=decimal step=0.1 min=0 max=40 placeholder="AVG km/L, e.g. 10.2">')
         own = f'<div class=row>{field}<button class=go>Mark</button></div>' if box else ""
-        if name == "To do":
-            own += ('<div class=row><input class="own num" data-p=odo type=number inputmode=numeric step=1 min=0 max=999999 '
-                    'placeholder="ODO km, e.g. 40662"><button class=go>Mark</button></div>')
         stop = ""
         if name == "Logs":
             own = ('<div id=recbox><div id=cur></div><button id=recbtn></button></div><button id=push disabled>Push to GitHub</button><div id=pushmsg></div><div id=logs class=logs>loading...</div>')

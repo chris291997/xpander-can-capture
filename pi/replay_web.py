@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 # Simulator: how to write each signal back into a CAN frame (the reverse of signals.py).
-# kind: bit (byte, bit) | u8 (byte, scale, offset) | be16 (byte, scale, offset)
+# kind: bit (byte, bit) | u8 / be16 / be24 (byte, scale, offset)
 ENCODE = {
     "door_driver": (0x425, "bit", 1, 1), "door_passenger": (0x425, "bit", 1, 2), "door_rear": (0x425, "bit", 1, 0),
     "hazard": (0x425, "bit", 6, 0),
@@ -37,10 +37,12 @@ ENCODE = {
     "pedal_pct": (0x210, "u8", 2, 1 / 2.5, 0), "coolant_c": (0x608, "u8", 0, 1, -40),
     "fuel_lph": (0x608, "be16", 5, 0.01, 0), "at_c": (0x418, "u8", 2, 1, -40),
     "fuel_level_raw": (0x154, "u8", 1, 1, 0), "range_km": (0x151, "be16", 1, 1, 0),
+    "parking_brake": (0x34A, "bit", 0, 4), "odometer_km": (0x154, "be24", 5, 0.1, 0), "kml_dash": (0x152, "u8", 1, 0.1, 0),
     "lamp_left": (0x315, "bit", 4, 1), "lamp_right": (0x315, "bit", 4, 2),
 }
 SIM_START = {"gear": "P", "lock": "unlocked", "speed_kmh": 0, "rpm": 750, "pedal_pct": 0, "coolant_c": 85,
-             "at_c": 60, "fuel_lph": 0.8, "fuel_level_raw": 120, "range_km": 220}
+             "at_c": 60, "fuel_lph": 0.8, "fuel_level_raw": 120, "range_km": 220,
+             "parking_brake": 1, "odometer_km": 40692, "kml_dash": 9.8}
 
 
 class SimCar:
@@ -81,6 +83,9 @@ class SimCar:
         raw = max(0, round((float(value) - offset) / scale))
         if kind == "u8":
             f[byte] = min(255, raw)
+        elif kind == "be24":
+            raw = min(0xFFFFFF, raw)
+            f[byte], f[byte + 1], f[byte + 2] = raw >> 16, raw >> 8 & 0xFF, raw & 0xFF
         else:
             raw = min(0xFFFF, raw)
             f[byte], f[byte + 1] = raw >> 8, raw & 0xFF

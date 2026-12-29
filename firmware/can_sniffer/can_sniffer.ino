@@ -58,8 +58,8 @@ static const uint32_t PACKET_MAX_WAIT_MS = 20;    // send a part-full packet aft
 static const uint32_t KEEPALIVE_MS = 200;         // at least 5 packets a second, even on a quiet bus
 static const uint32_t HELLO_EVERY_MS = 500;
 static const uint32_t SEND_TIMEOUT_MS = 50;
-static const uint32_t HUD_IDS[] = {0x151, 0x154, 0x200, 0x210, 0x215, 0x308, 0x315,
-                                   0x347, 0x349, 0x418, 0x424, 0x425, 0x608};
+static const uint32_t HUD_IDS[] = {0x151, 0x152, 0x154, 0x200, 0x210, 0x215, 0x308, 0x315,
+                                   0x347, 0x349, 0x34A, 0x418, 0x424, 0x425, 0x608};
 static const uint8_t BROADCAST[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 static const int QLEN = 24;
 

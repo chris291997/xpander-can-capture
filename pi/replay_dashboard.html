@@ -114,6 +114,7 @@
       <div class="lamp" id="l_wiper_rear" data-sim="wiper_rear">Rear wiper</div>
       <div class="lamp blue" id="l_ac" data-sim="ac">A/C</div>
       <div class="lamp amber" id="l_asc_off" data-sim="asc_off">ASC off</div>
+      <div class="lamp red" id="l_parking_brake" data-sim="parking_brake">(P) brake</div>
       <div class="lamp" id="l_coasting">ECO coasting</div>
     </div>
   </section>
@@ -129,11 +130,13 @@
     <div class="bar"><i id="fuelbar" style="background:var(--on)"></i></div>
     <div class="row"><span>Fuel level (raw)</span><b id="fuellvl">--</b></div>
     <div class="row"><span>Range</span><b id="range">--</b></div>
+    <div class="row"><span>Odometer</span><b id="odo">--</b></div>
   </section>
 
   <section class="card">
     <h2>Economy (worked out by the decoder)</h2>
     <div class="row"><span>Instant</span><b id="kmli">--</b></div>
+    <div class="row"><span>Average (dash)</span><b id="kmld">--</b></div>
     <div class="row"><span>Average since start</span><b id="kmlt">--</b></div>
     <div class="row"><span>Distance</span><b id="tkm">--</b></div>
     <div class="row"><span>Fuel used</span><b id="tl_used">--</b></div>
@@ -165,7 +168,8 @@ document.querySelectorAll('#speeds button').forEach(b => b.onclick = async () =>
 'PRND2L'.split('').forEach(g => $('gears').insertAdjacentHTML('beforeend', `<span id="g_${g}" data-sim="gear" data-v="${g}">${g}</span>`));
 const SLIDERS = [['speed_kmh', 'Speed km/h', 0, 200, 1], ['rpm', 'RPM', 0, 6000, 50], ['pedal_pct', 'Gas pedal %', 0, 100, 1],
   ['coolant_c', 'Coolant °C', 40, 120, 1], ['at_c', 'AT fluid °C', 20, 120, 1], ['fuel_lph', 'Fuel flow L/h', 0, 20, 0.1],
-  ['fuel_level_raw', 'Fuel level raw', 60, 160, 1], ['range_km', 'Range km', 0, 600, 10]];
+  ['fuel_level_raw', 'Fuel level raw', 60, 160, 1], ['range_km', 'Range km', 0, 600, 10],
+  ['kml_dash', 'Dash avg km/L', 0, 25, 0.1], ['odometer_km', 'Odometer km', 40000, 41000, 0.1]];
 SLIDERS.forEach(([n, l, lo, hi, st]) => $('sliders').insertAdjacentHTML('beforeend',
   `<div class="sl"><span>${l}</span><input type="range" id="s_${n}" min="${lo}" max="${hi}" step="${st}"><b id="sv_${n}">--</b></div>`));
 let lastV = {}, simOn = false, rearOpen = false, dragging = null;
@@ -224,7 +228,7 @@ async function poll() {
     $('tl').classList.toggle('on', v.lamp_left === true); $('tr').classList.toggle('on', v.lamp_right === true);
     $('tl').classList.toggle('stalk', v.turn_left === true); $('tr').classList.toggle('stalk', v.turn_right === true);
     onoff('l_coasting', v.coasting);
-    ['lights', 'high_beam', 'flash', 'fog', 'hazard', 'brake', 'wipers_front', 'wiper_rear', 'ac', 'asc_off'].forEach(n => onoff('l_' + n, v[n]));
+    ['lights', 'high_beam', 'flash', 'fog', 'hazard', 'brake', 'wipers_front', 'wiper_rear', 'ac', 'asc_off', 'parking_brake'].forEach(n => onoff('l_' + n, v[n]));
     $('coolant').textContent = v.coolant_c == null ? '--' : num(v.coolant_c) + ' °C'; $('coolbar').style.width = Math.max(0, Math.min(100, ((v.coolant_c || 0) - 20) / 1)) + '%';
     $('atf').textContent = v.at_c == null ? '--' : num(v.at_c) + ' °C'; $('atfbar').style.width = Math.max(0, Math.min(100, ((v.at_c || 0) - 20) / 1)) + '%';
     $('flow').textContent = v.fuel_lph == null ? '--' : num(v.fuel_lph, 1) + ' L/h';
@@ -232,6 +236,8 @@ async function poll() {
     $('fuelpct').textContent = v.fuel_pct == null ? '--' : num(v.fuel_pct) + ' %'; $('fuelbar').style.width = (v.fuel_pct || 0) + '%';
     $('range').textContent = v.range_km == null ? '--' : num(v.range_km) + ' km';
     $('kmli').textContent = v.kml_instant == null ? (v.speed_kmh > 5 ? 'coasting' : '--') : num(v.kml_instant, 1) + ' km/L';
+    $('odo').textContent = v.odometer_km == null ? '--' : num(v.odometer_km, 1) + ' km';
+    $('kmld').textContent = v.kml_dash == null ? '--' : num(v.kml_dash, 1) + ' km/L';
     $('kmlt').textContent = v.kml_trip == null ? '--' : num(v.kml_trip, 1) + ' km/L';
     $('tkm').textContent = v.trip_km == null ? '--' : num(v.trip_km, 2) + ' km';
     $('tl_used').textContent = v.trip_l == null ? '--' : num(v.trip_l, 2) + ' L';

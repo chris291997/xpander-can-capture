@@ -41,6 +41,10 @@ def be16(byte, scale=1.0, offset=0.0):
     return lambda d: round((d[byte] << 8 | d[byte + 1]) * scale + offset, 2)
 
 
+def be24(byte, scale=1.0, offset=0.0):
+    return lambda d: round((d[byte] << 16 | d[byte + 1] << 8 | d[byte + 2]) * scale + offset, 2)
+
+
 GEARS = {"P": "P", "R": "R", "N": "N", "D": "D", "2": "2", "L": "L"}
 
 
@@ -82,6 +86,7 @@ SIGNALS = [
     Signal("pedal_pct", 0x210, u8(2, 1 / 2.5), "%", step=10, label="Gas pedal"),
     Signal("brake", 0x315, bit(0, 0), label="Brake pedal"),
     Signal("asc_off", 0x200, bit(0, 4), label="Traction control switched off"),
+    Signal("parking_brake", 0x34A, bit(0, 4), label="Parking brake on"),
     # engine, fuel
     Signal("coolant_c", 0x608, u8(0, 1, -40), "°C", step=1, label="Coolant temperature"),
     Signal("fuel_lph", 0x608, be16(5, 0.01), "L/h", step=1, sure="likely", label="Fuel flow (0 when coasting)"),
@@ -90,6 +95,8 @@ SIGNALS = [
     # Refuel 2026-12-29: 102 -> 133, gauge photos ~41 % -> ~76 % (rough: % ~= (raw - 66) * 1.13; full ~ 154).
     Signal("fuel_level_raw", 0x154, u8(1), "", step=1, sure="likely", label="Fuel level (raw; 102 ≈ 41 %, 133 ≈ 76 %)"),
     Signal("range_km", 0x151, be16(1), "km", step=10, label="Range (distance to empty)"),
+    Signal("odometer_km", 0x154, be24(5, 0.1), "km", step=1, label="Odometer (0.1 km steps; the dash shows whole km)"),
+    Signal("kml_dash", 0x152, u8(1, 0.1), "km/L", step=0.1, label="Average km/L, as the dash shows it (updates every 30 s)"),
     # cabin
     Signal("belt_driver_off", 0x347, bit(0, 0), label="Driver seatbelt unbuckled"),
     Signal("belt_passenger_off", 0x347, bit(0, 4), label="Passenger seatbelt unbuckled"),

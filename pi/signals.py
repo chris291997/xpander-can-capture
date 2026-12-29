@@ -83,7 +83,10 @@ SIGNALS = [
     Signal("coolant_c", 0x608, u8(0, 1, -40), "°C", step=1, label="Coolant temperature"),
     Signal("fuel_lph", 0x608, be16(5, 0.01), "L/h", step=1, sure="likely", label="Fuel flow (0 when coasting)"),
     Signal("at_c", 0x418, u8(2, 1, -40), "°C", step=1, sure="likely", label="Transmission (AT) fluid temperature"),
-    Signal("fuel_level_raw", 0x3AC, u8(2), "", step=2, sure="candidate", label="Fuel level (raw, unconfirmed)"),
+    # 154 byte 1 = fuel level, damped (byte 0 is the same level unfiltered: it sloshes while driving).
+    # Refuel 2026-12-29: 102 -> 133, gauge photos ~41 % -> ~76 % (rough: % ~= (raw - 66) * 1.13; full ~ 154).
+    Signal("fuel_level_raw", 0x154, u8(1), "", step=1, sure="likely", label="Fuel level (raw; 102 ≈ 41 %, 133 ≈ 76 %)"),
+    Signal("range_km", 0x151, be16(1), "km", step=10, label="Range (distance to empty)"),
     # cabin
     Signal("belt_driver_off", 0x347, bit(0, 0), label="Driver seatbelt unbuckled"),
     Signal("belt_passenger_off", 0x347, bit(0, 4), label="Passenger seatbelt unbuckled"),

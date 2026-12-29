@@ -124,7 +124,7 @@ class SimulatorTest(unittest.TestCase):
         car = replay_web.SimCar()
         for name, kind in [(n, e[1]) for n, e in replay_web.ENCODE.items() if n != "door_rear"]:
             want = True if kind == "bit" else {"speed_kmh": 72.5, "rpm": 2400, "pedal_pct": 40, "coolant_c": 92,
-                                               "fuel_lph": 6.3, "at_c": 75, "fuel_level_raw": 140}[name]
+                                               "fuel_lph": 6.3, "at_c": 75, "fuel_level_raw": 140, "range_km": 270}[name]
             car.set(name, want)
             self.assertEqual(self.decode(car)[name], want, name)
         for g in "PRND2L":

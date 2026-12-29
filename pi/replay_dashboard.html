@@ -123,7 +123,8 @@
     <div class="row"><span>AT fluid <span class="likely">likely</span></span><b id="atf">--</b></div>
     <div class="bar"><i id="atfbar" style="background:var(--warn)"></i></div>
     <div class="row"><span>Fuel flow <span class="likely">likely</span></span><b id="flow">--</b></div>
-    <div class="row"><span>Fuel level (raw) <span class="likely">unconfirmed</span></span><b id="fuellvl">--</b></div>
+    <div class="row"><span>Fuel level (raw) <span class="likely">likely</span></span><b id="fuellvl">--</b></div>
+    <div class="row"><span>Range</span><b id="range">--</b></div>
   </section>
 
   <section class="card">
@@ -160,7 +161,7 @@ document.querySelectorAll('#speeds button').forEach(b => b.onclick = async () =>
 'PRND2L'.split('').forEach(g => $('gears').insertAdjacentHTML('beforeend', `<span id="g_${g}" data-sim="gear" data-v="${g}">${g}</span>`));
 const SLIDERS = [['speed_kmh', 'Speed km/h', 0, 140, 1], ['rpm', 'RPM', 0, 6000, 50], ['pedal_pct', 'Gas pedal %', 0, 100, 1],
   ['coolant_c', 'Coolant °C', 40, 120, 1], ['at_c', 'AT fluid °C', 20, 120, 1], ['fuel_lph', 'Fuel flow L/h', 0, 20, 0.1],
-  ['fuel_level_raw', 'Fuel level raw', 0, 255, 1]];
+  ['fuel_level_raw', 'Fuel level raw', 60, 160, 1], ['range_km', 'Range km', 0, 600, 10]];
 SLIDERS.forEach(([n, l, lo, hi, st]) => $('sliders').insertAdjacentHTML('beforeend',
   `<div class="sl"><span>${l}</span><input type="range" id="s_${n}" min="${lo}" max="${hi}" step="${st}"><b id="sv_${n}">--</b></div>`));
 let lastV = {}, simOn = false, rearOpen = false, dragging = null;
@@ -223,6 +224,7 @@ async function poll() {
     $('atf').textContent = v.at_c == null ? '--' : num(v.at_c) + ' °C'; $('atfbar').style.width = Math.max(0, Math.min(100, ((v.at_c || 0) - 20) / 1)) + '%';
     $('flow').textContent = v.fuel_lph == null ? '--' : num(v.fuel_lph, 1) + ' L/h';
     $('fuellvl').textContent = num(v.fuel_level_raw);
+    $('range').textContent = v.range_km == null ? '--' : num(v.range_km) + ' km';
     $('kmli').textContent = v.kml_instant == null ? (v.speed_kmh > 5 ? 'coasting' : '--') : num(v.kml_instant, 1) + ' km/L';
     $('kmlt').textContent = v.kml_trip == null ? '--' : num(v.kml_trip, 1) + ' km/L';
     $('tkm').textContent = v.trip_km == null ? '--' : num(v.trip_km, 2) + ' km';

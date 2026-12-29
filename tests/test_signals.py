@@ -25,7 +25,42 @@ class DecodeTest(unittest.TestCase):
         self.assertTrue(ch["door_any"])
         self.assertFalse(ch["door_passenger"])
         self.assertEqual(ch["lock"], "locked")
-        self.assertEqual(d.feed(1, 0x425, frame(0, 0, 0x02))["lock"], "unlocked")
+        self.assertNotIn("lock", d.feed(1, 0x425, frame(0, 0, 0x02)))     # one frame isn't enough
+        self.assertEqual(d.feed(1.1, 0x425, frame(0, 0, 0x02))["lock"], "unlocked")
+
+    def test_one_frame_glitch_is_ignored(self):
+        d = signals.Decoder()
+        d.feed(0, 0x418, frame(ord("D")))
+        d.feed(0.1, 0x418, frame(0x1F))                 # not a gear at all
+        d.feed(0.2, 0x418, frame(ord("R")))             # one stray R
+        d.feed(0.3, 0x418, frame(ord("D")))
+        self.assertEqual(d.values["gear"], "D")
+        d.feed(0.35, 0x315, frame(0, 0, 0))
+        d.feed(0.4, 0x315, frame(0, 0, 0x10))           # 70 ms right-stalk blip, as in the capture
+        d.feed(0.5, 0x315, frame(0, 0, 0))
+        self.assertFalse(d.values["turn_right"])
+
+    def test_sim_lamps_blink_with_the_stalk(self):
+        import replay_web
+        car = replay_web.SimCar()
+        car.set("turn_left", True)
+        seen = set()
+        for k in range(10):                             # 1 s at 10 frames a second
+            car.tick(k / 10)
+            seen.add(bool(car.frames[0x315][4] & 0x02))
+            self.assertFalse(car.frames[0x315][4] & 0x04)
+        self.assertEqual(seen, {True, False})
+
+    def test_fuel_pct_and_coasting(self):
+        d = signals.Decoder()
+        d.feed(0, 0x154, frame(102, 102))
+        self.assertEqual(d.values["fuel_pct"], 41)
+        d.feed(0, 0x215, frame(0x19, 0x00))             # 50 km/h
+        d.feed(0, 0x210, frame(0, 0, 0))                # foot off
+        d.feed(0, 0x608, frame(0, 0, 0, 0, 0, 0, 5))    # fuel cut
+        self.assertTrue(d.values["coasting"])
+        d.feed(1, 0x608, frame(0, 0, 0, 0, 0, 0x01, 0x80))  # 3.84 L/h
+        self.assertFalse(d.values["coasting"])
 
     def test_front_door_is_not_a_rear_door(self):
         d = signals.Decoder()
@@ -88,6 +123,7 @@ class ReplayTest(unittest.TestCase):
            "F 10.0 1 425 8 0000000000000000\n",
            "M 11.0 door_fl:open\n",
            "F 11.2 2 425 8 0003000000000000\n",
+           "F 11.3 2 425 8 0003000000000000\n",
            "F 12.0 3 215 8 0A00000000000000\n",
            "F 12.1 4 215 8 0A20000000000000\n"]
 
@@ -99,7 +135,7 @@ class ReplayTest(unittest.TestCase):
         self.assertIn("Driver door open", text)
         self.assertIn("ON", text)
         self.assertEqual(text.count("Speed"), 1)     # 20.0 -> 20.25 km/h is under the 1 km/h step
-        self.assertEqual((stats["frames"], stats["marks"]), (4, 1))
+        self.assertEqual((stats["frames"], stats["marks"]), (5, 1))
 
     def test_summary(self):
         dec, stats = replay.replay(self.LOG)
@@ -122,7 +158,7 @@ class SimulatorTest(unittest.TestCase):
     def test_round_trip(self):
         import replay_web
         car = replay_web.SimCar()
-        for name, kind in [(n, e[1]) for n, e in replay_web.ENCODE.items() if n != "door_rear"]:
+        for name, kind in [(n, e[1]) for n, e in replay_web.ENCODE.items() if n not in ("door_rear", "lamp_left", "lamp_right")]:
             want = True if kind == "bit" else {"speed_kmh": 72.5, "rpm": 2400, "pedal_pct": 40, "coolant_c": 92,
                                                "fuel_lph": 6.3, "at_c": 75, "fuel_level_raw": 140, "range_km": 270}[name]
             car.set(name, want)

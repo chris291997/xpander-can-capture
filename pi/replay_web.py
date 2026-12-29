@@ -37,6 +37,7 @@ ENCODE = {
     "pedal_pct": (0x210, "u8", 2, 1 / 2.5, 0), "coolant_c": (0x608, "u8", 0, 1, -40),
     "fuel_lph": (0x608, "be16", 5, 0.01, 0), "at_c": (0x418, "u8", 2, 1, -40),
     "fuel_level_raw": (0x154, "u8", 1, 1, 0), "range_km": (0x151, "be16", 1, 1, 0),
+    "lamp_left": (0x315, "bit", 4, 1), "lamp_right": (0x315, "bit", 4, 2),
 }
 SIM_START = {"gear": "P", "lock": "unlocked", "speed_kmh": 0, "rpm": 750, "pedal_pct": 0, "coolant_c": 85,
              "at_c": 60, "fuel_lph": 0.8, "fuel_level_raw": 120, "range_km": 220}
@@ -61,6 +62,8 @@ class SimCar:
             f = self.frames[0x425]
             f[2] = (f[2] & ~0x03) | (0x01 if value == "locked" else 0x02)
             return
+        if name in ("lamp_left", "lamp_right"):
+            raise ValueError("the indicator lamps follow the stalk and hazard switch: set turn_left / turn_right / hazard")
         if name not in ENCODE:
             raise ValueError(f"unknown signal {name}")
         can_id, kind, byte, *rest = ENCODE[name]
@@ -81,6 +84,16 @@ class SimCar:
         else:
             raw = min(0xFFFF, raw)
             f[byte], f[byte + 1] = raw >> 8, raw & 0xFF
+
+
+    def tick(self, t):
+        """Blink the indicator lamps like the car: 0.4 s on, 0.4 s off, while the stalk or hazard is on."""
+        f315, f425 = self.frames[0x315], self.frames[0x425]
+        lit = int(t / 0.4) % 2 == 0
+        hazard = bool(f425[6] & 0x01)
+        left = (hazard or f315[2] & 0x08) and lit
+        right = (hazard or f315[2] & 0x10) and lit
+        f315[4] = (f315[4] & ~0x06) | (0x02 if left else 0) | (0x04 if right else 0)
 
 
 class Session:
@@ -123,6 +136,7 @@ class Session:
         while not stop.is_set():
             t = time.monotonic() - t0
             with self.lock:
+                self.sim.tick(t)
                 frames = {i: bytes(f) for i, f in self.sim.frames.items()}
             changed = {}
             for can_id, data in frames.items():

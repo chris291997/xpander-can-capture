@@ -65,6 +65,9 @@ SIGNALS = [
     Signal("hazard", 0x425, bit(6, 0), label="Hazard switch"),
     Signal("turn_left", 0x315, bit(2, 3), label="Left turn signal (stalk)"),
     Signal("turn_right", 0x315, bit(2, 4), label="Right turn signal (stalk)"),
+    # the lamps themselves: blink on/off with the indicator (also during hazard)
+    Signal("lamp_left", 0x315, bit(4, 1), hidden=True, label="Left indicator lamp lit"),
+    Signal("lamp_right", 0x315, bit(4, 2), hidden=True, label="Right indicator lamp lit"),
     # lights, wipers
     Signal("lights", 0x424, bit(6, 1), label="Position / low beam on"),
     Signal("high_beam", 0x424, bit(6, 2), label="High beam"),
@@ -101,7 +104,17 @@ COMPUTED = {
     "trip_km": Signal("trip_km", -1, None, "km", step=0.5, label="Distance since start"),
     "trip_l": Signal("trip_l", -1, None, "L", step=0.1, sure="likely", label="Fuel used since start"),
     "kml_trip": Signal("kml_trip", -1, None, "km/L", step=0.5, sure="likely", label="Average km/L since start"),
+    # rough until a full-tank reading: refuel 2026-12-29 gave 102 ≈ 41 %, 133 ≈ 76 %
+    "fuel_pct": Signal("fuel_pct", -1, None, "%", step=5, sure="rough", label="Fuel level (rough %)"),
+    # rolling with the foot off the gas and the engine on fuel cut (the HUD's ECO coasting indicator)
+    "coasting": Signal("coasting", -1, None, sure="likely", label="Coasting (fuel cut)"),
 }
+
+FUEL_EMPTY_RAW, FUEL_PCT_PER_RAW = 66, 1.13
+
+
+def fuel_pct(raw):
+    return max(0, min(100, round((raw - FUEL_EMPTY_RAW) * FUEL_PCT_PER_RAW)))
 
 BY_NAME = {s.name: s for s in SIGNALS} | COMPUTED
 BY_ID = {}
@@ -113,6 +126,8 @@ class Decoder:
     """Latest value of every signal. feed() returns only what changed."""
 
     MAX_GAP = 2.0    # s: longer gaps in a signal (lost data) don't count towards distance / fuel
+    CONFIRM = 2      # on/off and text signals change only after this many frames in a row agree
+                     # (the captures had one-frame glitches in the gear and turn-stalk bytes)
 
     def __init__(self):
         self.values = {}
@@ -120,6 +135,7 @@ class Decoder:
         self._last = {}             # integration state: name -> (t, value)
         self.trip_km = 0.0
         self.trip_l = 0.0
+        self._pending = {}          # name -> (candidate value, frames seen in a row)
 
     def feed(self, t: float, can_id: int, data: bytes) -> dict:
         changed = {}
@@ -127,15 +143,27 @@ class Decoder:
             return changed
         for s in BY_ID[can_id]:
             v = s.decode(data)
+            if v is None and s.name == "gear":           # not one of P R N D 2 L: a glitch, keep the last gear
+                continue
             self.updated[s.name] = t
-            if s.name not in self.values or self.values[s.name] != v:
-                self.values[s.name] = v
-                changed[s.name] = v
+            if s.name in self.values and self.values[s.name] == v:
+                self._pending.pop(s.name, None)
+                continue
+            discrete = isinstance(v, bool) or not isinstance(v, (int, float))
+            if discrete and s.name in self.values:     # the first value is taken at once; changes must repeat
+                cand, n = self._pending.get(s.name, (None, 0))
+                n = n + 1 if cand == v else 1
+                if n < self.CONFIRM:
+                    self._pending[s.name] = (v, n)
+                    continue
+                self._pending.pop(s.name, None)
+            self.values[s.name] = v
+            changed[s.name] = v
         if can_id == 0x215:
             self._integrate(t, "speed_kmh", lambda v: v / 3600, "trip_km")
         elif can_id == 0x608:
             self._integrate(t, "fuel_lph", lambda v: v / 3600, "trip_l")
-        if can_id in (0x215, 0x608):
+        if can_id in (0x215, 0x608, 0x210, 0x154):
             changed.update(self._computed())
         if can_id == 0x425:
             rear = bool(self.values.get("door_any")) and not self.values.get("door_driver") and not self.values.get("door_passenger")
@@ -162,6 +190,8 @@ class Decoder:
             "trip_km": round(self.trip_km, 2),
             "trip_l": round(self.trip_l, 3),
             "kml_trip": round(self.trip_km / self.trip_l, 1) if self.trip_l > 0.05 else None,
+            "fuel_pct": fuel_pct(self.values["fuel_level_raw"]) if self.values.get("fuel_level_raw") is not None else None,
+            "coasting": bool(speed and speed > 5 and flow is not None and flow < 0.3 and not self.values.get("pedal_pct")),
         }
         for k, v in new.items():
             if k not in self.values or self.values[k] != v:

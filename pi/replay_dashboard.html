@@ -38,8 +38,8 @@
   .lamp.blink.on { animation: bl .7s steps(1) infinite; }
   @keyframes bl { 50% { background:transparent; color:var(--amber); } }
   .turns { display:flex; justify-content:space-between; font-size:38px; color:#2d333b; margin-bottom:6px; }
-  .turns .on { color:var(--on); animation: bl2 .7s steps(1) infinite; }
-  @keyframes bl2 { 50% { color:#2d333b; } }
+  .turns .on { color:var(--on); }
+  .turns .stalk { outline:1px dashed var(--dim); outline-offset:2px; border-radius:6px; }
   svg .door { fill:#21262d; stroke:#484f58; stroke-width:2; transition:fill .15s; }
   svg .door.open { fill:var(--bad); stroke:var(--bad); }
   #lockst { font-weight:800; font-size:18px; }
@@ -102,6 +102,7 @@
   <section class="card">
     <h2>Lights &amp; switches</h2>
     <div class="turns"><span id="tl" data-sim="turn_left">◀</span><span id="tr" data-sim="turn_right">▶</span></div>
+    <div class="sub" style="margin:-4px 0 8px">Arrows = the lamps blinking (from CAN). Dashed box = stalk on.</div>
     <div class="lamps">
       <div class="lamp" id="l_lights" data-sim="lights">Lights</div>
       <div class="lamp blue" id="l_high_beam" data-sim="high_beam">High beam</div>
@@ -113,6 +114,7 @@
       <div class="lamp" id="l_wiper_rear" data-sim="wiper_rear">Rear wiper</div>
       <div class="lamp blue" id="l_ac" data-sim="ac">A/C</div>
       <div class="lamp amber" id="l_asc_off" data-sim="asc_off">ASC off</div>
+      <div class="lamp" id="l_coasting">ECO coasting</div>
     </div>
   </section>
 
@@ -123,7 +125,9 @@
     <div class="row"><span>AT fluid <span class="likely">likely</span></span><b id="atf">--</b></div>
     <div class="bar"><i id="atfbar" style="background:var(--warn)"></i></div>
     <div class="row"><span>Fuel flow <span class="likely">likely</span></span><b id="flow">--</b></div>
-    <div class="row"><span>Fuel level (raw) <span class="likely">likely</span></span><b id="fuellvl">--</b></div>
+    <div class="row"><span>Fuel level <span class="likely">rough %</span></span><b id="fuelpct">--</b></div>
+    <div class="bar"><i id="fuelbar" style="background:var(--on)"></i></div>
+    <div class="row"><span>Fuel level (raw)</span><b id="fuellvl">--</b></div>
     <div class="row"><span>Range</span><b id="range">--</b></div>
   </section>
 
@@ -217,13 +221,15 @@ async function poll() {
     $('belt_d').textContent = v.belt_driver_off == null ? '--' : (v.belt_driver_off ? 'UNBUCKLED' : 'buckled');
     $('belt_p').textContent = v.belt_passenger_off == null ? '--' : (v.belt_passenger_off ? 'UNBUCKLED' : 'buckled');
     $('belt_d').style.color = v.belt_driver_off ? 'var(--bad)' : ''; $('belt_p').style.color = v.belt_passenger_off ? 'var(--bad)' : '';
-    $('tl').classList.toggle('on', v.turn_left === true || v.hazard === true);
-    $('tr').classList.toggle('on', v.turn_right === true || v.hazard === true);
+    $('tl').classList.toggle('on', v.lamp_left === true); $('tr').classList.toggle('on', v.lamp_right === true);
+    $('tl').classList.toggle('stalk', v.turn_left === true); $('tr').classList.toggle('stalk', v.turn_right === true);
+    onoff('l_coasting', v.coasting);
     ['lights', 'high_beam', 'flash', 'fog', 'hazard', 'brake', 'wipers_front', 'wiper_rear', 'ac', 'asc_off'].forEach(n => onoff('l_' + n, v[n]));
     $('coolant').textContent = v.coolant_c == null ? '--' : num(v.coolant_c) + ' °C'; $('coolbar').style.width = Math.max(0, Math.min(100, ((v.coolant_c || 0) - 20) / 1)) + '%';
     $('atf').textContent = v.at_c == null ? '--' : num(v.at_c) + ' °C'; $('atfbar').style.width = Math.max(0, Math.min(100, ((v.at_c || 0) - 20) / 1)) + '%';
     $('flow').textContent = v.fuel_lph == null ? '--' : num(v.fuel_lph, 1) + ' L/h';
     $('fuellvl').textContent = num(v.fuel_level_raw);
+    $('fuelpct').textContent = v.fuel_pct == null ? '--' : num(v.fuel_pct) + ' %'; $('fuelbar').style.width = (v.fuel_pct || 0) + '%';
     $('range').textContent = v.range_km == null ? '--' : num(v.range_km) + ' km';
     $('kmli').textContent = v.kml_instant == null ? (v.speed_kmh > 5 ? 'coasting' : '--') : num(v.kml_instant, 1) + ' km/L';
     $('kmlt').textContent = v.kml_trip == null ? '--' : num(v.kml_trip, 1) + ' km/L';

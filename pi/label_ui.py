@@ -372,9 +372,7 @@ async function poll(){try{const j=await (await fetch('/status')).json();
   ce.textContent=bad?'NO CAN DATA':('CAN '+cn.fps+'/s');ce.className=bad?'hot':'ok';
   $('#tnote').textContent=bad?'No CAN frames from the ESP32: unplug and replug its USB cable, then Ctrl+C and restart capture.py':th&&th.now?'Pi is slowing down from heat or low power right now':
     th&&th.low_volt_now?'Low 5 V supply RIGHT NOW: check the converter output and the USB cable':
-    th&&th.low_volt_earlier?'5 V supply dipped earlier (e.g. engine start); OK now. Clears on the next reboot':
     th&&th.since_boot?'Pi got too hot earlier (since it started)':(tc>=80?'Too hot: give the Pi air or shade':'');
-  $('#tnote').style.color=(!bad&&th&&!th.now&&!th.low_volt_now&&th.low_volt_earlier)?'#9aa4b2':'';
   }catch(e){$('#st').textContent='Pi not reachable';}}
 const t=setInterval(poll,1000);poll();
 </script></body></html>"""

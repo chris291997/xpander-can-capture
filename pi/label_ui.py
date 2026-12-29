@@ -371,8 +371,10 @@ async function poll(){try{const j=await (await fetch('/status')).json();
   const cn=j.can||{},ce=$('#can'),bad=cn.age==null||cn.age>3;canOk=!bad;
   ce.textContent=bad?'NO CAN DATA':('CAN '+cn.fps+'/s');ce.className=bad?'hot':'ok';
   $('#tnote').textContent=bad?'No CAN frames from the ESP32: unplug and replug its USB cable, then Ctrl+C and restart capture.py':th&&th.now?'Pi is slowing down from heat or low power right now':
-    th&&th.under_voltage?'Low power supply voltage seen: use a stronger 5 V supply':
+    th&&th.low_volt_now?'Low 5 V supply RIGHT NOW: check the converter output and the USB cable':
+    th&&th.low_volt_earlier?'5 V supply dipped earlier (e.g. engine start); OK now. Clears on the next reboot':
     th&&th.since_boot?'Pi got too hot earlier (since it started)':(tc>=80?'Too hot: give the Pi air or shade':'');
+  $('#tnote').style.color=(!bad&&th&&!th.now&&!th.low_volt_now&&th.low_volt_earlier)?'#9aa4b2':'';
   }catch(e){$('#st').textContent='Pi not reachable';}}
 const t=setInterval(poll,1000);poll();
 </script></body></html>"""
@@ -394,7 +396,9 @@ def pi_health(thermal=THERMAL):
         out = subprocess.run(["vcgencmd", "get_throttled"], capture_output=True, text=True, timeout=2).stdout
         bits = int(out.strip().split("=")[1], 16)
         # 0x8 soft temp limit now, 0x2 throttled now, 0x80000 / 0x20000 / 0x40000 since boot
-        throttled = {"now": bool(bits & 0xE), "since_boot": bool(bits & 0xE0000), "under_voltage": bool(bits & 0x10001)}
+        # 0x1 low voltage now, 0x10000 low voltage at some point since boot (sticky until reboot)
+        throttled = {"now": bool(bits & 0xE), "since_boot": bool(bits & 0xE0000),
+                     "low_volt_now": bool(bits & 0x1), "low_volt_earlier": bool(bits & 0x10000)}
     except (OSError, ValueError, IndexError, subprocess.SubprocessError):
         pass
     return {"temp": temp, "throttled": throttled}

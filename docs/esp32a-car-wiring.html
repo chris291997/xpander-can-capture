@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESP32-A in the car: CAN module, optocoupler, power</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --ink:#1b1f24; --muted:#5c6670; --line:#d9dee3; }
+  body.dark { --bg:#12161b; --panel:#1b2128; --ink:#e7ebef; --muted:#9aa5b1; --line:#2c3540; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; gap:16px; padding:14px 22px; border-bottom:1px solid var(--line); background:var(--panel); flex-wrap:wrap; }
+  header h1 { font-size:19px; margin:0; flex:1; }
+  header a { color:inherit; }
+  button { font:inherit; padding:6px 12px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--ink); cursor:pointer; }
+  main { display:grid; grid-template-columns:minmax(0, 2.1fr) minmax(330px, 1fr); gap:20px; padding:20px; }
+  @media (max-width: 1100px) { main { grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; }
+  svg { width:100%; height:auto; display:block; border-radius:8px; }
+  table { border-collapse:collapse; width:100%; margin:8px 0 14px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:13px; color:var(--muted); }
+  .sw { display:inline-block; width:22px; height:8px; border-radius:4px; vertical-align:middle; margin-right:6px; }
+  .warn { background:#fff4e6; border:1px solid #f5c48a; border-radius:8px; padding:10px 12px; color:#7a4100; }
+  body.dark .warn { background:#2b2116; border-color:#6b4a1f; color:#ffd8a8; }
+  .ok { color:#2b8a3e; font-weight:600; }
+  body.dark .ok { color:#69db7c; }
+  .bad { color:#c92a2a; font-weight:600; }
+  body.dark .bad { color:#ff8787; }
+  #missing { display:none; }
+  .modes { display:flex; gap:8px; margin-bottom:12px; }
+  .modes button.on { background:#1f6feb; border-color:#1f6feb; color:#fff; }
+  ol li, ul li { margin:4px 0; }
+  code, pre { background:rgba(127,127,127,.15); padding:1px 5px; border-radius:4px; }
+  pre { padding:8px 10px; font-size:13px; white-space:pre-wrap; margin:6px 0 12px; }
+  .side { display:none; }
+  .side.on { display:block; }
+  h3 { margin:16px 0 6px; }
+  h3:first-child { margin-top:0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ESP32-A (the CAN reader) in the car, ESP-NOW setup</h1>
+  <a href="esp32b-flash-wiring.html">ESP32-B: flash &amp; wire</a>
+  <a href="espnow-wake-wiring.html">ESP-NOW design</a>
+  <a href="wiring-diagram.html#s4">Wiring diagram, Stage 1 ESP-NOW</a>
+  <button id="theme">Dark mode</button>
+</header>
+<main>
+  <section class="card">
+    <p id="missing" class="warn">The board photos aren't on this copy of the page (they stay off GitHub). Open the page from <code>D:\personal_projects\xpander-can-capture\docs</code>.</p>
+    <svg id="dia" viewBox="0 0 2260 1650" xmlns="http://www.w3.org/2000/svg"></svg>
+  </section>
+  <section class="card">
+    <h3>CAN side: the same as now</h3>
+    <table>
+      <tr><th></th><th>From</th><th>To ESP32-A</th></tr>
+      <tr><td><span class="sw" style="background:#e03131"></span>①</td><td>Module <b>3.3V</b></td><td><b>3V3</b> (left side, top)</td></tr>
+      <tr><td><span class="sw" style="background:#212529;outline:2px solid #adb5bd"></span>②</td><td>Module <b>GND</b></td><td><b>GND</b> (right side, top)</td></tr>
+      <tr><td><span class="sw" style="background:#f59f00"></span>③</td><td>Module <b>RX</b></td><td><b>G4</b> (right side, 13th)</td></tr>
+      <tr><td><span class="sw" style="background:#2b8a3e"></span></td><td><b>Yellow</b> wire (CAN-H)<br><b>Violet</b> wire (CAN-L)</td><td>Module screw terminal <b>CANH</b> / <b>CANL</b></td></tr>
+    </table>
+    <p>Module TX stays joined to its own 3.3V (never to the ESP32), jumper off, "121" removed: it can only listen.</p>
+    <h3>New in the car</h3>
+    <table>
+      <tr><th></th><th>From</th><th>To ESP32-A</th></tr>
+      <tr><td><span class="sw" style="background:#7048e8"></span>④</td><td>Optocoupler <b>V4</b> (output side)</td><td><b>G32</b> (left side, <b>7th</b> from the top)</td></tr>
+      <tr><td><span class="sw" style="background:#495057"></span>⑤</td><td>Optocoupler <b>G</b> (output side)</td><td><b>GND</b> (left side, <b>14th</b>, between G12 and G13)</td></tr>
+      <tr><td><span class="sw" style="background:#868e96"></span>⑥</td><td>XY-3606T <b>USB 4</b>, normal USB-A → USB-C cable</td><td><b>USB-C</b> socket</td></tr>
+    </table>
+    <ul>
+      <li>The optocoupler's <b>input side doesn't change</b>: IN4 (+) ← ACC (slot #2), G → chassis. Only its two output wires move, from Pi pins 5/9 to ESP32-A.</li>
+      <li>The <b>chassis-bolt wire</b> on ESP32-A's GND is <b>no longer needed</b>: ESP32-A now gets its ground from the converter, which is grounded to the car. That GND pin is now for ⑤.</li>
+      <li>Power: just a normal USB cable into ESP32-A's USB-C, no cutting. (Older pages say "cut USB cable to the 5V pin"; this is simpler and does the same job.)</li>
+      <li><b>No wire on the 5V pin</b> and nothing on G21, TXD or RXD.</li>
+    </ul>
+    <h3>Recording new signals later</h3>
+    <p>Move ESP32-A's USB-C cable from the converter to the <b>Pi</b>, so it's only ever powered from one place. Then <code>capture.py</code> without <code>--port</code> gets every frame, as before.</p>
+    <h3>Check in the car</h3>
+    <ol>
+      <li>Before connecting the optocoupler, meter on beep: optocoupler <b>input</b> G to <b>output</b> G must <b>not</b> beep.</li>
+      <li>Key on. ESP32-A's red power LED lights (from the converter).</li>
+      <li>On the Pi: <code>python3 capture.py --check --port /dev/ttyAMA5</code>. You should see <span class="ok">frames counting up, about 400–600 a second</span>, and <code>key=on</code> / <code>key=hold</code>.</li>
+      <li><code>pinctrl get 3</code> → <code>lo</code>.</li>
+      <li>Key off: the converter (on the delay relay) keeps ESP32-A powered, it sends KEY OFF, and the Pi shuts down about 12 s later.</li>
+    </ol>
+  </section>
+</main>
+<script>
+// Photos 960 × 1280: CAN module at (60,70), ESP32-A at (1110,70).
+const CAN = { x:60, y:70 }, ESP = { x:1110, y:70 };
+const cp = (x, y) => [CAN.x + x, CAN.y + y], ep = (x, y) => [ESP.x + x, ESP.y + y];
+const P = {
+  m33: cp(430, 1085), mgnd: cp(480, 1085), mrx: cp(530, 1085), mtx: cp(578, 1085),
+  canh: cp(435, 560), canl: cp(540, 560), jumper: cp(485, 680), r121: cp(575, 800),
+  e33: ep(207, 237), egndR: ep(700, 237), eg4: ep(700, 830), eg32: ep(207, 529), egndL: ep(207, 880),
+  e5v: ep(207, 1112), usb: ep(455, 1200), eg21: ep(700, 484), etxd: ep(700, 385),
+};
+const RED = '#e03131', BLK = '#212529', YEL = '#f59f00', GRY = '#868e96', BLU = '#1971c2', PUR = '#7048e8', GRN = '#2b8a3e';
+const pts = a => a.map(p => p.join(',')).join(' ');
+function wire(path, col, under, dash) {
+  return `<polyline points="${pts(path)}" fill="none" stroke="${under}" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+    <polyline points="${pts(path)}" fill="none" stroke="${col}" stroke-width="13" stroke-linejoin="round" stroke-linecap="round" ${dash ? 'stroke-dasharray="26 14"' : ''}/>`;
+}
+function ring(p, col, r = 24, dashed) {
+  return `<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="none" stroke="#fff" stroke-width="10"/>
+    <circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="none" stroke="${col}" stroke-width="6" ${dashed ? 'stroke-dasharray="10 7"' : ''}/>`;
+}
+function tag(x, y, t, col, anchor = 'start', size = 30) {
+  return `<text x="${x}" y="${y}" font-size="${size}" font-weight="800" text-anchor="${anchor}" fill="${col}"
+    stroke="#fff" stroke-width="8" paint-order="stroke" font-family="system-ui, sans-serif">${t}</text>`;
+}
+function box(x, y, w, h, lines, col) {
+  let s = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="#fff" stroke="${col}" stroke-width="5"/>`;
+  lines.forEach(([t, size, c], i) => s += `<text x="${x + 18}" y="${y + 40 + i * 34}" font-size="${size}" font-weight="${i ? 600 : 800}" fill="${c || '#212529'}" font-family="system-ui, sans-serif">${t}</text>`);
+  return s;
+}
+let s = `<rect x="0" y="0" width="2260" height="1650" fill="#e9ecef"/>`;
+s += `<image href="parts/can-mine.png" x="${CAN.x}" y="${CAN.y}" width="960" height="1280"/>`;
+s += `<image href="parts/esp32-mine.png" x="${ESP.x}" y="${ESP.y}" width="960" height="1280"/>`;
+s += tag(CAN.x + 20, CAN.y + 50, 'CAN module (SN65HVD230 / VP230)', BLU, 'start', 34);
+s += tag(ESP.x + 940, ESP.y + 50, 'ESP32-A', BLU, 'end', 40);
+// CAN module → ESP32-A: down, right, up the gap between the photos
+s += wire([P.m33, [P.m33[0], 1450], [1090, 1450], [1090, P.e33[1]], P.e33], RED, '#fff');
+s += wire([P.mgnd, [P.mgnd[0], 1430], [1065, 1430], [1065, 60], [2160, 60], [2160, P.egndR[1]], P.egndR], BLK, '#adb5bd');
+s += wire([P.mrx, [P.mrx[0], 1410], [1040, 1410], [1040, 36], [2200, 36], [2200, P.eg4[1]], P.eg4], YEL, '#fff');
+// optocoupler output → G32 and GND (from below, left margin of the ESP32 photo)
+s += box(1105, 1490, 350, 140, [['Optocoupler', 30, PUR], ['output side: V4 · G', 24], ['input: ACC · chassis (as now)', 20, '#495057']], PUR);
+s += wire([[1160, 1490], [1160, P.eg32[1]], P.eg32], PUR, '#fff');
+s += wire([[1220, 1490], [1220, P.egndL[1]], P.egndL], '#495057', '#fff');
+// power: USB cable down to the converter
+s += box(1480, 1490, 360, 140, [['XY-3606T', 30, '#495057'], ['USB 4 (5 V)', 24], ['on the delay relay', 20, '#495057']], '#495057');
+s += wire([P.usb, [P.usb[0], 1490]], GRY, '#495057');
+// body CAN needles
+const TOP = 250, h = [P.canh[0], TOP], l = [P.canl[0], TOP];
+s += wire([h, P.canh], GRN, '#fff') + wire([l, P.canl], GRN, '#fff', true);
+s += `<rect x="${P.canh[0] - 70}" y="${TOP - 78}" width="360" height="56" rx="10" fill="#fff" stroke="#495057" stroke-width="4"/>`;
+s += tag(P.canh[0] + 110, TOP - 39, 'body CAN needles', '#495057', 'middle', 28);
+s += tag(P.canh[0] - 18, TOP + 60, 'yellow wire', GRN, 'end', 28) + tag(P.canh[0] - 18, TOP + 92, 'CAN-H', GRN, 'end', 24);
+s += tag(P.canl[0] + 18, TOP + 60, 'violet wire', GRN, 'start', 28) + tag(P.canl[0] + 18, TOP + 92, 'CAN-L', GRN, 'start', 24);
+// rings
+s += ring(P.m33, RED) + ring(P.mgnd, BLK) + ring(P.mrx, YEL) + ring(P.mtx, GRY, 24, true);
+s += ring(P.e33, RED) + ring(P.egndR, BLK) + ring(P.eg4, YEL) + ring(P.eg32, PUR) + ring(P.egndL, '#495057');
+s += ring(P.usb, GRY, 56) + ring(P.e5v, GRY, 24, true) + ring(P.eg21, GRY, 24, true) + ring(P.canh, GRN) + ring(P.canl, GRN);
+// labels: module
+s += tag(P.mtx[0] + 34, P.mtx[1] - 40, 'TX: no wire', '#495057');
+s += tag(P.mtx[0] + 34, P.mtx[1] - 8, '(joined to 3.3V on the back)', '#495057', 'start', 22);
+s += tag(P.m33[0] - 34, P.m33[1] - 40, '① 3.3V', RED, 'end') + tag(P.mrx[0] + 10, P.mrx[1] + 75, '③ RX', '#b36b00', 'start');
+s += tag(P.mgnd[0], P.mgnd[1] - 44, '② GND', BLK, 'middle');
+s += tag(P.jumper[0] + 90, P.jumper[1] + 10, 'jumper OFF', '#c92a2a');
+// labels: ESP32-A
+s += tag(P.e33[0] + 40, P.e33[1] + 60, '① 3V3', RED);
+s += tag(P.egndR[0] - 40, P.egndR[1] + 60, '② GND', BLK, 'end');
+s += tag(P.eg4[0] - 40, P.eg4[1] + 10, '③ G4', '#b36b00', 'end');
+s += tag(P.eg32[0] + 40, P.eg32[1] + 10, '④ G32 ← opto V4', PUR);
+s += tag(P.egndL[0] + 40, P.egndL[1] + 10, '⑤ GND ← opto G', '#495057');
+s += tag(P.e5v[0] + 40, P.e5v[1] + 10, '5V: no wire', '#c92a2a', 'start', 24);
+s += tag(P.eg21[0] - 40, P.eg21[1] + 10, 'G21: empty', '#495057', 'end', 24);
+s += tag(P.usb[0] + 70, P.usb[1] + 100, '⑥ USB cable', '#495057', 'start', 30);
+document.getElementById('dia').innerHTML = s;
+const probe = new Image();
+probe.onerror = () => { document.getElementById('missing').style.display = 'block'; };
+probe.src = 'parts/esp32-mine.png';
+const tb = document.getElementById('theme');
+function applyTheme(t) { document.body.classList.toggle('dark', t === 'dark'); tb.textContent = t === 'dark' ? 'Light mode' : 'Dark mode'; }
+applyTheme(localStorage.getItem('diagramTheme') || 'light');
+tb.onclick = () => { const t = document.body.classList.contains('dark') ? 'light' : 'dark'; localStorage.setItem('diagramTheme', t); applyTheme(t); };
+</script>
+</body>
+</html>

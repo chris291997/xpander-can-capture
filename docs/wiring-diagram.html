@@ -594,7 +594,7 @@ M.notes.push({ st:[4], x:1104, y:560, a:'end', text:'33 · RXD5', b:1, c:'#111' 
 M.wires.push(
   { id:'opgA', st:[4], c:COL.lgnd, pts:[[500, 890], [500, 960], [760, 960], [760, 990]] },
   { id:'opsA', st:[4], c:COL.sig, pts:[[560, 890], [560, 945], [800, 945], [800, 990]], label:[640, 938, 'opto → ESP32-A'] },
-  { id:'en5a', st:[4], c:COL.v5, pts:[[880, 1190], [880, 1238]], label:[960, 1256, '← converter USB 4 (cut USB cable): red → 5V, black → GND'] },
+  { id:'en5a', st:[4], c:COL.v5, pts:[[880, 1190], [880, 1238]], label:[960, 1256, '← converter USB 4: normal USB cable into ESP32-A’s USB-C'] },
   { id:'en5a', st:[4], c:COL.pgnd, pts:[[920, 1190], [920, 1238]] },
   { id:'enuart', st:[4], c:COL.sig, pts:[[1300, 500], [1122, 500], [1122, 530], [1110, 530], [1110, 556], [1140, 556]], label:[1222, 492, 'TX2 → pin 33'] },
   { id:'en5b', st:[4], c:COL.v5, pts:[[1300, 460], [pinXY(2)[0], 460], [pinXY(2)[0], pinXY(2)[1] - 10]], label:[1180, 452, '5 V ← pin 2'] },
@@ -636,7 +636,7 @@ CONN.push(
   R([4], 'Key signal (ESP-NOW)', 'Opto <b>G</b> (output side)', 'ESP32-A (CAN reader) <b>GND</b>', COL.lgnd, 'Dupont'),
   R([4], 'Radio (ESP-NOW)', 'ESP32-A (radio): CAN messages + KEY ON / OFF', 'ESP32-B (radio)', COL_RADIO, 'ESP-NOW, no wire', '6 6'),
   R([4], 'Radio (ESP-NOW)', 'ESP32-B <b>TX2</b> (GPIO17)', 'Pi <b>pin 33</b> (GPIO13, UART5 RX)', COL.sig, 'Dupont'),
-  R([4], 'Power', 'Converter <b>USB 4</b> (cut USB cable)', 'ESP32-A <b>5V</b> (red), <b>GND</b> (black)', COL.v5, 'USB-A cable, far end cut'),
+  R([4], 'Power', 'Converter <b>USB 4</b>', 'ESP32-A <b>USB-C</b> socket', COL.v5, 'normal USB-A → USB-C cable'),
   R([4], 'Key signal (ESP-NOW)', 'Pi <b>pin 2</b> (5 V)', 'ESP32-B <b>5V / VIN</b>', COL.v5, 'Dupont'),
   R([4], 'Key signal (ESP-NOW)', 'ESP32-B <b>GPIO27</b>', 'Pi <b>pin 5</b> (GPIO3)', COL.sig, 'Dupont'),
   R([4], 'Key signal (ESP-NOW)', 'ESP32-B <b>GND</b>', 'Pi <b>pin 34</b> (GND, next to pin 33)', COL.lgnd, 'Dupont'));
@@ -659,7 +659,7 @@ if (typeof GUIDE !== 'undefined') {
         { where:'home', t:'Flash ESP32-B, update ESP32-A', p:['esp', 'enb'],
           h:'ESP32-A (the CAN reader): keep the listen-only CAN side; add GPIO32 as input with pull-up; send CAN messages plus the key state to B over ESP-NOW (addressed to B, sequence numbers, one resend on failure). ESP32-B: accept only A’s MAC; write the CAN lines on TX2 at 921600 baud; key handling as in the notes. Add <code>dtoverlay=uart5</code> on the Pi.' },
         { where:'home', t:'Power ESP32-A from the converter', p:['esp', 'cv'], w:['en5a'],
-          h:'Cut the far end off a USB-A cable: red → ESP32-A <b>5V (VIN)</b>, black → <b>GND</b>. Plug it into converter <b>USB 4</b>. Do the back-feed check before also plugging its USB-C into the Pi.', test:'E1' },
+          h:'A normal USB-A → USB-C cable from converter <b>USB 4</b> into ESP32-A’s USB-C. For perfect-log captures move that cable to the Pi instead, so ESP32-A only ever has one power source.', test:'E1' },
         { where:'home', t:'Desk test of the radio link', p:['esp', 'enb', 'op', 'pi'], w:['opsA', 'opgA', 'en5b', 'ensig', 'engb'],
           h:'On the desk setup: opto V4 → ESP32-A <b>GPIO32</b>, opto output G → ESP32-A <b>GND</b>. B: 5V → Pi <b>pin 2</b>, GND → <b>pin 34</b>, GPIO27 → <b>pin 5</b>, TX2 → <b>pin 33</b>. The KEY wire plays the ignition.', test:'E2' });
       continue;

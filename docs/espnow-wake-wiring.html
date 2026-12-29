@@ -38,6 +38,7 @@
   <h1>Everything over ESP-NOW: CAN data + key, ESP32-A → radio → ESP32-B → Pi</h1>
   <a href="opto-pi-wiring.html">Old: optocoupler ↔ Pi</a>
   <a href="esp32b-flash-wiring.html">ESP32-B: flash &amp; wire</a>
+  <a href="esp32a-car-wiring.html">ESP32-A in the car</a>
   <a href="esp32-can-wiring.html">ESP32 ↔ CAN wiring</a>
   <a href="wiring-diagram.html">Wiring diagram</a>
   <button id="theme">Dark mode</button>
@@ -87,7 +88,7 @@
       <tr><td><span class="sw" style="background:#e8590c"></span></td><td>Slot #2 ACC (Wago)</td><td>Opto <b>IN4 (+)</b> and relay Trigger: unchanged</td></tr>
       <tr><td><span class="sw" style="background:#2f9e44"></span></td><td>Opto <b>V4</b> (resistor A bridged)</td><td>ESP32-A <b>GPIO32</b></td></tr>
       <tr><td><span class="sw" style="background:var(--gnd)"></span></td><td>Opto <b>G</b> (output side)</td><td>ESP32-A <b>GND</b></td></tr>
-      <tr><td><span class="sw" style="background:#e03131"></span></td><td>XY-3606T <b>USB 4</b> (cut USB cable)</td><td>ESP32-A <b>5V</b> red, <b>GND</b> black</td></tr>
+      <tr><td><span class="sw" style="background:#e03131"></span></td><td>XY-3606T <b>USB 4</b> (normal USB-A → USB-C cable)</td><td>ESP32-A <b>USB-C</b> socket</td></tr>
       <tr><td><span class="sw" style="background:#7048e8"></span></td><td>ESP32-A (radio)</td><td>ESP32-B (radio): no wire</td></tr>
       <tr><td><span class="sw" style="background:#e03131"></span></td><td>Pi <b>pin 2 (5 V)</b></td><td>ESP32-B <b>5V / VIN</b></td></tr>
       <tr><td><span class="sw" style="background:var(--gnd)"></span></td><td>Pi <b>pin 34 (GND)</b>, right next to pin 33</td><td>ESP32-B <b>GND</b></td></tr>
@@ -95,7 +96,7 @@
       <tr><td><span class="sw" style="background:#1c7ed6"></span></td><td>ESP32-B <b>TX2</b> (GPIO17)</td><td>Pi <b>pin 33</b> (GPIO13, UART5 RX): CAN data</td></tr>
     </table>
     <p>Pin 33 is in the lower half of the header: left row, 17th pin from the top. Pins 8 / 10 stay the GPS, pin 6 its
-      ground. ESP32-A's USB-C stays empty in the car (flashing and perfect-log captures only).</p>
+      ground. ESP32-A is powered through its USB-C from the converter; for perfect-log captures move that cable to the Pi. Photo wiring: <a href="esp32a-car-wiring.html">ESP32-A in the car</a>.</p>
 
     <h2>Pi setup</h2>
     <ul>
@@ -209,7 +210,7 @@ box(20, 655, 370, 120, 'Fuse slot #2 (ACC) · Wago', 'feeds opto IN4 (+) and the
 wire([[150, 655], [150, 620]], C.acc, 'ACC', 162, 645);
 box(1130, 770, 350, 80, 'Pi power', 'XY-3606T USB 1, via the relay');
 box(440, 30, 470, 34, '', null);
-text(454, 53, 'XY-3606T USB 4 (cut cable) → ESP32-A 5V / GND', { size: 15, bold: true });
+text(454, 53, 'XY-3606T USB 4 → ESP32-A USB-C (normal cable)', { size: 15, bold: true });
 wire([[860, 64], [860, 80]], C.v5);
 
 // legend

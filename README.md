@@ -1082,6 +1082,7 @@ See [The plan](#the-plan-step-by-step), Phases 4–6.
 
 - [ ] **Reflash both ESP32s for the ESP-NOW link.** Firmware is written and compiles (esp32 core 4.0.0):
   `firmware/can_sniffer` (ESP32-A, fw 3) and `firmware/espnow_receiver` (ESP32-B, fw 1). Steps:
+  Step-by-step pictures: `docs/esp32b-flash-wiring.html`.
   1. Flash ESP32-B (`espnow_receiver`). Serial Monitor at 921600: `# ... ready` and `waiting for ESP32-A`.
   2. Flash ESP32-A (`can_sniffer`). Within a second both print `paired with ...` (they remember each other;
      `pair` in either Serial Monitor forgets the partner).

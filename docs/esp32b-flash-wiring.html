@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESP32-B: flash it, then wire it to the Pi</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --ink:#1b1f24; --muted:#5c6670; --line:#d9dee3; }
+  body.dark { --bg:#12161b; --panel:#1b2128; --ink:#e7ebef; --muted:#9aa5b1; --line:#2c3540; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; gap:16px; padding:14px 22px; border-bottom:1px solid var(--line); background:var(--panel); flex-wrap:wrap; }
+  header h1 { font-size:19px; margin:0; flex:1; }
+  header a { color:inherit; }
+  button { font:inherit; padding:6px 12px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--ink); cursor:pointer; }
+  main { display:grid; grid-template-columns:minmax(0, 2.1fr) minmax(330px, 1fr); gap:20px; padding:20px; }
+  @media (max-width: 1100px) { main { grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; }
+  svg { width:100%; height:auto; display:block; border-radius:8px; }
+  table { border-collapse:collapse; width:100%; margin:8px 0 14px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:13px; color:var(--muted); }
+  .sw { display:inline-block; width:22px; height:8px; border-radius:4px; vertical-align:middle; margin-right:6px; }
+  .warn { background:#fff4e6; border:1px solid #f5c48a; border-radius:8px; padding:10px 12px; color:#7a4100; }
+  body.dark .warn { background:#2b2116; border-color:#6b4a1f; color:#ffd8a8; }
+  .ok { color:#2b8a3e; font-weight:600; }
+  body.dark .ok { color:#69db7c; }
+  .bad { color:#c92a2a; font-weight:600; }
+  body.dark .bad { color:#ff8787; }
+  #missing { display:none; }
+  .modes { display:flex; gap:8px; margin-bottom:12px; }
+  .modes button.on { background:#1f6feb; border-color:#1f6feb; color:#fff; }
+  ol li, ul li { margin:4px 0; }
+  code, pre { background:rgba(127,127,127,.15); padding:1px 5px; border-radius:4px; }
+  pre { padding:8px 10px; font-size:13px; white-space:pre-wrap; margin:6px 0 12px; }
+  .side { display:none; }
+  .side.on { display:block; }
+  h3 { margin:16px 0 6px; }
+  h3:first-child { margin-top:0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ESP32-B (the one at the Pi): flash it, then wire it</h1>
+  <a href="espnow-wake-wiring.html">ESP-NOW design</a>
+  <a href="wiring-diagram.html#s4">Wiring diagram, Stage 1 ESP-NOW</a>
+  <button id="theme">Dark mode</button>
+</header>
+<main>
+  <section class="card">
+    <div class="modes">
+      <button data-m="flash">① Flash (USB to the PC)</button>
+      <button data-m="wire">② Wire to the Pi</button>
+    </div>
+    <p id="missing" class="warn">The board photos aren't on this copy of the page (they stay off GitHub). Open the page from <code>D:\personal_projects\xpander-can-capture\docs</code>.</p>
+    <svg id="dia" viewBox="0 0 2520 1500" xmlns="http://www.w3.org/2000/svg"></svg>
+  </section>
+
+  <section class="card side" id="side-flash">
+    <h3>Flash ESP32-B first, before any wires</h3>
+    <p>Nothing on the header pins yet. Only the USB-C cable to the PC.</p>
+    <ol>
+      <li>Plug ESP32-B into the PC with the USB-C cable.</li>
+      <li>Arduino IDE → <b>File → Open</b> → <code>D:\personal_projects\xpander-can-capture\firmware\espnow_receiver\espnow_receiver.ino</code></li>
+      <li><b>Tools → Board:</b> <code>ESP32 Dev Module</code> (as for the CAN reader). Keep the esp32 core at <b>4.0.0</b>.</li>
+      <li><b>Tools → Port:</b> the COM port that appears when you plug it in (COM3 last time).</li>
+      <li>Click <b>Upload</b> (→). When the bottom says <code>Connecting.....</code>, <b>press and hold BOOT</b> (right of the USB socket). Let go when it says <code>Writing at ...</code>.</li>
+      <li>When it says <code>Hard resetting via RTS pin...</code> and stays there, press <b>EN</b> (left of the USB socket) once. That restarts it with the new firmware.</li>
+      <li><b>Tools → Serial Monitor</b>, set the speed to <b>921600</b>. Press <b>EN</b> again to see the start lines.</li>
+    </ol>
+    <h3>What you should see</h3>
+    <pre># xpander-espnow-receiver fw=1 ready me=XX:XX:XX:XX:XX:XX ch=1
+# radio: waiting for ESP32-A to call out
+# radio paired=- pkts=0 lost=0 ... key=free last=0s</pre>
+    <p>The last line repeats every second. <span class="ok">That's correct for now</span>: nothing is paired yet.</p>
+    <h3>Then flash ESP32-A (the CAN reader)</h3>
+    <ol>
+      <li>Same steps, with <code>firmware\can_sniffer\can_sniffer.ino</code>, on the ESP32 that's wired to the CAN module.</li>
+      <li>Keep ESP32-B powered (still plugged into the PC, or into any USB charger).</li>
+      <li>Within a second, ESP32-B's Serial Monitor shows <code># radio: paired with ESP32-A ...</code>, then <code>pkts=</code> rising every second with <code>lost=0</code>.</li>
+      <li>Type <code>mirror</code> + Enter in ESP32-B's monitor to see the CAN lines too (only if the CAN module is on a live bus). Type it again to stop.</li>
+    </ol>
+    <p class="warn"><b>Upload fails with "Wrong boot mode"?</b> You let go of BOOT too early. Upload again and keep holding BOOT until <code>Writing at</code> appears.</p>
+  </section>
+
+  <section class="card side" id="side-wire">
+    <h3>4 wires, ESP32-B → Pi header (Pi switched OFF)</h3>
+    <table>
+      <tr><th></th><th>ESP32-B pin</th><th>Pi pin</th><th>What it does</th></tr>
+      <tr><td><span class="sw" style="background:#e03131"></span>①</td><td><b>5V</b> (left side, bottom)</td><td><b>pin 2</b> · 5 V</td><td>Powers ESP32-B. Stays on while the Pi is shut down, so B can wake it.</td></tr>
+      <tr><td><span class="sw" style="background:#212529;outline:2px solid #adb5bd"></span>②</td><td><b>GND</b> (right side, top)</td><td><b>pin 34</b> · GND</td><td>Shared ground.</td></tr>
+      <tr><td><span class="sw" style="background:#f76707"></span>③</td><td><b>G27</b> (left side, 11th from the top)</td><td><b>pin 5</b> · GPIO3</td><td>Key: held LOW = car on (wakes the Pi / keeps it on). Let go = car off.</td></tr>
+      <tr><td><span class="sw" style="background:#1971c2"></span>④</td><td><b>G17</b> = TX2 (right side, 11th from the top)</td><td><b>pin 33</b> · GPIO13 (UART5 RX)</td><td>CAN data from the radio, into the Pi.</td></tr>
+    </table>
+    <p class="warn"><b>First take the optocoupler's two wires off pin 5 and pin 9.</b> With ESP-NOW the optocoupler goes to ESP32-A (GPIO32) instead. Two things on pin 5 would fight.</p>
+    <h3>Finding the Pi pins</h3>
+    <ul>
+      <li>Hold the Pi as in the photo: <b>USB ports at the top</b>, header down the <b>left</b> side.</li>
+      <li><b>Inner column</b> (nearer the middle of the board) = odd pins: from the <b>bottom</b>, 1st = pin 1, <b>3rd = pin 5</b>, <b>17th = pin 33</b>.</li>
+      <li><b>Outer column</b> (board edge) = even pins: <b>bottom = pin 2</b>, <b>17th from the bottom = pin 34</b>, right next to pin 33.</li>
+      <li>Pins 33 and 34 are the <b>4th row from the top</b> (rows from the top: 39/40, 37/38, 35/36, <b>33/34</b>). That's quicker than counting 17 up.</li>
+    </ul>
+    <h3>Easy mistakes</h3>
+    <ul>
+      <li><span class="bad">5V on the ESP32's 3V3 pin</span> (top left): wire ① goes to the <b>5V</b> pin, bottom left.</li>
+      <li><b>G17, not TXD.</b> TXD (right side, 4th) is the USB serial line. ④ is G17, the 11th on the right.</li>
+      <li>Leave the ESP32's USB-C <b>unplugged</b> while it's wired to the Pi. To reflash later, pull wire ① first, then plug in the USB.</li>
+    </ul>
+    <h3>Pi setup (once) and test</h3>
+    <ol>
+      <li>Wire with the Pi <b>off</b>. Then power the Pi.</li>
+      <li><code>sudo nano /boot/firmware/config.txt</code>, add a line <code>dtoverlay=uart5</code> at the end, save, <code>sudo reboot</code>.</li>
+      <li><code>ls /dev/ttyAMA5</code> should exist.</li>
+      <li>With ESP32-A powered and paired: <code>cd ~/xpander-can-capture/pi && python3 capture.py --check --port /dev/ttyAMA5</code>.
+        <span class="ok">Frames counting up and <code># radio ... lost=0</code> lines.</span></li>
+      <li>Key test: <code>pinctrl get 3</code> → <code>lo</code> while ESP32-A's optocoupler says the car is on, <code>hi</code> about 2 s after it goes off.</li>
+    </ol>
+  </section>
+</main>
+<script>
+// Photos 960 × 1280. ESP32 at (60,70) full size; Pi at (1770,250) at 0.75 scale.
+const ESP = { x:60, y:70 }, PI = { x:1770, y:250, k:0.75 };
+const ep = (x, y) => [ESP.x + x, ESP.y + y];
+const pp = (x, y) => [PI.x + x * PI.k, PI.y + y * PI.k];
+// zoomed Pi header: outer (even) column at x 1180, inner (odd) at 1240; row 1 (pins 1/2) at the bottom
+const ZX = { even:1180, odd:1240 }, zrow = r => 1330 - (r - 1) * 60;
+const zpin = n => [n % 2 ? ZX.odd : ZX.even, zrow(Math.ceil(n / 2))];
+const P = {
+  e5v: ep(207, 1112), e33: ep(207, 237), egndR: ep(700, 237), eg27: ep(207, 720), eg17: ep(700, 731),
+  etxd: ep(700, 385), egndL: ep(207, 880), usb: ep(455, 1200), boot: ep(605, 1150), en: ep(315, 1150),
+  p2: zpin(2), p5: zpin(5), p33: zpin(33), p34: zpin(34),
+};
+const RED = '#e03131', BLK = '#212529', ORG = '#f76707', BLU = '#1971c2', GRY = '#868e96';
+const pts = a => a.map(p => p.join(',')).join(' ');
+function wire(path, col, under) {
+  return `<polyline points="${pts(path)}" fill="none" stroke="${under}" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+    <polyline points="${pts(path)}" fill="none" stroke="${col}" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/>`;
+}
+function ring(p, col, r = 24, dashed) {
+  return `<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="none" stroke="#fff" stroke-width="10"/>
+    <circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="none" stroke="${col}" stroke-width="6" ${dashed ? 'stroke-dasharray="10 7"' : ''}/>`;
+}
+function tag(x, y, t, col, anchor = 'start', size = 30) {
+  return `<text x="${x}" y="${y}" font-size="${size}" font-weight="800" text-anchor="${anchor}" fill="${col}"
+    stroke="#fff" stroke-width="8" paint-order="stroke" font-family="system-ui, sans-serif">${t}</text>`;
+}
+function header() {
+  let s = `<rect x="1120" y="150" width="180" height="1230" rx="14" fill="#2f6f3e" stroke="#1e4d2a" stroke-width="4"/>`;
+  const used = { 2: RED, 34: BLK, 5: ORG, 33: BLU };
+  for (let n = 1; n <= 40; n++) {
+    const [x, y] = zpin(n);
+    const c = used[n];
+    s += `<rect x="${x - 15}" y="${y - 15}" width="30" height="30" rx="4" fill="${c ? '#ffd43b' : '#c9ced4'}" stroke="${c ? c : '#7b848c'}" stroke-width="${c ? 6 : 2}"/>`;
+  }
+  for (const n of [2, 34, 5, 33]) s += tag(zpin(n)[0], zpin(n)[1] - 20, n, '#fff', 'middle', 20).replace('stroke="#fff"', 'stroke="#2f6f3e"');
+  s += tag(1210, 135, 'Pi header (zoomed)', '#2f6f3e', 'middle', 24);
+  s += tag(1325, zrow(1) + 10, '1', GRY, 'start', 24) + tag(1095, zrow(1) + 10, '2', GRY, 'end', 24);
+  s += tag(1325, zrow(20) + 10, '39', GRY, 'start', 24) + tag(1095, zrow(20) + 10, '40', GRY, 'end', 24);
+  return s;
+}
+function piPhoto() {
+  let s = `<image href="parts/pi-mine.png" x="${PI.x}" y="${PI.y}" width="${960 * PI.k}" height="${1280 * PI.k}"/>`;
+  const a = pp(150, 585), b = pp(216, 1112);
+  s += `<rect x="${a[0]}" y="${a[1]}" width="${b[0] - a[0]}" height="${b[1] - a[1]}" fill="none" stroke="#ffd43b" stroke-width="6" stroke-dasharray="14 8"/>`;
+  s += `<line x1="1300" y1="560" x2="${a[0]}" y2="${a[1]}" stroke="#ffd43b" stroke-width="4" stroke-dasharray="10 8"/>`;
+  s += `<line x1="1300" y1="1000" x2="${a[0]}" y2="${b[1]}" stroke="#ffd43b" stroke-width="4" stroke-dasharray="10 8"/>`;
+  s += tag(PI.x + 360, PI.y - 30, 'Raspberry Pi 4 (your photo)', BLU, 'middle', 32);
+  s += tag(PI.x + 360, PI.y + 1000, 'Hold it like this: USB ports up,', '#495057', 'middle', 26);
+  s += tag(PI.x + 360, PI.y + 1036, 'header on the left. Pin 1 = bottom', '#495057', 'middle', 26);
+  s += tag(PI.x + 360, PI.y + 1072, 'of the inner column.', '#495057', 'middle', 26);
+  return s;
+}
+function draw(mode) {
+  let s = `<rect x="0" y="0" width="2520" height="1500" fill="#e9ecef"/>`;
+  s += `<image href="parts/esp32-mine.png" x="${ESP.x}" y="${ESP.y}" width="960" height="1280"/>`;
+  s += tag(ESP.x + 480, ESP.y - 20 + 60, 'ESP32-B', BLU, 'middle', 40);
+  if (mode === 'flash') {
+    // PC + cable
+    s += `<rect x="1350" y="560" width="760" height="460" rx="22" fill="#343a40" stroke="#212529" stroke-width="6"/>
+          <rect x="1385" y="595" width="690" height="390" rx="8" fill="#1c2733"/>
+          <rect x="1250" y="1020" width="960" height="44" rx="14" fill="#495057"/>`;
+    s += tag(1730, 680, 'PC · Arduino IDE', '#e9ecef', 'middle', 40);
+    s += `<text x="1420" y="760" font-size="26" fill="#8ce99a" font-family="ui-monospace, Consolas, monospace">Connecting.....  ← hold BOOT</text>
+          <text x="1420" y="805" font-size="26" fill="#8ce99a" font-family="ui-monospace, Consolas, monospace">Writing at 0x00010000...</text>
+          <text x="1420" y="850" font-size="26" fill="#8ce99a" font-family="ui-monospace, Consolas, monospace">Hard resetting via RTS pin...</text>
+          <text x="1420" y="925" font-size="26" fill="#ced4da" font-family="ui-monospace, Consolas, monospace">Serial Monitor: 921600 baud</text>`;
+    s += wire([P.usb, [P.usb[0], 1440], [1730, 1440], [1730, 1064]], '#adb5bd', '#495057');
+    s += tag(1100, 1425, 'USB-C data cable (not a charge-only one)', '#495057', 'middle', 28);
+    s += ring(P.usb, BLU, 60);
+    s += ring(P.boot, ORG, 46) + ring(P.en, '#2b8a3e', 46);
+    s += `<line x1="${P.boot[0] + 46}" y1="${P.boot[1]}" x2="1060" y2="1150" stroke="${ORG}" stroke-width="5"/>`;
+    s += tag(1070, 1140, 'BOOT: hold while', ORG, 'start', 32) + tag(1070, 1178, '"Connecting....."', ORG, 'start', 32);
+    s += `<line x1="${P.en[0]}" y1="${P.en[1] + 46}" x2="${P.en[0]}" y2="1372" stroke="#2b8a3e" stroke-width="5"/>`;
+    s += tag(P.en[0], 1405, 'EN: press to restart', '#2b8a3e', 'middle', 30);
+    s += tag(P.e33[0] + 60, P.e33[1] + 10, 'no wires on any pin yet', '#c92a2a', 'start', 30);
+  } else {
+    s += header() + piPhoto();
+    // ② GND: right column top → pin 34 from the left
+    s += wire([P.egndR, [1140, P.egndR[1]], [1140, P.p34[1]], [P.p34[0] - 14, P.p34[1]]], BLK, '#adb5bd');
+    // ④ TX2: over the top, into pin 33 from the right
+    s += wire([P.eg17, [1060, P.eg17[1]], [1060, 80], [1370, 80], [1370, P.p33[1]], [P.p33[0] + 14, P.p33[1]]], BLU, '#fff');
+    // ③ G27: under, into pin 5 from the right
+    s += wire([P.eg27, [35, P.eg27[1]], [35, 1470], [1400, 1470], [1400, P.p5[1]], [P.p5[0] + 14, P.p5[1]]], ORG, '#fff');
+    // ① 5V: under, into pin 2 from the left
+    s += wire([P.e5v, [75, P.e5v[1]], [75, 1435], [1090, 1435], [1090, P.p2[1]], [P.p2[0] - 14, P.p2[1]]], RED, '#fff');
+    s += ring(P.e5v, RED) + ring(P.egndR, BLK) + ring(P.eg27, ORG) + ring(P.eg17, BLU);
+    s += ring(P.e33, GRY, 24, true) + ring(P.etxd, GRY, 24, true) + ring(P.egndL, GRY, 24, true);
+    // ESP labels
+    s += tag(P.e5v[0] + 45, P.e5v[1] + 10, '① 5V', RED);
+    s += tag(P.egndR[0] - 45, P.egndR[1] + 62, '② GND', BLK, 'end');
+    s += tag(P.eg27[0] + 45, P.eg27[1] + 10, '③ G27', '#c25400');
+    s += tag(P.eg17[0] - 45, P.eg17[1] + 10, '④ G17 (TX2)', BLU, 'end');
+    s += tag(P.e33[0] + 45, P.e33[1] + 10, '3V3: no wire', '#495057', 'start', 26);
+    s += tag(P.etxd[0] - 45, P.etxd[1] + 10, 'TXD: not this one', '#495057', 'end', 26);
+    s += tag(P.egndL[0] + 45, P.egndL[1] + 10, 'GND (spare)', '#495057', 'start', 24);
+    // Pi labels, right of the header
+    s += tag(1395, P.p33[1] - 8, 'pin 33 ← ④ TX2 (data)', BLU, 'start', 28);
+    s += tag(1395, P.p33[1] + 28, 'pin 34 ← ② GND', BLK, 'start', 28);
+    s += tag(1395, P.p33[1] + 62, '= 4th row from the top', '#495057', 'start', 24);
+    s += tag(1425, P.p5[1] + 10, 'pin 5 ← ③ G27 (key)', '#c25400', 'start', 28);
+    s += tag(1425, P.p2[1] + 10, 'pin 2 ← ① 5V', RED, 'start', 28);
+    s += tag(1425, P.p2[1] + 44, '= bottom row', '#495057', 'start', 24);
+  }
+  document.getElementById('dia').innerHTML = s;
+  document.querySelectorAll('.modes button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+  document.querySelectorAll('.side').forEach(d => d.classList.toggle('on', d.id === 'side-' + mode));
+  history.replaceState(null, '', '#' + mode);
+}
+document.querySelectorAll('.modes button').forEach(b => b.onclick = () => draw(b.dataset.m));
+draw(location.hash === '#wire' ? 'wire' : 'flash');
+const probe = new Image();
+probe.onerror = () => { document.getElementById('missing').style.display = 'block'; };
+probe.src = 'parts/esp32-mine.png';
+const tb = document.getElementById('theme');
+function applyTheme(t) { document.body.classList.toggle('dark', t === 'dark'); tb.textContent = t === 'dark' ? 'Light mode' : 'Dark mode'; }
+applyTheme(localStorage.getItem('diagramTheme') || 'light');
+tb.onclick = () => { const t = document.body.classList.contains('dark') ? 'light' : 'dark'; localStorage.setItem('diagramTheme', t); applyTheme(t); };
+</script>
+</body>
+</html>

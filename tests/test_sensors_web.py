@@ -60,5 +60,13 @@ class CompassTest(unittest.TestCase):
         self.assertEqual(sw.heading(100, -50, cal), 270.0)
 
 
+class ClockTest(unittest.TestCase):
+    def test_reader_ages_ignore_wall_clock_jumps(self):
+        import unittest.mock as m
+        g = sw.GpsReader("/dev/none")
+        g.last = sw.now()
+        with m.patch("time.time", return_value=0):
+            self.assertGreaterEqual(g.state()["age"], 0)
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HUD service · live values</title>
+<style>
+  :root { --bg:#12161b; --card:#1b2128; --ink:#e7ebef; --mut:#9aa5b1; --line:#2c3540; --ok:#69db7c; --bad:#ff8787; --warn:#ffd43b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { position:sticky; top:0; background:var(--bg); padding:10px 14px; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; z-index:1; }
+  header h1 { font-size:17px; margin:0; flex:1; }
+  .pill { font-size:13px; padding:2px 10px; border-radius:20px; font-weight:700; }
+  .ok { background:#2b8a3e33; color:var(--ok); } .bad { background:#c92a2a33; color:var(--bad); } .warn { background:#f59f0033; color:var(--warn); }
+  .meta { color:var(--mut); font-size:13px; }
+  main { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:12px; padding:12px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:8px 12px; }
+  h2 { font-size:15px; margin:4px 0 6px; color:var(--mut); text-transform:uppercase; letter-spacing:.05em; }
+  .row { display:grid; grid-template-columns:1fr auto 44px; gap:8px; padding:4px 0; border-bottom:1px solid var(--line); align-items:baseline; }
+  .row:last-child { border-bottom:0; }
+  .name { color:var(--mut); font-size:13px; overflow:hidden; text-overflow:ellipsis; }
+  .name b { color:var(--ink); font-weight:600; font-size:14px; }
+  .val { font-weight:700; font-variant-numeric:tabular-nums; text-align:right; transition:background .6s; border-radius:4px; padding:0 4px; }
+  .val.flash { background:#1f6feb88; transition:none; }
+  .age { color:var(--mut); font-size:12px; text-align:right; }
+</style>
+</head>
+<body>
+<header>
+  <h1>HUD service · live values</h1>
+  <span id="conn" class="pill warn">connecting…</span>
+  <span class="meta">seq <b id="seq">–</b> · delay <b id="lag">–</b> ms (worst 1 min <b id="worst">–</b>)</span>
+</header>
+<main id="groups"></main>
+<script>
+const GROUPS = [['', 'Car'], ['gps.', 'GPS'], ['compass.', 'Compass'], ['cabin.', 'Cabin'], ['pi.', 'Pi'], ['health.', 'Health']];
+const $ = id => document.getElementById(id);
+let fields = {}, values = {}, setAt = {}, lags = [];
+const groupOf = k => (GROUPS.slice(1).find(([p]) => k.startsWith(p)) || GROUPS[0])[0];
+const fmt = v => v === null || v === undefined ? '–' : typeof v === 'number' ? String(Number(v.toFixed(6))) : String(v);
+
+function row(k) {
+  let el = document.getElementById('r-' + k);
+  if (el) return el;
+  const g = groupOf(k);
+  let sec = document.getElementById('g-' + g);
+  if (!sec) {
+    sec = document.createElement('section');
+    sec.id = 'g-' + g;
+    sec.innerHTML = `<h2>${GROUPS.find(x => x[0] === g)[1]}</h2>`;
+    const order = GROUPS.map(x => x[0]);
+    const after = [...$('groups').children].find(s => order.indexOf(s.id.slice(2)) > order.indexOf(g));
+    $('groups').insertBefore(sec, after || null);
+  }
+  el = document.createElement('div');
+  el.className = 'row'; el.id = 'r-' + k;
+  const f = fields[k] || {};
+  el.innerHTML = `<div class="name"><b>${k}</b><br>${f.label || ''}</div><div class="val"></div><div class="age"></div>`;
+  const rows = [...sec.querySelectorAll('.row')];
+  sec.insertBefore(el, rows.find(r => r.id > el.id) || null);
+  return el;
+}
+function show(k, flash) {
+  const el = row(k), v = el.querySelector('.val');
+  const unit = (fields[k] || {}).unit;
+  v.textContent = fmt(values[k]) + (unit && values[k] != null ? ' ' + unit : '');
+  if (flash) { v.classList.add('flash'); requestAnimationFrame(() => requestAnimationFrame(() => v.classList.remove('flash'))); }
+}
+function ages() {
+  const now = performance.now();
+  for (const k in setAt) {
+    const a = (now - setAt[k]) / 1000, el = document.querySelector('#r-' + CSS.escape(k) + ' .age');
+    if (el) el.textContent = a < 1 ? 'now' : a < 60 ? Math.round(a) + ' s' : Math.round(a / 60) + ' m';
+  }
+}
+function connect() {
+  const es = new EventSource('/api/events');
+  es.addEventListener('snapshot', e => {
+    const d = JSON.parse(e.data), now = performance.now();
+    values = d.values;
+    for (const k in values) { setAt[k] = now - 1000 * (d.updated[k] || 0); show(k, false); }
+    $('seq').textContent = d.seq;
+    $('conn').className = 'pill ok'; $('conn').textContent = 'live';
+  });
+  es.addEventListener('change', e => {
+    const d = JSON.parse(e.data), now = performance.now();
+    for (const k in d.values) { values[k] = d.values[k]; setAt[k] = now; show(k, true); }
+    $('seq').textContent = d.seq;
+    lags.push([now, d.lag_ms]); lags = lags.filter(x => now - x[0] < 60000);
+    $('lag').textContent = d.lag_ms.toFixed(1);
+    $('worst').textContent = Math.max(...lags.map(x => x[1])).toFixed(1);
+  });
+  es.onerror = () => { $('conn').className = 'pill bad'; $('conn').textContent = 'reconnecting…'; };
+}
+fetch('/api/fields').then(r => r.json()).then(f => { fields = f; connect(); }).catch(() => connect());
+setInterval(ages, 1000);
+</script>
+</body>
+</html>

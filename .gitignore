@@ -5,3 +5,4 @@ __pycache__/
 build/
 docs/xpander-dash.png
 docs/parts/
+pi/compass_cal.json

@@ -106,7 +106,9 @@ def find_port():
 class Recorder:
     """Reads the serial port in the background and writes every line to the log."""
 
-    def __init__(self, port, path):
+    def __init__(self, port, path, on_frame=None, on_status=None, retry_open=False):
+        """on_frame(t, can_id, data) and on_status(text) are called for every frame / status line.
+        retry_open: if the port can't be opened, keep trying every 2 s instead of raising."""
         # Open with DTR and RTS de-asserted. On ESP32 boards these two lines drive EN (reset)
         # and BOOT through the auto-program circuit; pyserial's default (both asserted) left
         # the ESP32 held in reset on the Pi, so nothing arrived. Setting them before open()
@@ -117,7 +119,14 @@ class Recorder:
         self.ser.timeout = 0.5
         self.ser.dtr = False
         self.ser.rts = False
-        self.ser.open()
+        self.on_frame, self.on_status = on_frame, on_status
+        self.frame_ids = None  # set of CAN IDs (int) to pass to on_frame; None = all
+        self._cb_errors = set()
+        try:
+            self.ser.open()
+        except (serial.SerialException, OSError):
+            if not retry_open:
+                raise
         self.path = path  # the web page can rename it while recording (Linux keeps the open file)
         self.out = open_log_for_writing(path) if path else None
         self.status_lines = 0
@@ -157,14 +166,42 @@ class Recorder:
             self.frames, self.ids = 0, set()
             return True
 
+    @property
+    def connected(self):
+        return self.ser.is_open
+
     def _run(self):
         # Read whatever is waiting in one call. pyserial's readline() reads one byte per
         # system call, which at ~1,900 frames/s kept a CPU core busy and heated the Pi.
         buf = b""
         while self.running:
-            chunk = self.ser.read(self.ser.in_waiting or 1)
+            if not self.ser.is_open:
+                try:
+                    self.ser.open()
+                    buf = b""
+                except (serial.SerialException, OSError):
+                    for _ in range(20):  # 2 s, but notice close() quickly
+                        if not self.running:
+                            return
+                        time.sleep(0.1)
+                    continue
+            try:
+                chunk = self.ser.read(self.ser.in_waiting or 1)
+            except (serial.SerialException, OSError):
+                self.ser.close()  # unplugged or gone: reopen on the next round
+                continue
             if chunk:
                 buf = self._feed(buf + chunk, time.monotonic())
+
+    def _call(self, fn, *args):
+        """Run a callback; an error in it is printed once per kind and never stops reading."""
+        try:
+            fn(*args)
+        except Exception as e:
+            kind = type(e).__name__ + str(e)[:60]
+            if kind not in self._cb_errors:
+                self._cb_errors.add(kind)
+                print(f"callback error: {e!r}", file=sys.stderr, flush=True)
 
     def _feed(self, buf, t):
         """Handle every complete line in buf; return the unfinished tail."""
@@ -180,6 +217,8 @@ class Recorder:
         if text.startswith("#"):
             self.last_status = text[1:].strip()
             self._write(f"I {t:.4f} {self.last_status}\n")
+            if self.on_status:
+                self._call(self.on_status, self.last_status)
             self.status_lines += 1
             if self.status_lines % 5 == 0:  # ESP32 sends one a second
                 with self.lock:
@@ -194,9 +233,14 @@ class Recorder:
         self.last_frame = time.monotonic()
         self.ids.add(parts[1])
         self._write(f"F {t:.4f} {text}\n")
+        if self.on_frame and parts[3] not in ("-", "R"):
+            can_id = int(parts[1], 16)
+            if self.frame_ids is None or can_id in self.frame_ids:
+                self._call(self.on_frame, t, can_id, bytes.fromhex(parts[3]))
 
     def send(self, command):
-        self.ser.write((command + "\n").encode())
+        if self.ser.is_open:
+            self.ser.write((command + "\n").encode())
 
     def mark(self, label):
         self._write(f"M {time.monotonic():.4f} {label}\n")

@@ -25,7 +25,7 @@ export async function start(canvas, card){
 
   // paint: the model's own green bronze, darker, fully metallic. A metal tints its reflections with
   // its own colour, so the shine is bronze; a non-metal paint reflects white at low angles (a white haze)
-  const PAINT_SHADE = 0.15;
+  const PAINT_SHADE = 0.1;
   car.traverse(o => {
     if (!o.isMesh || !(o.material.name || '').startsWith('body')) return;
     o.material = new THREE.MeshStandardMaterial({ name: o.material.name, color: o.material.color.clone().multiplyScalar(PAINT_SHADE),

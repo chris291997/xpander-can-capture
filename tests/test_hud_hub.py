@@ -75,6 +75,14 @@ class HubTest(unittest.TestCase):
         self.fc.t = 0.02
         self.assertAlmostEqual(self.c.next_batch(0)["lag_ms"], 20, places=3)
 
+    def test_lag_ms_excludes_the_intended_hold(self):
+        self.hub.update({"speed_kmh": 10})
+        self.c.next_batch(0)
+        self.fc.t = 0.01
+        self.hub.update({"speed_kmh": 11})      # held until 0.05 on purpose
+        self.fc.t = 0.06                        # read 10 ms after it was due
+        self.assertAlmostEqual(self.c.next_batch(0)["lag_ms"], 10, places=3)
+
     def test_idle_client_is_dropped(self):
         self.hub.update({"a": True})
         self.fc.t = 11

@@ -53,7 +53,7 @@ class Client:
     def _release_due(self, now):
         for f in [f for f, t in self.due.items() if t <= now]:
             self.pending[f] = self.held.pop(f)
-            del self.due[f]
+            self.set_at[f] = self.due.pop(f)  # lag counts from when it was allowed to go, not the hold
 
     def next_batch(self, timeout):
         """The next batch of changes, or None if nothing was due within timeout seconds."""

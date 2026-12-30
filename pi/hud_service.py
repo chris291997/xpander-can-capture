@@ -200,6 +200,7 @@ def main(argv=None):
         signal.signal(sig, lambda *_: stop.set())
     stop.wait()
     print("stopping: closing the serial port and any recording", flush=True)
+    hud_sources.save_calibration_now(compass, store)
     shutdown(rec, servers)
 
 

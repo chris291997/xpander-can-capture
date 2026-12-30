@@ -99,6 +99,25 @@ class CalStoreTest(unittest.TestCase):
             st.clear()
             self.assertIsNone(st.load())
 
+    def test_forced_save_ignores_the_one_minute_wait(self):
+        with tempfile.TemporaryDirectory() as d:
+            fc = FakeClock()
+            st = hs.CalStore(os.path.join(d, "cal.json"), clock=fc)
+            self.assertTrue(st.maybe_save(cal(1000)))
+            fc.t = 10
+            self.assertTrue(st.maybe_save(cal(2000), force=True))   # shutdown save
+            self.assertEqual(st.load(), cal(2000))
+            self.assertFalse(st.maybe_save(cal(2000), force=True))  # still only when it grew
+
+    def test_save_calibration_now_writes_the_compass_turns(self):
+        with tempfile.TemporaryDirectory() as d:
+            st = hs.CalStore(os.path.join(d, "cal.json"), clock=FakeClock())
+            st.maybe_save(cal(1000))
+            compass = type("C", (), {})()
+            compass.lock, compass.cal = threading.Lock(), cal(2000)
+            hs.save_calibration_now(compass, st)
+            self.assertEqual(st.load(), cal(2000))
+
     def test_empty_calibration_is_not_saved(self):
         with tempfile.TemporaryDirectory() as d:
             st = hs.CalStore(os.path.join(d, "cal.json"))

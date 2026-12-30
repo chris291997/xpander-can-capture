@@ -124,14 +124,14 @@ class CalStore:
             pass
         return None
 
-    def maybe_save(self, cal):
+    def maybe_save(self, cal, force=False):
         sx, sy = _spans(cal)
         if sx <= 0 or sy <= 0:
             return False
         if self.saved_spans and sx <= self.saved_spans[0] and sy <= self.saved_spans[1]:
             return False
         now = self.clock()
-        if self.saved_at is not None and now - self.saved_at < self.min_interval:
+        if not force and self.saved_at is not None and now - self.saved_at < self.min_interval:
             return False
         tmp = self.path + ".tmp"
         with open(tmp, "w") as f:
@@ -246,6 +246,12 @@ class Poller:
         import threading
         self.load_calibration()
         threading.Thread(target=self._run, daemon=True).start()
+
+
+def save_calibration_now(compass, store):
+    """Save the compass turns right away (on shutdown), skipping the one-minute wait."""
+    with compass.lock:
+        store.maybe_save(dict(compass.cal), force=True)
 
 
 def reset_compass(compass, cal_store):

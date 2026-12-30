@@ -104,6 +104,14 @@ class HubTest(unittest.TestCase):
         self.assertEqual(self.hub.clients(), 1)
         self.assertIn("rpm", got[0]["values"])
 
+    def test_seq_is_per_screen_and_gapless(self):
+        other = self.hub.subscribe()
+        self.hub.update({"a": True})
+        self.assertEqual(other.next_batch(0)["seq"], 1)
+        self.hub.update({"a": False})
+        self.assertEqual(self.c.next_batch(0)["seq"], 1)   # this screen read once, merged: no gap
+        self.assertEqual(other.next_batch(0)["seq"], 2)
+
     def test_two_clients_independent(self):
         b = self.hub.subscribe()
         self.hub.update({"a": True})

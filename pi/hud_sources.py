@@ -5,6 +5,7 @@ Pure functions map reader states to fields (gps.*, compass.*, cabin.*, pi.*, hea
 import json
 import os
 import re
+import threading
 import time
 
 CAN_STALE_S = 2.0
@@ -37,18 +38,30 @@ def status_fields(text):
     return {}
 
 
+def _fresh(age, limit):
+    """A negative age (clock went backwards) is not trusted as fresh."""
+    return age is not None and 0 <= age <= limit
+
+
 def can_health(age):
-    return {"health.can": "ok" if age is not None and age <= CAN_STALE_S else "stale"}
+    return {"health.can": "ok" if _fresh(age, CAN_STALE_S) else "stale"}
+
+
+def radio_health(connected, age):
+    """ESP32-B itself gone quiet or unplugged. Fresh lines: the status line decides (ok/lost/unpaired)."""
+    if not connected:
+        return {"health.radio": "no port"}
+    return {} if _fresh(age, RADIO_LOST_S) else {"health.radio": "lost"}
 
 
 def key_health(age):
     """ESP32-A silent for a while: its last key state can't be trusted."""
-    return {"health.key": "unknown"} if age is None or age > KEY_UNKNOWN_S else {}
+    return {} if _fresh(age, KEY_UNKNOWN_S) else {"health.key": "unknown"}
 
 
 def gps_fields(s):
     age = s.get("age")
-    live = age is not None and age <= GPS_STALE_S
+    live = _fresh(age, GPS_STALE_S)
     fix = live and bool(s.get("valid"))
     pos = (lambda k: s.get(k)) if fix else (lambda k: None)
     return {
@@ -79,7 +92,7 @@ def cabin_fields(s):
     return {
         "cabin.temp_c": s.get("temp_c"),
         "cabin.humidity": s.get("humidity"),
-        "health.cabin": "ok" if age is not None and age <= CABIN_STALE_S else "stale",
+        "health.cabin": "ok" if _fresh(age, CABIN_STALE_S) else "stale",
     }
 
 
@@ -143,6 +156,8 @@ class CarFeed:
         self.hub, self.clock = hub, clock
         self.decoder = decoder or signals.Decoder()
         self.last_stats = None  # clock time of ESP32-A's last 'stats' line
+        self.last_radio = None  # clock time of ESP32-B's last 'radio' line
+        self.lock = threading.Lock()  # health.key has two writers: keep them in order
 
     def on_frame(self, t, can_id, data):
         changes = self.decoder.feed(t, can_id, data)
@@ -150,11 +165,22 @@ class CarFeed:
             self.hub.update(changes)
 
     def on_status(self, text):
-        if text.startswith("stats "):
-            self.last_stats = self.clock()
-        fields = status_fields(text)
-        if fields:
-            self.hub.update(fields)
+        with self.lock:
+            if text.startswith("stats "):
+                self.last_stats = self.clock()
+            elif text.startswith("radio "):
+                self.last_radio = self.clock()
+            fields = status_fields(text)
+            if fields:
+                self.hub.update(fields)
+
+    def key_check(self, now):
+        """Key 'unknown' once ESP32-A has been silent; ordered with on_status so it never lands late."""
+        with self.lock:
+            age = None if self.last_stats is None else now - self.last_stats
+            fields = key_health(age)
+            if fields:
+                self.hub.update(fields)
 
 
 class Poller:
@@ -185,7 +211,7 @@ class Poller:
     def poll_once(self, now):
         fields = {}
         fields.update(can_health(self._age(self.rec.last_frame, now)))
-        fields.update(key_health(self._age(self.car_feed.last_stats, now)))
+        fields.update(radio_health(getattr(self.rec, "connected", True), self._age(self.car_feed.last_radio, now)))
         fields.update(gps_fields(self.gps.state()))
         fields.update(compass_fields(self.compass.state()))
         fields.update(cabin_fields(self.dht.state()))
@@ -193,12 +219,13 @@ class Poller:
             self._pi_at = now
             fields.update(pi_fields(self.health_fn()))
         self.hub.update(fields)
+        self.car_feed.key_check(now)
+        # copy and save under the compass lock, so a reset in between can't be undone on disk
         with self.compass.lock:
-            cal = dict(self.compass.cal)
-        try:
-            self.cal_store.maybe_save(cal)
-        except OSError:
-            pass  # a full or read-only card must not stop the HUD
+            try:
+                self.cal_store.maybe_save(dict(self.compass.cal))
+            except OSError:
+                pass  # a full or read-only card must not stop the HUD
 
     def poll_safely(self, now):
         """poll_once, but an error is printed once per kind and never stops polling."""

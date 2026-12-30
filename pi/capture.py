@@ -120,6 +120,7 @@ class Recorder:
         self.ser.dtr = False
         self.ser.rts = False
         self.on_frame, self.on_status = on_frame, on_status
+        self.frame_ids = None  # set of CAN IDs (int) to pass to on_frame; None = all
         self._cb_errors = set()
         try:
             self.ser.open()
@@ -233,7 +234,9 @@ class Recorder:
         self.ids.add(parts[1])
         self._write(f"F {t:.4f} {text}\n")
         if self.on_frame and parts[3] not in ("-", "R"):
-            self._call(self.on_frame, t, int(parts[1], 16), bytes.fromhex(parts[3]))
+            can_id = int(parts[1], 16)
+            if self.frame_ids is None or can_id in self.frame_ids:
+                self._call(self.on_frame, t, can_id, bytes.fromhex(parts[3]))
 
     def send(self, command):
         if self.ser.is_open:

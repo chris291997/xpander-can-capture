@@ -14,6 +14,8 @@ import math
 import os
 import threading
 import time
+
+now = time.monotonic  # ages must not jump when NTP sets the clock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # ---------- GPS (NMEA) ----------
@@ -88,18 +90,18 @@ class GpsReader(threading.Thread):
             for baud in (9600, 38400, 115200, 57600):
                 try:
                     with serial.Serial(self.port, baud, timeout=1) as s:
-                        good, start = 0, time.time()
+                        good, start = 0, now()
                         while True:
                             line = s.readline().decode("ascii", "replace").strip()
                             kind = parse_nmea(line, self.gps) if line else None
                             if kind:
                                 good += 1
                                 with self.lock:
-                                    self.baud, self.last, self.error = baud, time.time(), None
+                                    self.baud, self.last, self.error = baud, now(), None
                                     self.raw = (self.raw + [line])[-8:]
-                            elif not good and time.time() - start > 3:
+                            elif not good and now() - start > 3:
                                 break  # nothing readable at this speed: try the next one
-                            elif good and time.time() - self.last > 5:
+                            elif good and now() - self.last > 5:
                                 break  # went quiet: start the search again
                 except Exception as e:  # port missing, permission, ...
                     with self.lock:
@@ -110,7 +112,7 @@ class GpsReader(threading.Thread):
         with self.lock:
             g = dict(self.gps)
             g["in_view"] = {GNSS_NAMES.get(k, k): v for k, v in self.gps.get("in_view", {}).items()}
-            return {"port": self.port, "baud": self.baud, "age": round(time.time() - self.last, 1) if self.last else None,
+            return {"port": self.port, "baud": self.baud, "age": round(now() - self.last, 1) if self.last else None,
                     "error": self.error, "raw": list(self.raw), **g}
 
 # ---------- compass (I2C bus 6) ----------
@@ -233,7 +235,7 @@ class Dht(threading.Thread):
                 t = int(open(os.path.join(d, "in_temp_input")).read()) / 1000
                 h = int(open(os.path.join(d, "in_humidityrelative_input")).read()) / 1000
                 with self.lock:
-                    self.temp, self.hum, self.last, self.error = t, h, time.time(), None
+                    self.temp, self.hum, self.last, self.error = t, h, now(), None
                     self.ok += 1
             except (OSError, ValueError) as e:
                 with self.lock:
@@ -244,7 +246,7 @@ class Dht(threading.Thread):
     def state(self):
         with self.lock:
             return {"temp_c": self.temp, "humidity": self.hum, "ok": self.ok, "fail": self.fail,
-                    "age": round(time.time() - self.last, 1) if self.last else None, "error": self.error}
+                    "age": round(now() - self.last, 1) if self.last else None, "error": self.error}
 
 # ---------- web ----------
 

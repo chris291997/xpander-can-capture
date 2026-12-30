@@ -33,6 +33,7 @@ class Client:
         self.last_read = hub.clock()
         self.waiting = False  # inside cond.wait: quiet, not stuck
         self.dropped = False
+        self.seq = 0          # batches sent to this screen: 1, 2, 3 ... a gap means one was lost
 
     def offer(self, field, value, now):
         with self.cond:
@@ -71,7 +72,8 @@ class Client:
                     for f in values:
                         self.last_sent[f] = now
                     self.last_read = now
-                    return {"seq": self.hub._next_seq(), "values": values, "lag_ms": round(lag * 1000, 3)}
+                    self.seq += 1
+                    return {"seq": self.seq, "values": values, "lag_ms": round(lag * 1000, 3)}
                 left = end - now
                 if left <= 0 or self.dropped:
                     return None
@@ -90,13 +92,8 @@ class Hub:
         self.lock = threading.Lock()
         self.values, self.times = {}, {}
         self._clients = []
-        self._seq_lock = threading.Lock()
         self.seq = 0
 
-    def _next_seq(self):
-        with self._seq_lock:
-            self.seq += 1
-            return self.seq
 
     def update(self, values):
         now = self.clock()
@@ -108,6 +105,8 @@ class Hub:
                 if old is ... or old != v or type(old) is not type(v):
                     self.values[k] = v
                     changed[k] = v
+            if changed:
+                self.seq += 1   # version of the whole state, for /api/state
             clients = list(self._clients)
         for c in clients:
             # only a screen stuck writing counts as idle; one waiting quietly for news is fine

@@ -255,5 +255,53 @@ class PollerErrorTest(unittest.TestCase):
                     p.poll_safely(100.0 + i)
             self.assertEqual(out.getvalue().count("poller error"), 1)
 
+class MinorFixTest(unittest.TestCase):
+    def test_radio_health_from_silence_and_port(self):
+        self.assertEqual(hs.radio_health(False, 0.5), {"health.radio": "no port"})
+        self.assertEqual(hs.radio_health(True, None), {"health.radio": "lost"})
+        self.assertEqual(hs.radio_health(True, 4.0), {"health.radio": "lost"})
+        self.assertEqual(hs.radio_health(True, 1.0), {})       # fresh: the status line decides
+
+    def test_poller_marks_radio_lost_when_esp32b_goes_quiet(self):
+        with tempfile.TemporaryDirectory() as d:
+            t = PollerTest(); p = t.make(d)
+            t.rec.connected = True
+            fc = FakeClock(); t.feed.clock = fc
+            fc.t = 90.0; t.feed.on_status(RADIO_OK)
+            self.assertEqual(t.hub.values["health.radio"], "ok")
+            p.poll_once(100.0)
+            self.assertEqual(t.hub.values["health.radio"], "lost")
+
+    def test_key_status_and_key_check_do_not_interleave(self):
+        gate, entered = threading.Event(), threading.Event()
+        class SlowHub(RecHub):
+            def update(self, values):
+                if values.get("health.key") == "on":
+                    entered.set(); gate.wait(2)
+                super().update(values)
+        hub = SlowHub()
+        feed = hs.CarFeed(hub)
+        a = threading.Thread(target=feed.on_status, args=(STATS,)); a.start()
+        entered.wait(2)
+        b = threading.Thread(target=lambda: feed.key_check(feed.clock())); b.start()
+        b.join(0.3)
+        self.assertTrue(b.is_alive())          # waits for the status line to finish
+        gate.set(); a.join(2); b.join(2)
+        self.assertEqual(hub.values["health.key"], "on")   # fresh stats: no 'unknown' after it
+
+    def test_calibration_saved_under_compass_lock(self):
+        with tempfile.TemporaryDirectory() as d:
+            t = PollerTest(); p = t.make(d)
+            seen = []
+            real = t.store.maybe_save
+            t.store.maybe_save = lambda cal: (seen.append(t.compass.lock.locked()), real(cal))[1]
+            p.poll_once(100.0)
+            self.assertEqual(seen, [True])
+
+    def test_negative_age_is_stale(self):
+        self.assertEqual(hs.gps_fields({"valid": True, "age": -5, "lat": 1.0})["health.gps"], "no data")
+        self.assertEqual(hs.cabin_fields({"temp_c": 20, "humidity": 50, "age": -5})["health.cabin"], "stale")
+        self.assertEqual(hs.can_health(-1.0), {"health.can": "stale"})
+
 if __name__ == "__main__":
     unittest.main()

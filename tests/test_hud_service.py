@@ -133,6 +133,18 @@ class CapturePortBusyTest(unittest.TestCase):
             rec.close()
             busy.close()
 
+class SocketTuneTest(unittest.TestCase):
+    def test_stream_socket_gives_up_on_a_vanished_phone(self):
+        import socket
+        s = socket.socket()
+        try:
+            hud_service.tune_stream_socket(s)
+            if hasattr(socket, "TCP_USER_TIMEOUT"):
+                self.assertEqual(s.getsockopt(socket.IPPROTO_TCP, socket.TCP_USER_TIMEOUT), 30000)
+            self.assertEqual(s.getsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE), 1)
+        finally:
+            s.close()
+
 class ShutdownTest(unittest.TestCase):
     def test_shutdown_closes_recording(self):
         import capture

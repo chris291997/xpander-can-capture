@@ -39,7 +39,7 @@ SENSOR_FIELDS = {
     "pi.throttled_now": ("", "Pi slowing down (heat or power) right now"),
     "pi.low_volt_now": ("", "Pi 5 V supply too low right now"),
     "health.can": ("", "Car data: ok / stale"),
-    "health.radio": ("", "Radio link: ok / lost / unpaired"),
+    "health.radio": ("", "Radio link: ok / lost / unpaired / no port"),
     "health.key": ("", "Key: on / off / unknown"),
     "health.gps": ("", "GPS: fix / searching / no data"),
     "health.compass": ("", "Compass: ok / missing"),
@@ -52,6 +52,17 @@ def fields_table():
     out.update({k: {"unit": s.unit, "label": s.label} for k, s in signals.COMPUTED.items()})
     out.update({k: {"unit": u, "label": l} for k, (u, l) in SENSOR_FIELDS.items()})
     return out
+
+
+def tune_stream_socket(sock):
+    """A phone that vanished (Wi-Fi gone) is noticed in ~30 s instead of ~15 min."""
+    import socket
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+    if hasattr(socket, "TCP_USER_TIMEOUT"):  # unacknowledged data for 30 s: give up
+        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_USER_TIMEOUT, 30000)
+    for name, val in (("TCP_KEEPIDLE", 10), ("TCP_KEEPINTVL", 5), ("TCP_KEEPCNT", 3)):
+        if hasattr(socket, name):
+            sock.setsockopt(socket.IPPROTO_TCP, getattr(socket, name), val)
 
 
 def make_api_server(hub, on_compass_reset, port):
@@ -96,6 +107,7 @@ def make_api_server(hub, on_compass_reset, port):
                 self._send(404, b'{"error": "not found"}')
 
         def _events(self):
+            tune_stream_socket(self.connection)
             client = hub.subscribe()  # before the snapshot, so no change falls in between
             try:
                 self.send_response(200)
@@ -163,6 +175,7 @@ def main(argv=None):
     hub = Hub()
     feed = hud_sources.CarFeed(hub)
     rec = capture.Recorder(a.car_port, None, on_frame=feed.on_frame, on_status=feed.on_status, retry_open=True)
+    rec.frame_ids = set(signals.BY_ID)  # only IDs the decoder reads get parsed
     gps, compass, dht = sensors_web.GpsReader(a.gps), sensors_web.Compass(a.i2c_bus), sensors_web.Dht()
     for t in (gps, compass, dht):
         t.start()

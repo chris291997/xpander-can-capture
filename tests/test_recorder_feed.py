@@ -12,6 +12,7 @@ def bare_recorder(path):
     r.frames, r.ids, r.last_status, r.status_lines = 0, set(), "", 0
     r.total, r.last_frame = 0, None
     r.on_frame = r.on_status = None
+    r.frame_ids = None
     r._cb_errors = set()
     return r
 
@@ -99,6 +100,18 @@ class CallbackTest(unittest.TestCase):
         self.r._line(b"2 425 8 0000021000000000", 2.0)
         self.assertEqual(self.r.frames, 2)
 
+
+class FrameFilterTest(unittest.TestCase):
+    def test_only_wanted_ids_reach_on_frame(self):
+        d = tempfile.mkdtemp()
+        r = bare_recorder(os.path.join(d, "x.log"))
+        self.addCleanup(r.out.close)
+        got = []
+        r.on_frame = lambda t, i, d: got.append(i)
+        r.frame_ids = {0x425}
+        r._line(b"1 1A3 8 0011223344556677", 1.0)
+        r._line(b"2 425 8 0011223344556677", 2.0)
+        self.assertEqual((got, r.frames), ([0x425], 2))
 
 class RetryOpenTest(unittest.TestCase):
     def test_retry_open_missing_port_does_not_raise(self):

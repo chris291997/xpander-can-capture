@@ -1101,6 +1101,11 @@ systemctl status hud-service --no-pager
 
 **Day to day:**
 - **Logs:** `journalctl -u hud-service -f`
+- **Drive report:** every minute the service logs one line, e.g.
+  `trip: pi max 52.5C, cpu 3.0%, car 100 frames/s, screens 1, power ok`
+  (`LOW POWER` / `SLOWED DOWN` if that happened during the minute). To keep these across reboots, run once:
+  `sudo mkdir -p /var/log/journal && sudo systemctl restart systemd-journald`.
+  After a drive: `journalctl -u hud-service -b -1 | grep trip:` (`-b -1` = the boot before this one).
 - **After a `git pull`:** `sudo systemctl restart hud-service`
 - **Recording:** use the capture page on `:8080`. The HUD keeps running while it records. Recordings
   hold only the 15 IDs ESP32-A sends over the radio (enough for the fuel scale). A full-bus capture

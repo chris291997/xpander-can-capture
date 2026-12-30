@@ -158,8 +158,10 @@ class CarFeed:
         self.last_stats = None  # clock time of ESP32-A's last 'stats' line
         self.last_radio = None  # clock time of ESP32-B's last 'radio' line
         self.lock = threading.Lock()  # health.key has two writers: keep them in order
+        self.frames = 0  # frames seen, for the trip log
 
     def on_frame(self, t, can_id, data):
+        self.frames += 1
         changes = self.decoder.feed(t, can_id, data)
         if changes:
             self.hub.update(changes)
@@ -183,6 +185,46 @@ class CarFeed:
                 self.hub.update(fields)
 
 
+class TripLog:
+    """One health line a minute in the service log, so a drive can be read back afterwards
+    (journalctl -u hud-service) without anyone at a terminal during the drive."""
+
+    EVERY = 60.0
+
+    def __init__(self, feed, cpu=time.process_time, out=None):
+        self.feed, self.cpu = feed, cpu
+        self.out = out or (lambda line: print(line, flush=True))
+        self.start = None
+        self._reset()
+
+    def _reset(self):
+        self.max_temp, self.low_power, self.slowed = None, False, False
+
+    def note_pi(self, h):
+        temp = h.get("temp")
+        if temp is not None and (self.max_temp is None or temp > self.max_temp):
+            self.max_temp = temp
+        th = h.get("throttled") or {}
+        self.low_power = self.low_power or bool(th.get("low_volt_now"))
+        self.slowed = self.slowed or bool(th.get("now"))
+
+    def tick(self, now, clients):
+        if self.start is None:
+            self.start, self.cpu0, self.frames0 = now, self.cpu(), self.feed.frames
+            return
+        span = now - self.start
+        if span < self.EVERY:
+            return
+        cpu, frames = self.cpu(), self.feed.frames
+        temp = "?" if self.max_temp is None else f"{self.max_temp:.1f}"
+        problems = [w for w, on in (("LOW POWER", self.low_power), ("SLOWED DOWN", self.slowed)) if on]
+        self.out(f"trip: pi max {temp}C, cpu {100 * (cpu - self.cpu0) / span:.1f}%, "
+                 f"car {round((frames - self.frames0) / span)} frames/s, screens {clients}, "
+                 + (", ".join(problems) or "power ok"))
+        self.start, self.cpu0, self.frames0 = now, cpu, frames
+        self._reset()
+
+
 class Poller:
     """Every 0.1 s: health and sensor fields into the hub; Pi health every 3 s."""
 
@@ -198,6 +240,7 @@ class Poller:
         self.health_fn, self.clock = health_fn, clock
         self._pi_at = None
         self._errors = set()
+        self.trip = None  # a TripLog, if the service wants the minute lines
 
     def load_calibration(self):
         saved = self.cal_store.load()
@@ -217,8 +260,13 @@ class Poller:
         fields.update(cabin_fields(self.dht.state()))
         if self._pi_at is None or now - self._pi_at >= self.PI_EVERY:
             self._pi_at = now
-            fields.update(pi_fields(self.health_fn()))
+            h = self.health_fn()
+            fields.update(pi_fields(h))
+            if self.trip:
+                self.trip.note_pi(h)
         self.hub.update(fields)
+        if self.trip:
+            self.trip.tick(now, self.hub.clients())
         self.car_feed.key_check(now)
         # copy and save under the compass lock, so a reset in between can't be undone on disk
         with self.compass.lock:

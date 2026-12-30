@@ -216,7 +216,9 @@ def main(argv=None):
     for t in (gps, compass, dht):
         t.start()
     store = hud_sources.CalStore(a.cal)
-    hud_sources.Poller(hub, rec, feed, gps, compass, dht, store).start()
+    poller = hud_sources.Poller(hub, rec, feed, gps, compass, dht, store)
+    poller.trip = hud_sources.TripLog(feed)
+    poller.start()
 
     os.makedirs(a.log_dir, exist_ok=True)
     api = make_api_server(hub, lambda: hud_sources.reset_compass(compass, store), a.api_port)

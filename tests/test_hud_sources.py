@@ -147,6 +147,9 @@ class RecHub:
         self.calls.append(dict(values))
         self.values.update(values)
 
+    def clients(self):
+        return 0
+
 
 class Fake:
     def __init__(self, state):
@@ -324,3 +327,64 @@ class MinorFixTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TripLogTest(unittest.TestCase):
+    """One health line a minute in the service log, so a drive can be read back afterwards."""
+
+    def make(self):
+        self.lines, self.cpu = [], [0.0]
+        self.feed = type("F", (), {"frames": 0})()
+        return hs.TripLog(self.feed, cpu=lambda: self.cpu[0], out=self.lines.append)
+
+    def test_first_tick_only_starts_the_minute(self):
+        t = self.make()
+        t.tick(0.0, clients=1)
+        self.assertEqual(self.lines, [])
+
+    def test_line_after_a_minute(self):
+        t = self.make()
+        t.tick(0.0, clients=1)
+        t.note_pi({"temp": 48.0, "throttled": {"now": False, "low_volt_now": False}})
+        t.note_pi({"temp": 52.5, "throttled": {"now": False, "low_volt_now": False}})
+        self.feed.frames = 6000
+        self.cpu[0] = 1.8
+        t.tick(30.0, clients=1)
+        self.assertEqual(self.lines, [])
+        t.tick(60.0, clients=2)
+        self.assertEqual(self.lines, ["trip: pi max 52.5C, cpu 3.0%, car 100 frames/s, screens 2, power ok"])
+
+    def test_problems_in_the_minute_are_named_then_cleared(self):
+        t = self.make()
+        t.tick(0.0, clients=0)
+        t.note_pi({"temp": 70.0, "throttled": {"now": True, "low_volt_now": True}})
+        t.note_pi({"temp": 60.0, "throttled": {"now": False, "low_volt_now": False}})
+        t.tick(60.0, clients=0)
+        t.note_pi({"temp": 55.0, "throttled": None})
+        t.tick(120.0, clients=0)
+        self.assertEqual(self.lines, [
+            "trip: pi max 70.0C, cpu 0.0%, car 0 frames/s, screens 0, LOW POWER, SLOWED DOWN",
+            "trip: pi max 55.0C, cpu 0.0%, car 0 frames/s, screens 0, power ok"])
+
+    def test_no_temperature_reading(self):
+        t = self.make()
+        t.tick(0.0, clients=0)
+        t.tick(60.0, clients=0)
+        self.assertIn("pi max ?C", self.lines[0])
+
+    def test_carfeed_counts_frames(self):
+        feed = hs.CarFeed(RecHub())
+        feed.on_frame(0.0, 0x425, frame(0, 0b011, 0x01))
+        feed.on_frame(0.1, 0x999, b"\0" * 8)
+        self.assertEqual(feed.frames, 2)
+
+    def test_poller_feeds_the_trip_log(self):
+        with tempfile.TemporaryDirectory() as d:
+            pt = PollerTest()
+            p = pt.make(d)
+            lines = []
+            p.trip = hs.TripLog(pt.feed, cpu=lambda: 0.0, out=lines.append)
+            p.poll_once(0.0)
+            p.poll_once(61.0)
+            self.assertEqual(len(lines), 1)
+            self.assertIn("pi max 50.0C", lines[0])

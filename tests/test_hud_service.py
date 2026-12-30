@@ -119,5 +119,33 @@ class ApiTest(ServerCase):
                          ("no data", "missing", "stale", "stale"))
 
 
+class ShutdownTest(unittest.TestCase):
+    def test_shutdown_closes_recording(self):
+        import capture
+        import gzip
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            rec = capture.Recorder("/dev/does-not-exist", None, retry_open=True)
+            path = os.path.join(d, "x.log.gz")
+            rec.start_recording(path)
+            for i in range(3):
+                rec._line(f"{i} 425 8 0000021000000000".encode(), float(i))
+            hud_service.shutdown(rec, [])
+            self.assertFalse(rec.recording)
+            lines = gzip.open(path, "rt").read().splitlines()
+            self.assertEqual([l.split()[0] for l in lines], ["F", "F", "F"])
+
+    def test_shutdown_stops_servers(self):
+        import capture
+        hub = Hub()
+        srv = hud_service.make_api_server(hub, lambda: None, 0)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        rec = capture.Recorder("/dev/does-not-exist", None, retry_open=True)
+        hud_service.shutdown(rec, [srv])
+        t.join(timeout=3)
+        self.assertFalse(t.is_alive())
+
+
 if __name__ == "__main__":
     unittest.main()

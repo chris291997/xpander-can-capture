@@ -119,3 +119,64 @@ def make_api_server(hub, on_compass_reset, port):
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     server.daemon_threads = True
     return server
+
+
+def shutdown(rec, servers):
+    """Close the serial reader (and any open recording, so the .gz is complete), stop the servers."""
+    rec.close()
+    for s in servers:
+        s.shutdown()
+        s.server_close()
+
+
+def main(argv=None):
+    import argparse
+    import signal
+    import threading
+
+    import capture
+    import hud_sources
+    import label_ui
+    import sensors_web
+    from hud_hub import Hub
+
+    ap = argparse.ArgumentParser(description="HUD service: live car + sensor data for any screen")
+    ap.add_argument("--car-port", default="/dev/ttyAMA5", help="ESP32-B serial port")
+    ap.add_argument("--gps", default="/dev/serial0")
+    ap.add_argument("--i2c-bus", type=int, default=6)
+    ap.add_argument("--api-port", type=int, default=8081)
+    ap.add_argument("--capture-port", type=int, default=8080)
+    ap.add_argument("--log-dir", default="captures")
+    ap.add_argument("--cal", default="compass_cal.json")
+    a = ap.parse_args(argv)
+
+    hub = Hub()
+    feed = hud_sources.CarFeed(hub)
+    rec = capture.Recorder(a.car_port, None, on_frame=feed.on_frame, on_status=feed.on_status, retry_open=True)
+    gps, compass, dht = sensors_web.GpsReader(a.gps), sensors_web.Compass(a.i2c_bus), sensors_web.Dht()
+    for t in (gps, compass, dht):
+        t.start()
+    store = hud_sources.CalStore(a.cal)
+    hud_sources.Poller(hub, rec, feed, gps, compass, dht, store).start()
+
+    os.makedirs(a.log_dir, exist_ok=True)
+    api = make_api_server(hub, lambda: hud_sources.reset_compass(compass, store), a.api_port)
+    cap = label_ui.make_server(rec, a.capture_port, a.log_dir, new_path=lambda: capture.new_log_path(a.log_dir))
+    for s in (api, cap):
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+
+    addrs = capture.pi_addresses() or ["<pi-ip>"]
+    print("HUD service running.", flush=True)
+    print("  live values:  " + "  ".join(f"http://{x}:{a.api_port}" for x in addrs), flush=True)
+    print("  capture page: " + "  ".join(f"http://{x}:{a.capture_port}" for x in addrs), flush=True)
+
+    stop = threading.Event()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda *_: stop.set())
+    stop.wait()
+    print("stopping: closing the serial port and any recording", flush=True)
+    shutdown(rec, [api, cap])
+
+
+if __name__ == "__main__":
+    main()

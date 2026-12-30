@@ -1070,6 +1070,46 @@ A 26-minute drive replays in a few seconds. Signals marked `likely` or `candidat
 confirming recording (fuel level: the refuel; fuel-flow scale: a drive after resetting the dash's
 average km/L).
 
+## HUD service (always on)
+
+`pi/hud_service.py` runs all the time on the Pi, started by systemd at boot. It reads:
+- the car data from ESP32-B (`/dev/ttyAMA5`),
+- the GPS (`/dev/serial0`),
+- the compass (I²C bus 6),
+- the DHT11,
+- the Pi's temperature and power.
+
+It pushes every change live to any screen. It knows nothing about the screen, so any dashboard can plug in.
+
+| Address | What |
+|---|---|
+| `http://<pi-ip>:8081` | Test page: every live value, updating by itself |
+| `http://<pi-ip>:8081/api/state` | Snapshot of every value (JSON) |
+| `http://<pi-ip>:8081/api/events` | Live stream (Server-Sent Events): a `snapshot`, then `change` batches |
+| `http://<pi-ip>:8081/api/fields` | Every field with its unit and label |
+| `http://<pi-ip>:8080` | Capture page (record, marks, logs, push), same as before |
+
+**Install (once):**
+```
+sudo raspi-config nonint do_serial_cons 1      # no login console on the GPS port
+cd ~/xpander-can-capture && git pull
+sudo cp pi/hud-service.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now hud-service
+systemctl status hud-service --no-pager
+```
+
+**Day to day:**
+- **Logs:** `journalctl -u hud-service -f`
+- **After a `git pull`:** `sudo systemctl restart hud-service`
+- **Recording:** use the capture page on `:8080`. The HUD keeps running while it records. Recordings
+  hold only the 15 IDs ESP32-A sends over the radio (enough for the fuel scale). A full-bus capture
+  needs ESP32-A's own USB port.
+- **Before using the bench tools** `capture.py` or `sensors_web.py`: run `sudo systemctl stop hud-service`.
+  Two programs can't share the serial ports. Start it again afterwards with `sudo systemctl start hud-service`.
+- **Compass:** its calibration builds up as the car turns and is kept in `pi/compass_cal.json`.
+  `compass.calibrated` turns true after enough turning. To start the calibration over:
+  `curl -X POST http://<pi-ip>:8081/api/compass/reset`
+
 ---
 
 ## Tests

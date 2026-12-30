@@ -1,0 +1,16 @@
+[Unit]
+Description=HUD service: live car data, GPS, compass, cabin sensor (API :8081, capture page :8080)
+After=multi-user.target
+
+[Service]
+User=ceetoo
+WorkingDirectory=/home/ceetoo/xpander-can-capture/pi
+ExecStart=/usr/bin/python3 hud_service.py
+Restart=always
+RestartSec=2
+KillSignal=SIGTERM
+TimeoutStopSec=10
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

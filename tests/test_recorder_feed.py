@@ -11,6 +11,8 @@ def bare_recorder(path):
     r.lock = threading.Lock()
     r.frames, r.ids, r.last_status, r.status_lines = 0, set(), "", 0
     r.total, r.last_frame = 0, None
+    r.on_frame = r.on_status = None
+    r._cb_errors = set()
     return r
 
 
@@ -60,6 +62,56 @@ class StopStartTest(unittest.TestCase):
             import analyze
             self.assertEqual([l.split()[3] for l in analyze.read_log_lines(b)], ["315"])
             self.assertEqual(r.path, b)
+
+
+class CallbackTest(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.TemporaryDirectory()
+        self.r = bare_recorder(os.path.join(self.d.name, "x.log"))
+
+    def tearDown(self):
+        self.r.out.close()
+        self.d.cleanup()
+
+    def test_on_frame_gets_id_and_bytes(self):
+        got = []
+        self.r.on_frame = lambda t, i, d: got.append((t, i, d))
+        self.r._line(b"123456 1A3 8 0011223344556677", 5.0)
+        self.assertEqual(got, [(5.0, 0x1A3, bytes.fromhex("0011223344556677"))])
+
+    def test_on_status_gets_text(self):
+        got = []
+        self.r.on_status = got.append
+        self.r._line(b"# radio paired=- last=0s", 1.0)
+        self.assertEqual(got, ["radio paired=- last=0s"])
+
+    def test_remote_frame_is_counted_but_not_passed_on(self):
+        got = []
+        self.r.on_frame = lambda *a: got.append(a)
+        self.r._line(b"1 425 8 R", 1.0)
+        self.assertEqual((self.r.frames, got), (1, []))
+
+    def test_callback_error_does_not_stop_reader(self):
+        def boom(*a):
+            raise ValueError("bad")
+        self.r.on_frame = boom
+        self.r._line(b"1 425 8 0000021000000000", 1.0)
+        self.r._line(b"2 425 8 0000021000000000", 2.0)
+        self.assertEqual(self.r.frames, 2)
+
+
+class RetryOpenTest(unittest.TestCase):
+    def test_retry_open_missing_port_does_not_raise(self):
+        r = capture.Recorder("/dev/does-not-exist", None, retry_open=True)
+        try:
+            self.assertFalse(r.connected)
+            r.send("x")  # ignored while closed
+        finally:
+            r.close()
+
+    def test_missing_port_still_raises_without_retry(self):
+        with self.assertRaises(Exception):
+            capture.Recorder("/dev/does-not-exist", None)
 
 
 if __name__ == "__main__":

@@ -319,7 +319,8 @@ function startDemo(){
     v.kml_instant = v.coasting || S.coasting ? 99.9 : 22 - (v.pedal_pct ?? S.pedal_pct ?? 0) * 0.45;
     v.trip_km = S.trip_km + (v.speed_kmh ?? S.speed_kmh) / 36000;
     v['compass.heading'] = Math.round((84 + (c > 40 && c < 46 ? (c - 40) * 15 : c >= 46 ? 90 : 0)) % 360);
-    v.door_driver = t < (until.door || 0); v.door_any = v.door_driver;
+    v.door_driver = t < (until.door || 0); v.door_passenger = t < (until.pdoor || 0); v.door_rear = t < (until.rdoor || 0);
+    v.door_any = v.door_driver || v.door_passenger || v.door_rear;
     if (t < (until.rev || 0)) Object.assign(v, {gear:'R',speed_kmh:Math.min(6,v.speed_kmh ?? 0),brake:false});
     if (v.speed_kmh != null) v.speed_dash_kmh = Math.round(v.speed_kmh * 1.06);
     apply(v);

@@ -107,6 +107,8 @@ SIGNALS = [
 COMPUTED = {
     # the car has no own bit for the rear doors / tailgate: "some door" on while both front doors are shut
     "door_rear": Signal("door_rear", -1, None, label="Rear door or tailgate open"),
+    # the speed as the car's own dash shows it (speedometers read high on purpose); trip km uses the true speed
+    "speed_dash_kmh": Signal("speed_dash_kmh", -1, None, "km/h", step=1, label="Speed as the car's dash shows it"),
     "kml_instant": Signal("kml_instant", -1, None, "km/L", step=2, sure="likely", label="Instant km/L"),
     "trip_km": Signal("trip_km", -1, None, "km", step=0.5, label="Distance since start"),
     "trip_l": Signal("trip_l", -1, None, "L", step=0.1, sure="likely", label="Fuel used since start"),
@@ -118,6 +120,7 @@ COMPUTED = {
 }
 
 FUEL_EMPTY_RAW, FUEL_PCT_PER_RAW = 66, 1.13
+DASH_SPEED_FACTOR = 1.06  # dash 90 at a true 84.5 km/h, dash 50 at 47.6 (2026-12-28)
 
 
 def fuel_pct(raw):
@@ -192,6 +195,7 @@ class Decoder:
         out = {}
         speed, flow = self.values.get("speed_kmh"), self.values.get("fuel_lph")
         new = {
+            "speed_dash_kmh": round(speed * DASH_SPEED_FACTOR) if speed is not None else None,
             # below 0.3 L/h the engine is coasting on fuel cut: km/L is "infinite", shown as None
             "kml_instant": min(99.9, round(speed / flow, 1)) if speed and flow and speed > 5 and flow >= 0.3 else None,
             "trip_km": round(self.trip_km, 2),

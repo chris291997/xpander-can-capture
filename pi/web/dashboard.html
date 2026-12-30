@@ -218,7 +218,7 @@ let car3d = null;   // set once the 3D model has loaded
 function render(){
   const canOk = S['health.can'] === 'ok';
   $('drive').classList.toggle('stale', !canOk);
-  $('speed').textContent = fmt('speed_kmh');
+  $('speed').textContent = fmt(S.speed_dash_kmh != null ? 'speed_dash_kmh' : 'speed_kmh');  // same number as the car's dash
   const g = $('gear'); g.textContent = S.gear ?? '–'; g.classList.toggle('r', S.gear === 'R');
   $('rpm').textContent = has('rpm') ? Math.round(S.rpm / 50) * 50 : '–';
   $('rpmfill').style.width = Math.min(100, (S.rpm || 0) / 60) + '%';
@@ -321,6 +321,7 @@ function startDemo(){
     v['compass.heading'] = Math.round((84 + (c > 40 && c < 46 ? (c - 40) * 15 : c >= 46 ? 90 : 0)) % 360);
     v.door_driver = t < (until.door || 0); v.door_any = v.door_driver;
     if (t < (until.rev || 0)) Object.assign(v, {gear:'R',speed_kmh:Math.min(6,v.speed_kmh ?? 0),brake:false});
+    if (v.speed_kmh != null) v.speed_dash_kmh = Math.round(v.speed_kmh * 1.06);
     apply(v);
   }, 100);
 }

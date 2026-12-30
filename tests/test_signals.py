@@ -100,6 +100,13 @@ class DecodeTest(unittest.TestCase):
         self.assertEqual(d.values["kml_trip"], 10.0)
         self.assertEqual(d.values["kml_instant"], 10.0)
 
+    def test_dash_speed_matches_the_cars_own_dash(self):
+        # measured 2026-12-28: dash 90 at a true 84.5 km/h, dash 50 at a true 47.6 km/h
+        for raw, dash in ((0x2A40, 90), (0x17CD, 50), (0, 0)):
+            d = signals.Decoder()
+            d.feed(0, 0x215, frame(raw >> 8, raw & 0xFF))
+            self.assertEqual(d.values["speed_dash_kmh"], dash)
+
     def test_gaps_dont_count(self):
         d = signals.Decoder()
         d.feed(0, 0x215, frame(0x19, 0x00))

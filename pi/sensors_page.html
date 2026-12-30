@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xpander sensors</title>
+<style>
+  :root { --bg:#12161b; --card:#1b2128; --ink:#e7ebef; --mut:#9aa5b1; --line:#2c3540; --ok:#69db7c; --bad:#ff8787; --warn:#ffd43b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:12px 16px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
+  header h1 { font-size:18px; margin:0; }
+  main { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:14px; padding:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
+  h2 { margin:0 0 8px; font-size:17px; display:flex; justify-content:space-between; align-items:center; }
+  .pill { font-size:13px; padding:2px 10px; border-radius:20px; font-weight:700; }
+  .pill.ok { background:#2b8a3e33; color:var(--ok); } .pill.bad { background:#c92a2a33; color:var(--bad); } .pill.warn { background:#f59f0033; color:var(--warn); }
+  .big { font-size:40px; font-weight:800; line-height:1.1; }
+  .unit { font-size:18px; color:var(--mut); font-weight:600; }
+  .row { display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid var(--line); }
+  .row span:first-child { color:var(--mut); }
+  .err { color:var(--bad); font-size:14px; margin-top:8px; white-space:pre-wrap; }
+  .hint { color:var(--mut); font-size:14px; margin-top:8px; }
+  pre { background:#0d1014; border-radius:8px; padding:8px; font-size:12px; overflow-x:auto; margin:8px 0 0; color:#8ce99a; }
+  button { font:inherit; padding:6px 12px; border-radius:8px; border:1px solid var(--line); background:#252d36; color:var(--ink); }
+  .pair { display:flex; gap:24px; align-items:baseline; }
+  a { color:#74c0fc; }
+</style>
+</head>
+<body>
+<header><h1>Xpander sensors</h1><span id="conn" class="pill warn">connecting…</span></header>
+<main>
+  <section class="card">
+    <h2>GPS (BN-880) <span id="gpsPill" class="pill warn">…</span></h2>
+    <div class="pair"><div><span class="big" id="spd">–</span> <span class="unit">km/h</span></div>
+      <div><span class="big" id="sats">–</span> <span class="unit">satellites used</span></div></div>
+    <div class="row"><span>Position</span><span id="pos">–</span></div>
+    <div class="row"><span>Course</span><span id="crs">–</span></div>
+    <div class="row"><span>Altitude</span><span id="alt">–</span></div>
+    <div class="row"><span>Accuracy (HDOP, lower is better)</span><span id="hdop">–</span></div>
+    <div class="row"><span>In view</span><span id="view">–</span></div>
+    <div class="row"><span>Time (UTC)</span><span id="utc">–</span></div>
+    <div class="row"><span>Serial</span><span id="ser">–</span></div>
+    <div id="gpsErr" class="err"></div>
+    <div id="gpsHint" class="hint"></div>
+    <pre id="raw"></pre>
+  </section>
+
+  <section class="card">
+    <h2>Compass (BN-880) <span id="cmpPill" class="pill warn">…</span></h2>
+    <div style="display:flex; gap:18px; align-items:center;">
+      <svg viewBox="-60 -60 120 120" width="130" height="130">
+        <circle r="56" fill="none" stroke="#2c3540" stroke-width="4"/>
+        <text y="-40" text-anchor="middle" fill="#ff8787" font-size="14" font-weight="800">N</text>
+        <text x="44" y="5" text-anchor="middle" fill="#9aa5b1" font-size="12">E</text>
+        <text y="50" text-anchor="middle" fill="#9aa5b1" font-size="12">S</text>
+        <text x="-44" y="5" text-anchor="middle" fill="#9aa5b1" font-size="12">W</text>
+        <g id="needle"><polygon points="0,-34 6,0 -6,0" fill="#ff8787"/><polygon points="0,34 6,0 -6,0" fill="#9aa5b1"/></g>
+      </svg>
+      <div><span class="big" id="hdg">–</span><span class="unit">°</span><div class="hint">raw, not yet calibrated to north</div></div>
+    </div>
+    <div class="row"><span>Chip</span><span id="chip">–</span></div>
+    <div class="row"><span>Field X / Y / Z</span><span id="xyz">–</span></div>
+    <div class="row"><span>Turned so far (X / Y span)</span><span id="span">–</span></div>
+    <div class="hint">Test: turn the GPS board slowly flat on the desk. The number should change smoothly by the same amount you turn it. Keep it away from the Pi, phone and speakers.</div>
+    <div style="margin-top:8px"><button id="resetCal">Reset turn-span</button></div>
+    <div id="cmpErr" class="err"></div>
+  </section>
+
+  <section class="card">
+    <h2>Cabin (DHT11) <span id="dhtPill" class="pill warn">…</span></h2>
+    <div class="pair"><div><span class="big" id="temp">–</span> <span class="unit">°C</span></div>
+      <div><span class="big" id="hum">–</span> <span class="unit">% humidity</span></div></div>
+    <div class="row"><span>Last good reading</span><span id="dage">–</span></div>
+    <div class="row"><span>Reads OK / missed</span><span id="dcnt">–</span></div>
+    <div class="hint">Test: breathe on it. Humidity jumps up within a few seconds, temperature rises a little. A few "missed" reads are normal for the DHT11.</div>
+    <div id="dhtErr" class="err"></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const pill = (el, cls, t) => { el.className = 'pill ' + cls; el.textContent = t; };
+const n = (v, d = 1) => v == null ? '–' : Number(v).toFixed(d);
+function show(s) {
+  const g = s.gps;
+  const live = g.age != null && g.age < 3;
+  if (!live) pill($('gpsPill'), 'bad', g.error ? 'error' : 'no data');
+  else if (g.valid) pill($('gpsPill'), 'ok', g.fix_quality > 1 ? 'fix (SBAS)' : 'fix');
+  else pill($('gpsPill'), 'warn', 'searching');
+  $('spd').textContent = g.valid ? n(g.speed_kmh) : '–';
+  $('sats').textContent = g.sats_used ?? '–';
+  $('pos').innerHTML = g.valid && g.lat != null ? `<a href="https://maps.google.com/?q=${g.lat},${g.lon}" target="_blank">${n(g.lat, 6)}, ${n(g.lon, 6)}</a>` : '–';
+  $('crs').textContent = g.valid && g.course != null ? n(g.course, 0) + '° (only while moving)' : '–';
+  $('alt').textContent = g.alt_m != null ? n(g.alt_m, 0) + ' m' : '–';
+  $('hdop').textContent = n(g.hdop);
+  $('view').textContent = Object.entries(g.in_view || {}).map(([k, v]) => `${k} ${v}`).join(' · ') || '–';
+  $('utc').textContent = g.utc ? `${g.utc.slice(0,2)}:${g.utc.slice(2,4)}:${g.utc.slice(4,6)}` : '–';
+  $('ser').textContent = g.baud ? `${g.port} @ ${g.baud}, last line ${n(g.age)} s ago` : g.port;
+  $('gpsErr').textContent = live ? '' : (g.error || '');
+  $('gpsHint').textContent = !live ? 'No GPS lines. Check T → pin 10, R → pin 8, V → pin 1, and the serial setup (step 1).'
+    : !g.valid ? 'Working, no position yet. Indoors that can take a long time: put it by a window or outside with the antenna up. First fix: 1–10 min.' : '';
+  $('raw').textContent = (g.raw || []).join('\n');
+
+  const c = s.compass;
+  if (c.xyz) pill($('cmpPill'), 'ok', 'reading'); else pill($('cmpPill'), 'bad', 'not found');
+  $('hdg').textContent = c.heading != null ? n(c.heading, 0) : '–';
+  $('needle').setAttribute('transform', `rotate(${c.heading || 0})`);
+  $('chip').textContent = c.chip ? `${c.chip} at ${c.addr} (bus ${c.bus})` : `bus ${c.bus}: found ${(c.found || []).join(', ') || 'nothing'}`;
+  $('xyz').textContent = c.xyz ? c.xyz.join(' / ') : '–';
+  $('span').textContent = c.cal_span ? c.cal_span.join(' / ') : '–';
+  $('cmpErr').textContent = c.error || '';
+
+  const d = s.dht;
+  const fresh = d.age != null && d.age < 15;
+  if (fresh) pill($('dhtPill'), 'ok', 'reading'); else pill($('dhtPill'), d.ok ? 'warn' : 'bad', d.ok ? 'stale' : 'no reading');
+  $('temp').textContent = n(d.temp_c);
+  $('hum').textContent = n(d.humidity, 0);
+  $('dage').textContent = d.age != null ? n(d.age, 0) + ' s ago' : '–';
+  $('dcnt').textContent = `${d.ok} / ${d.fail}`;
+  $('dhtErr').textContent = fresh ? '' : (d.error || '');
+}
+async function poll() {
+  try {
+    const r = await fetch('/api/state', { cache: 'no-store' });
+    show(await r.json());
+    pill($('conn'), 'ok', 'live');
+  } catch (e) { pill($('conn'), 'bad', 'Pi not reachable'); }
+  setTimeout(poll, 1000);
+}
+$('resetCal').onclick = () => fetch('/api/reset_cal', { method: 'POST' });
+poll();
+</script>
+</body>
+</html>

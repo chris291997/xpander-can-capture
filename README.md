@@ -249,6 +249,9 @@ cat /sys/bus/iio/devices/iio:device0/in_humidityrelative_input   # relative humi
 ```
 Values are in thousandths (29000 = 29.0 °C). Supply check: [check 14](#permanent-install-checks-stage-1-later).
 
+**Check page for the GPS, compass and DHT11:** `python3 ~/xpander-can-capture/pi/sensors_web.py`, then open
+`http://<pi-ip>:8082` (live position, satellites, compass heading, cabin temperature / humidity).
+
 **Where to mount it:** a **shaded** spot in the cabin, **away from the Pi** (it's warm), the **AC
 vents** and **direct sun**, so it measures the cabin air and not a nearby heat or cold source.
 

@@ -129,6 +129,17 @@ def shutdown(rec, servers):
         s.server_close()
 
 
+def start_capture_server(rec, port, log_dir):
+    """The capture page; None if it can't start (port busy), so it never takes the HUD down."""
+    import capture
+    import label_ui
+    try:
+        return label_ui.make_server(rec, port, log_dir, new_path=lambda: capture.new_log_path(log_dir))
+    except OSError as e:
+        print(f"capture page not started on :{port}: {e}", flush=True)
+        return None
+
+
 def main(argv=None):
     import argparse
     import signal
@@ -136,7 +147,6 @@ def main(argv=None):
 
     import capture
     import hud_sources
-    import label_ui
     import sensors_web
     from hud_hub import Hub
 
@@ -161,21 +171,23 @@ def main(argv=None):
 
     os.makedirs(a.log_dir, exist_ok=True)
     api = make_api_server(hub, lambda: hud_sources.reset_compass(compass, store), a.api_port)
-    cap = label_ui.make_server(rec, a.capture_port, a.log_dir, new_path=lambda: capture.new_log_path(a.log_dir))
-    for s in (api, cap):
+    cap = start_capture_server(rec, a.capture_port, a.log_dir)
+    servers = [s for s in (api, cap) if s]
+    for s in servers:
         threading.Thread(target=s.serve_forever, daemon=True).start()
 
     addrs = capture.pi_addresses() or ["<pi-ip>"]
     print("HUD service running.", flush=True)
     print("  live values:  " + "  ".join(f"http://{x}:{a.api_port}" for x in addrs), flush=True)
-    print("  capture page: " + "  ".join(f"http://{x}:{a.capture_port}" for x in addrs), flush=True)
+    if cap:
+        print("  capture page: " + "  ".join(f"http://{x}:{a.capture_port}" for x in addrs), flush=True)
 
     stop = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
     stop.wait()
     print("stopping: closing the serial port and any recording", flush=True)
-    shutdown(rec, [api, cap])
+    shutdown(rec, servers)
 
 
 if __name__ == "__main__":

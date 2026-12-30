@@ -242,5 +242,18 @@ class PollerTest(unittest.TestCase):
             self.assertIsNone(self.store.load())
 
 
+class PollerErrorTest(unittest.TestCase):
+    def test_repeated_error_printed_once(self):
+        import contextlib, io
+        with tempfile.TemporaryDirectory() as d:
+            t = PollerTest()
+            p = t.make(d)
+            t.compass.state = lambda: 1 / 0
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                for i in range(20):
+                    p.poll_safely(100.0 + i)
+            self.assertEqual(out.getvalue().count("poller error"), 1)
+
 if __name__ == "__main__":
     unittest.main()

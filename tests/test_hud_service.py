@@ -119,6 +119,20 @@ class ApiTest(ServerCase):
                          ("no data", "missing", "stale", "stale"))
 
 
+class CapturePortBusyTest(unittest.TestCase):
+    def test_busy_capture_port_does_not_stop_the_service(self):
+        import capture
+        import socket
+        busy = socket.socket()
+        busy.bind(("0.0.0.0", 0))
+        busy.listen()
+        rec = capture.Recorder("/dev/does-not-exist", None, retry_open=True)
+        try:
+            self.assertIsNone(hud_service.start_capture_server(rec, busy.getsockname()[1], "/nonexistent"))
+        finally:
+            rec.close()
+            busy.close()
+
 class ShutdownTest(unittest.TestCase):
     def test_shutdown_closes_recording(self):
         import capture

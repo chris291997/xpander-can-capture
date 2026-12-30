@@ -90,6 +90,20 @@ class HubTest(unittest.TestCase):
         self.assertTrue(self.c.dropped)
         self.assertEqual(self.hub.clients(), 0)
 
+    def test_quiet_waiting_client_is_not_dropped(self):
+        import threading, time
+        got = []
+        t = threading.Thread(target=lambda: got.append(self.c.next_batch(5)))
+        t.start()
+        time.sleep(0.2)                         # the screen is now waiting quietly
+        self.fc.t = 11                          # a quiet spell longer than idle_drop
+        self.hub.update({"rpm": 800})
+        self.hub.update({"speed_kmh": 0})       # lands before the screen thread wakes
+        t.join(5)
+        self.assertFalse(self.c.dropped)
+        self.assertEqual(self.hub.clients(), 1)
+        self.assertIn("rpm", got[0]["values"])
+
     def test_two_clients_independent(self):
         b = self.hub.subscribe()
         self.hub.update({"a": True})

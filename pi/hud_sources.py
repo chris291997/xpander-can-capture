@@ -171,6 +171,7 @@ class Poller:
         self.gps, self.compass, self.dht, self.cal_store = gps, compass, dht, cal_store
         self.health_fn, self.clock = health_fn, clock
         self._pi_at = None
+        self._errors = set()
 
     def load_calibration(self):
         saved = self.cal_store.load()
@@ -199,12 +200,19 @@ class Poller:
         except OSError:
             pass  # a full or read-only card must not stop the HUD
 
+    def poll_safely(self, now):
+        """poll_once, but an error is printed once per kind and never stops polling."""
+        try:
+            self.poll_once(now)
+        except Exception as e:
+            kind = type(e).__name__ + str(e)[:60]
+            if kind not in self._errors:
+                self._errors.add(kind)
+                print(f"poller error: {e!r}", flush=True)
+
     def _run(self):
         while True:
-            try:
-                self.poll_once(self.clock())
-            except Exception as e:  # keep polling whatever one reader does
-                print(f"poller error: {e!r}", flush=True)
+            self.poll_safely(self.clock())
             time.sleep(self.INTERVAL)
 
     def start(self):

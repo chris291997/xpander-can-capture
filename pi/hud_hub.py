@@ -31,6 +31,7 @@ class Client:
         self.last_sent = {}   # field -> time it was last sent
         self.set_at = {}      # field -> time of the update behind the queued value
         self.last_read = hub.clock()
+        self.waiting = False  # inside cond.wait: quiet, not stuck
         self.dropped = False
 
     def offer(self, field, value, now):
@@ -76,7 +77,11 @@ class Client:
                     return None
                 if self.due:
                     left = min(left, max(0.0, min(self.due.values()) - now))
-                self.cond.wait(left if left > 0 else 0.001)
+                self.waiting = True
+                try:
+                    self.cond.wait(left if left > 0 else 0.001)
+                finally:
+                    self.waiting = False
 
 
 class Hub:
@@ -105,7 +110,8 @@ class Hub:
                     changed[k] = v
             clients = list(self._clients)
         for c in clients:
-            if c.has_pending() and now - c.last_read > self.idle_drop:
+            # only a screen stuck writing counts as idle; one waiting quietly for news is fine
+            if c.has_pending() and not c.waiting and now - c.last_read > self.idle_drop:
                 self._drop(c)
                 continue
             for k, v in changed.items():

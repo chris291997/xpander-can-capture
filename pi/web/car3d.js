@@ -13,18 +13,43 @@ export async function start(canvas, card){
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene();
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.add(new THREE.HemisphereLight(0xdde8ff, 0x1a1f26, 0.6));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-4, 8, -3); scene.add(sun);
+  scene.add(new THREE.HemisphereLight(0xdde8ff, 0x1a1f26, 0.45));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.7); sun.position.set(-4, 8, -3); scene.add(sun);
+  // a soft light from the viewer, so the side you look at shows its shape (the paint has no shine to catch it)
+  const fill = new THREE.DirectionalLight(0xffffff, 1.1); scene.add(fill);
 
   const gltf = await new GLTFLoader().loadAsync('/web/xpander.glb');
   const car = gltf.scene; scene.add(car);
   const box = new THREE.Box3().setFromObject(car), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
   const W = size.x / 2, floor = box.min.y;
 
-  // paint: deep black-green metallic with a clear coat (the model's own olive looks dusty)
-  const paint = new THREE.MeshPhysicalMaterial({ name: 'paint', color: new THREE.Color().setRGB(0.008, 0.022, 0.014),
-    metalness: 0.6, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.04 });
-  car.traverse(o => { if (o.isMesh && (o.material.name || '').startsWith('body')) o.material = paint; });
+  // paint: the model's own green bronze, darker, fully metallic. A metal tints its reflections with
+  // its own colour, so the shine is bronze; a non-metal paint reflects white at low angles (a white haze)
+  const PAINT_SHADE = 0.15;
+  car.traverse(o => {
+    if (!o.isMesh || !(o.material.name || '').startsWith('body')) return;
+    o.material = new THREE.MeshStandardMaterial({ name: o.material.name, color: o.material.color.clone().multiplyScalar(PAINT_SHADE),
+      metalness: 0.9, roughness: 0.6, envMapIntensity: 0.3 });
+  });
+  // glass and chrome reflected the studio lights as white patches: keep every reflection dim
+  // (the lamps keep their own white, they are lamps)
+  car.traverse(o => {
+    if (!o.isMesh) return;
+    const n = o.material.name || '';
+    if (n.startsWith('body') || n.startsWith('lampu')) return;
+    if (n.startsWith('ban')) {   // tyres: black rubber, no shine
+      o.material = new THREE.MeshLambertMaterial({ name: n, color: 0x0b0b0c });
+      return;
+    }
+    if (n.startsWith('metal')) o.material.color.multiplyScalar(0.12);   // chrome handles and trim: no white glare
+    if (n.startsWith('Material.023')) o.material.color.setScalar(0.12); // mirror glass faces: dark, not white
+    // the model sets every material's index of refraction to 1000, which turns every surface into a
+    // mirror at an angle (the white gloss); 1.5 is glass/plastic/paint
+    if (o.material.isMeshPhysicalMaterial) { o.material.ior = 1.5; o.material.specularIntensity = 0.5; }
+    o.material.envMapIntensity = 0.1;
+    o.material.roughness = Math.max(o.material.roughness, 0.6);
+    if (o.material.metalness > 0.3) o.material.metalness = 0.3;
+  });
 
   // soft shadow under the car
   const sh = document.createElement('canvas'); sh.width = sh.height = 128;
@@ -51,8 +76,11 @@ export async function start(canvas, card){
 
   // doors: cut out of the body along the seams, side profile (z, y) in metres, hinge at the front edge
   const SEAMS = {
-    front: { hinge: 0.97, poly: [[1.03, 0.37], [-0.13, 0.37], [-0.15, 1.1], [-0.17, 1.6], [0.76, 1.35], [0.82, 1.12], [1.0, 0.95]] },
-    rear: { hinge: -0.15, poly: [[-0.13, 0.37], [-0.88, 0.37], [-1.21, 1.22], [-1.21, 1.30], [-1.10, 1.6], [-0.17, 1.6], [-0.15, 1.1]] },
+    // traced on the model's side view: the front door's top follows the curved window frame up the A-pillar
+    front: { hinge: 1.0, mirror: true, poly: [[1.06, 0.37], [-0.1, 0.37], [-0.105, 1.0], [-0.13, 1.195], [-0.18, 1.672], [0.07, 1.65],
+      [0.225, 1.622], [0.40, 1.538], [0.57, 1.478], [1.0, 1.285], [1.035, 1.245], [1.05, 1.1], [1.07, 0.86]] },
+    rear: { hinge: -0.12, poly: [[-0.1, 0.37], [-0.88, 0.37], [-1.21, 1.22], [-1.21, 1.30], [-1.10, 1.665], [-0.18, 1.672],
+      [-0.13, 1.195], [-0.105, 1.0]] },
   };
   const inside = (poly, z, y) => {
     let hit = false;
@@ -67,20 +95,25 @@ export async function start(canvas, card){
     const pb = poly[(i + 1) % poly.length], dz = pb[0] - pa[0], dy = pb[1] - pa[1];
     return { n: new THREE.Vector3(0, dz, -dy), c: dz * pa[1] - dy * pa[0] };
   });
-  const inner = new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.85, side: THREE.BackSide });
+  const inner = new THREE.MeshStandardMaterial({ color: 0x3a3e44, roughness: 0.6, side: THREE.BackSide });
   const wheelParts = new Set();
   for (const w of wheels) w.traverse(o => wheelParts.add(o));
   const parts = [];
   car.traverse(o => { if (o.isMesh && !wheelParts.has(o)) parts.push(o); });
   car.updateMatrixWorld(true);
 
+  // the side mirror sits on the front door (its faces point every way, so it is taken by its box)
+  const MIRROR = { z0: 0.62, z1: 0.96, y0: 1.0, y1: 1.37, x: 0.84 };
   function cutDoor(side, seam){
+    const mirror = seam.mirror ? c => Math.sign(c.x - mid.x) === side && Math.abs(c.x - mid.x) > MIRROR.x
+      && c.z > MIRROR.z0 && c.z < MIRROR.z1 && c.y > MIRROR.y0 && c.y < MIRROR.y1 : () => false;
     const zs = seam.poly.map(q => q[0]), ys = seam.poly.map(q => q[1]);
-    const onSide = c => Math.sign(c.x - mid.x) === side && Math.abs(c.x - mid.x) > 0.45;
+    const onSide = c => Math.sign(c.x - mid.x) === side && Math.abs(c.x - mid.x) > 0.3;
     return cut({
       near: c => onSide(c) && c.z > Math.min(...zs) - 0.3 && c.z < Math.max(...zs) + 0.3 && c.y > Math.min(...ys) - 0.3 && c.y < Math.max(...ys) + 0.3,
       planes: seamPlanes(seam.poly),
-      test: c => onSide(c) && inside(seam.poly, c.z, c.y),
+      // skin and glass face sideways; the sill floor under the door faces up or down and stays
+      test: (c, n) => (onSide(c) && inside(seam.poly, c.z, c.y) && Math.abs(n.x) > 0.3) || mirror(c),
       at: new THREE.Vector3(mid.x + side * (W - 0.12), 0, seam.hinge), side,
     });
   }
@@ -90,7 +123,8 @@ export async function start(canvas, card){
   function cut({ near, planes, test, at, side }){
     const pivot = new THREE.Group();
     pivot.position.copy(at); car.add(pivot);
-    const mats = [];
+    const mats = [], innerMat = inner.clone();   // the door's inside blinks too, so it has its own copy
+    mats.push(innerMat);
     for (const o of parts) {
       const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry;
       const names = Object.keys(geo.attributes), sizes = names.map(n => geo.attributes[n].itemSize);
@@ -101,6 +135,8 @@ export async function start(canvas, card){
       const world = v => new THREE.Vector3(v[offs[pi]], v[offs[pi] + 1], v[offs[pi] + 2]).applyMatrix4(o.matrixWorld);
       const lerp = (a, b, t) => { const v = new Float32Array(stride); for (let k = 0; k < stride; k++) v[k] = a[k] + (b[k] - a[k]) * t; return v; };
       const centre = tri => world(tri[0]).add(world(tri[1])).add(world(tri[2])).divideScalar(3);
+      const facing = tri => { const a = world(tri[0]), b = world(tri[1]), c = world(tri[2]);
+        return b.sub(a).cross(c.sub(a)).normalize(); };
       const keep = [], take = [];
       for (let i = 0; i < count; i += 3) {
         let tris = [[vert(i), vert(i + 1), vert(i + 2)]];
@@ -119,7 +155,7 @@ export async function start(canvas, card){
             tris = next;
           }
         }
-        for (const tri of tris) (test(centre(tri)) ? take : keep).push(tri);
+        for (const tri of tris) (test(centre(tri), facing(tri)) ? take : keep).push(tri);
       }
       if (!take.length) continue;
       const build = list => {
@@ -133,9 +169,10 @@ export async function start(canvas, card){
       };
       o.geometry = build(keep);
       const mat = o.material.clone(); mats.push(mat);
+      mat.side = THREE.FrontSide;   // the model's paint is two-sided: the inside of the door gets its own panel
       const piece = new THREE.Mesh(build(take), mat);
       piece.applyMatrix4(o.matrixWorld); pivot.attach(piece);
-      const back = new THREE.Mesh(piece.geometry, inner); back.applyMatrix4(piece.matrix); pivot.add(back);
+      const back = new THREE.Mesh(piece.geometry, innerMat); back.applyMatrix4(piece.matrix); pivot.add(back);
     }
     return { pivot, mats, side, open: 0 };
   }
@@ -164,15 +201,69 @@ export async function start(canvas, card){
   for (const x of [0.42, -0.42]) { block(seat, 0.5, 0.14, 0.5, x, 0.72, 0.15); block(seat, 0.5, 0.62, 0.12, x, 1.06, -0.12); }
   block(seat, 1.35, 0.14, 0.5, 0, 0.72, -0.72); block(seat, 1.35, 0.58, 0.12, 0, 1.04, -0.98);
 
-  // amber turn lamps at the four corners
-  const amber = new THREE.MeshBasicMaterial({ color: 0xffa21a, transparent: true, opacity: 0 });
-  const blink = { left: [], right: [] };
-  for (const [side, key] of [[+1, 'left'], [-1, 'right']]) {
-    for (const z of [box.max.z - 0.25, box.min.z + 0.15]) {
-      const s = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), amber.clone());
-      s.position.set(mid.x + side * (W - 0.12), floor + size.y * (z > mid.z ? 0.45 : 0.6), z); scene.add(s); blink[key].push(s);
-    }
+  // ---- lights: glows at the real lamp positions (measured on the model's front and rear views) and
+  // beams for low / high / fog / reverse. +X is the car's left (driver side, left-hand drive).
+  const glowTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g2 = c.getContext('2d'), gr = g2.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
+  })();
+  function glow(color, size, x, y, z, parent = car){
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false }));
+    s.scale.setScalar(size); s.position.set(mid.x + x, y, z);
+    if (parent === car) car.add(s); else { car.add(s); parent.attach(s); }
+    return s;
   }
+  // a beam: the light it throws on the road, a soft patch that widens and fades away from the lamp
+  // (like headlights seen from above), not a visible cone. dir +1 ahead of the car, -1 behind it
+  function beam(color, length, width, x, z, dir = 1){
+    const geo = new THREE.PlaneGeometry(width * 2.4, length, 1, 1);
+    geo.rotateX(-Math.PI / 2); geo.translate(0, 0, length / 2);           // starts at the lamp, runs along +Z
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { color: { value: new THREE.Color(color) }, strength: { value: 0 }, spread: { value: width } },
+      vertexShader: 'varying vec2 p; void main(){ p = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform vec3 color; uniform float strength; varying vec2 p;
+        void main(){
+          float a = 1.0 - p.y;                                   // 0 at the lamp, 1 at the far end
+          float w = 0.08 + 0.34 * a;                             // the patch widens away from the lamp
+          float across = (p.x - 0.5) / w;
+          float k = exp(-across * across * 2.2) * smoothstep(0.0, 0.18, a) * pow(1.0 - a, 1.3);
+          gl_FragColor = vec4(color, min(1.0, strength * k));   // see-through page: light as transparency
+        }`,
+      transparent: true, depthWrite: false,
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(mid.x + x, floor + 0.01, z); if (dir < 0) m.rotation.y = Math.PI; car.add(m);
+    return m;
+  }
+  const F = box.max.z, B = box.min.z, WHITE = 0xfff2dc, AMBER = 0xffa21a, RED = 0xff2a1f;
+  const L = {
+    position: [], low: [], high: [], fog: [], tail: [], brake: [], reverse: [], left: [], right: [],
+    lowBeam: [], highBeam: [], fogBeam: [], revBeam: [],
+  };
+  for (const sd of [+1, -1]) {
+    L.position.push(glow(WHITE, 0.22, sd * 0.69, 1.0, F - 0.27));           // slim upper lamp
+    L.low.push(glow(WHITE, 0.32, sd * 0.77, 0.69, F - 0.33));                // main headlamp, in the bumper
+    L.high.push(glow(0xeaf2ff, 0.5, sd * 0.77, 0.7, F - 0.31));
+    L.fog.push(glow(0xfff4c8, 0.24, sd * 0.52, 0.33, F - 0.05));             // round fog lamps
+    L.tail.push(glow(RED, 0.3, sd * 0.68, 1.27, B + 0.05), glow(RED, 0.2, sd * 0.76, 1.44, B + 0.21));
+    L.brake.push(glow(RED, 0.5, sd * 0.66, 1.27, B + 0.04));
+    L.reverse.push(glow(0xffffff, 0.28, sd * 0.48, 1.2, B + 0.03));
+    const turn = sd > 0 ? L.left : L.right;
+    turn.push(glow(AMBER, 0.32, sd * 0.8, 0.99, F - 0.30),                    // front: outer end of the upper lamp
+              glow(AMBER, 0.32, sd * 0.78, 1.42, B + 0.20));                 // rear: top of the tail lamp
+    L.lowBeam.push(beam(WHITE, 5.0, 1.4, sd * 0.72, F - 0.33));
+    L.highBeam.push(beam(0xeaf2ff, 9.0, 1.8, sd * 0.72, F - 0.31));
+    L.fogBeam.push(beam(0xfff1c0, 2.6, 1.8, sd * 0.52, F - 0.05));
+    L.revBeam.push(beam(0xffffff, 3.0, 1.2, sd * 0.48, B + 0.03, -1));
+  }
+  // the mirror repeaters move with the front doors
+  L.left.push(glow(AMBER, 0.28, 1.06, 1.2, 0.72, doors.driver[0].pivot));
+  L.right.push(glow(AMBER, 0.28, -1.06, 1.2, 0.72, doors.passenger[0].pivot));
+  const setGlow = (list, on, level = 1) => { for (const s of list) s.material.opacity = on ? level : 0; };
+  const setBeam = (list, on, level) => { for (const m of list) { m.material.uniforms.strength.value = on ? level : 0; m.visible = on; } };
 
   // camera: high behind the car, so both sides and the tailgate show
   const cam = new THREE.PerspectiveCamera(30, 2, 0.1, 100);
@@ -183,6 +274,7 @@ export async function start(canvas, card){
     const d = 6.6;
     cam.position.set(mid.x + Math.sin(yaw) * d, floor + 3.3, mid.z + Math.cos(yaw) * d);
     cam.lookAt(mid.x, floor + size.y * 0.38, mid.z);
+    fill.position.copy(cam.position); fill.target.position.set(mid.x, floor + size.y * 0.38, mid.z); fill.target.updateMatrixWorld();
   }
   placeCamera();
 
@@ -204,10 +296,10 @@ export async function start(canvas, card){
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     const v = (S.speed_kmh || 0) / 3.6 * (S.gear === 'R' ? -1 : 1);
     if (Math.abs(v) > 0.05) { for (const w of wheels) w.rotation.x += v * dt / radius; dirty = true; }
-    const blinkOn = Math.floor(now / 350) % 2 === 0;
-    const L = S.turn_left || S.hazard, R = S.turn_right || S.hazard;
-    for (const s of blink.left) s.material.opacity = L && blinkOn ? 1 : 0;
-    for (const s of blink.right) s.material.opacity = R && blinkOn ? 1 : 0;
+    // indicators: the car's own lamp state when it sends it, else our own 0.4 s on / 0.4 s off
+    const blinkOn = Math.floor(now / 400) % 2 === 0;
+    const Lon = S.lamp_left ?? ((S.turn_left || S.hazard) && blinkOn), Ron = S.lamp_right ?? ((S.turn_right || S.hazard) && blinkOn);
+    setGlow(L.left, !!Lon, 1); setGlow(L.right, !!Ron, 1);
     // open doors swing out over ~0.6 s and blink red; the rear signal can't tell which rear door
     // (or the tailgate), so the rear doors only blink, they don't swing
     const redOn = Math.floor(now / 400) % 2 === 0;
@@ -222,12 +314,12 @@ export async function start(canvas, card){
           d.pivot.rotation.y = -d.side * e * 1.0;   // about 57 degrees open
           moving = true;
         }
-        for (const m of d.mats) { m.emissive?.set(isOpen && redOn ? 0xff1a1a : 0x000000); m.emissiveIntensity = isOpen && redOn ? 0.6 : 0; }
+        for (const m of d.mats) { m.emissive?.set(isOpen && redOn ? 0xff1a1a : 0x000000); m.emissiveIntensity = isOpen && redOn ? 1.0 : 0; }
       }
     }
     if (moving) dirty = true;
     if (!manual && Math.abs(aim - yaw) > 0.002) { yaw += (aim - yaw) * Math.min(1, dt * 4); placeCamera(); dirty = true; }
-    if (L || R || S.door_driver || S.door_passenger || S.door_rear) dirty = true;
+    if (S.turn_left || S.turn_right || S.hazard || S.door_driver || S.door_passenger || S.door_rear) dirty = true;
     if (dirty) { renderer.render(scene, cam); dirty = false; }
     requestAnimationFrame(frame);
   }
@@ -242,7 +334,12 @@ export async function start(canvas, card){
       const want = values.door_driver ? VIEW.driver : values.door_passenger ? VIEW.passenger : values.door_rear ? VIEW.rear : VIEW.normal;
       if (want !== aim) { aim = want; manual = false; }
       S = values;
-      const lit = !!values.lights;
+      const lit = !!values.lights, high = !!(values.high_beam || values.flash), rev = values.gear === 'R';
+      setGlow(L.position, lit, 0.9); setGlow(L.low, lit, 0.9); setGlow(L.high, high, 1);
+      setGlow(L.fog, !!values.fog, 0.9); setGlow(L.tail, lit, 0.55); setGlow(L.brake, !!values.brake, 1);
+      setGlow(L.reverse, rev, 1);
+      setBeam(L.lowBeam, lit && !high, 0.45); setBeam(L.highBeam, high, 0.55); setBeam(L.fogBeam, !!values.fog, 0.35);
+      setBeam(L.revBeam, rev, 0.4);
       for (const m of lamps) { m.emissive?.set(lit ? 0xfff4d6 : 0x000000); if (m.emissiveIntensity !== undefined) m.emissiveIntensity = lit ? 1.2 : 0; }
       const tail = values.brake ? 2.5 : lit ? 0.7 : 0;
       for (const m of tails) { m.emissive?.set(tail ? 0xff1a1a : 0x000000); if (m.emissiveIntensity !== undefined) m.emissiveIntensity = tail; }

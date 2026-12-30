@@ -26,9 +26,9 @@ class ServerCase(unittest.TestCase):
         self.server.shutdown()
         self.server.server_close()
 
-    def get(self, path, method="GET"):
+    def get(self, path, method="GET", headers=None):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
-        c.request(method, path)
+        c.request(method, path, headers=headers or {})
         r = c.getresponse()
         return r, r.read()
 
@@ -117,7 +117,19 @@ class ApiTest(ServerCase):
             self.assertEqual((path, r.status), (path, 200))
             self.assertTrue(r.getheader("Content-Type").startswith(ctype), path)
             self.assertGreater(len(body), 1000)
-            self.assertIn("max-age", r.getheader("Cache-Control"))
+            self.assertEqual(r.getheader("Cache-Control"), "no-cache")   # always ask, so a pull shows at once
+            self.assertTrue(r.getheader("Last-Modified"))
+
+    def test_unchanged_web_file_is_not_sent_again(self):
+        r, _ = self.get("/web/xpander.glb")
+        stamp = r.getheader("Last-Modified")
+        r, body = self.get("/web/xpander.glb", headers={"If-Modified-Since": stamp})
+        self.assertEqual((r.status, body), (304, b""))
+        r, body = self.get("/web/xpander.glb", headers={"If-Modified-Since": "Mon, 01 Jan 2001 00:00:00 GMT"})
+        self.assertEqual(r.status, 200)
+        self.assertGreater(len(body), 1000)
+        r, _ = self.get("/web/xpander.glb", headers={"If-Modified-Since": "rubbish"})
+        self.assertEqual(r.status, 200)
 
     def test_web_files_cannot_escape_the_folder(self):
         for path in ("/web/../hud_service.py", "/web/%2e%2e/hud_service.py", "/web/..%2Fhud_service.py",

@@ -200,7 +200,7 @@ body{display:flex;justify-content:center}
 
   <div class="health" id="health"></div>
   <div class="demo" id="demo">DEMO · made-up values ·
-    <button data-poke="door">open door</button><button data-poke="signal">left signal</button><button data-poke="rev">reverse</button>
+    <button data-poke="door">open door</button><button data-poke="signal">left signal</button><button data-poke="rev">reverse</button><button data-poke="high">high beam</button><button data-poke="fog">fog</button><button data-poke="hazard">hazard</button>
   </div>
 </div>
 
@@ -293,7 +293,8 @@ $('clock').textContent = new Date().toTimeString().slice(0, 5);
 
 if (new URLSearchParams(location.search).has('demo')) startDemo(); else connect();
 render();
-import('/web/car3d.js').then(m => m.start($('car3d'), $('carcard'))).then(c => { car3d = c; render(); })
+// ?v=: never an old copy of the 3D code after a pull
+import('/web/car3d.js?v=' + Date.now()).then(m => m.start($('car3d'), $('carcard'))).then(c => { car3d = c; render(); })
   .catch(e => console.warn('3D view off:', e));   // the flat drawing stays
 
 // ---------- demo drive ----------
@@ -315,7 +316,8 @@ function startDemo(){
     else if (c < 46) Object.assign(v, {pedal_pct:0,coasting:true,speed_kmh:Math.max(35,S.speed_kmh-0.25),rpm:Math.max(1100,S.rpm-8)});
     else if (c < 54) Object.assign(v, {coasting:false,brake:true,speed_kmh:Math.max(0,S.speed_kmh-0.9),rpm:Math.max(750,S.rpm-25)});
     else Object.assign(v, {speed_kmh:0,rpm:750,brake:true});
-    v.turn_left = (c > 40 && c < 45) || t < (until.signal || 0);
+    v.turn_left = (c > 40 && c < 45) || t < (until.signal || 0); v.turn_right = t < (until.rsignal || 0);
+    v.high_beam = t < (until.high || 0); v.fog = t < (until.fog || 0); v.hazard = t < (until.hazard || 0);
     v.kml_instant = v.coasting || S.coasting ? 99.9 : 22 - (v.pedal_pct ?? S.pedal_pct ?? 0) * 0.45;
     v.trip_km = S.trip_km + (v.speed_kmh ?? S.speed_kmh) / 36000;
     v['compass.heading'] = Math.round((84 + (c > 40 && c < 46 ? (c - 40) * 15 : c >= 46 ? 90 : 0)) % 360);

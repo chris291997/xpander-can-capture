@@ -224,6 +224,8 @@ time** every drive, which the dashcam clips will need.
 ### Stage 1: Cabin temperature + humidity (DHT11)
 A **DHT11** module (already have) gives the HUD the **cabin temperature and humidity**.
 
+Wiring page with your photo: [docs/dht-pi-wiring.html](docs/dht-pi-wiring.html).
+
 **The module:** a small 3-pin board with the pull-up resistor already on it and a red power LED.
 Pins **VCC / DATA / GND** (check the labels printed on the board).
 

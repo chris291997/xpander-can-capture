@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DHT11: wiring to the Pi</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --ink:#1b1f24; --muted:#5c6670; --line:#d9dee3; }
+  body.dark { --bg:#12161b; --panel:#1b2128; --ink:#e7ebef; --muted:#9aa5b1; --line:#2c3540; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; gap:16px; padding:14px 22px; border-bottom:1px solid var(--line); background:var(--panel); flex-wrap:wrap; }
+  header h1 { font-size:19px; margin:0; flex:1; }
+  header a { color:inherit; }
+  button { font:inherit; padding:6px 12px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--ink); cursor:pointer; }
+  main { display:grid; grid-template-columns:minmax(0, 2.1fr) minmax(330px, 1fr); gap:20px; padding:20px; }
+  @media (max-width: 1100px) { main { grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; }
+  svg { width:100%; height:auto; display:block; border-radius:8px; }
+  table { border-collapse:collapse; width:100%; margin:8px 0 14px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:13px; color:var(--muted); }
+  .sw { display:inline-block; width:22px; height:8px; border-radius:4px; vertical-align:middle; margin-right:6px; }
+  .warn { background:#fff4e6; border:1px solid #f5c48a; border-radius:8px; padding:10px 12px; color:#7a4100; }
+  body.dark .warn { background:#2b2116; border-color:#6b4a1f; color:#ffd8a8; }
+  .ok { color:#2b8a3e; font-weight:600; }
+  body.dark .ok { color:#69db7c; }
+  .bad { color:#c92a2a; font-weight:600; }
+  body.dark .bad { color:#ff8787; }
+  #missing { display:none; }
+  .modes { display:flex; gap:8px; margin-bottom:12px; }
+  .modes button.on { background:#1f6feb; border-color:#1f6feb; color:#fff; }
+  ol li, ul li { margin:4px 0; }
+  code, pre { background:rgba(127,127,127,.15); padding:1px 5px; border-radius:4px; }
+  pre { padding:8px 10px; font-size:13px; white-space:pre-wrap; margin:6px 0 12px; }
+  .side { display:none; }
+  .side.on { display:block; }
+  h3 { margin:16px 0 6px; }
+  h3:first-child { margin-top:0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>DHT11 cabin temperature + humidity → Raspberry Pi</h1>
+  <a href="gps-pi-wiring.html">GPS wiring</a>
+  <a href="wiring-diagram.html">Wiring diagram</a>
+  <button id="theme">Dark mode</button>
+</header>
+<main>
+  <section class="card">
+    <p id="missing" class="warn">The board photos aren't on this copy of the page (they stay off GitHub). Open the page from <code>D:\personal_projects\xpander-can-capture\docs</code>.</p>
+    <svg id="dia" viewBox="0 0 2520 1500" xmlns="http://www.w3.org/2000/svg"></svg>
+  </section>
+  <section class="card">
+    <h3>3 wires, DHT11 → Pi header (Pi switched OFF)</h3>
+    <p>Hold it like your photo (blue grille facing you, pins down). The labels are printed above the pins: <b>GND · DATA · VCC</b>, left to right.</p>
+    <table>
+      <tr><th></th><th>DHT11</th><th>Pi pin</th><th>What it does</th></tr>
+      <tr><td><span class="sw" style="background:#212529;outline:2px solid #adb5bd"></span>①</td><td><b>GND</b> (left)</td><td><b>pin 14</b> · GND</td><td>Ground.</td></tr>
+      <tr><td><span class="sw" style="background:#1971c2"></span>②</td><td><b>DATA</b> (middle)</td><td><b>pin 7</b> · GPIO4</td><td>Temperature and humidity readings.</td></tr>
+      <tr><td><span class="sw" style="background:#e03131"></span>③</td><td><b>VCC</b> (right)</td><td><b>pin 17</b> · 3.3 V</td><td>Power. The red LED lights when it's on.</td></tr>
+    </table>
+    <p>3 female-to-female Dupont jumpers, straight onto the pins. Grey pins in the drawing are already taken by the GPS and ESP32-B: leave them as they are.</p>
+    <h3>Easy mistakes</h3>
+    <ul>
+      <li><span class="bad">VCC on 5 V (pin 2 or 4)</span>: the board's resistor pulls DATA up to whatever VCC is, so 5 V would go into pin 7 and can damage the Pi. Use <b>pin 17</b>, 3.3 V.</li>
+      <li><b>Pin 17 is in the inner column</b>, 9th from the bottom. Pin 14 is in the outer column, 7th from the bottom. Pin 7 is inner, 4th from the bottom.</li>
+      <li>Don't mix up with your photo held upside down: GND is on the side of the red LED.</li>
+    </ul>
+    <h3>Pi setup (once) and test</h3>
+    <ol>
+      <li><code>sudo nano /boot/firmware/config.txt</code>, add at the end: <pre>dtoverlay=dht11,gpiopin=4</pre> Keep the GPS and ESP32-B lines.</li>
+      <li><code>sudo reboot</code></li>
+      <li>Read it:
+        <pre>cat /sys/bus/iio/devices/iio:device0/in_temp_input
+cat /sys/bus/iio/devices/iio:device0/in_humidityrelative_input</pre>
+        Values are in thousandths: <code>29000</code> = 29.0 °C, <code>65000</code> = 65 %.</li>
+      <li>An occasional <code>Connection timed out</code> or <code>Input/output error</code> is normal for the DHT11 (it misses a read now and then). Run it again; the HUD will just retry. If it <b>always</b> fails, check DATA is on pin 7.</li>
+    </ol>
+    <h3>Where to mount it</h3>
+    <p>A <b>shaded</b> spot in the cabin, away from the Pi (it's warm), the A/C vents and direct sun, so it measures the cabin air. Grille facing the cabin, not pressed against anything.</p>
+  </section>
+</main>
+<script>
+// Photo 960 × 1280, shown cropped (x 380–720, y 280–1060) at 1.3×.
+const D = { x:200, y:200, k:1.3, cx:380, cy:280 }, PI = { x:1770, y:250, k:0.75 };
+const dp = (x, y) => [D.x + (x - D.cx) * D.k, D.y + (y - D.cy) * D.k];
+const pp = (x, y) => [PI.x + x * PI.k, PI.y + y * PI.k];
+const ZX = { even:1180, odd:1240 }, zrow = r => 1330 - (r - 1) * 60;
+const zpin = n => [n % 2 ? ZX.odd : ZX.even, zrow(Math.ceil(n / 2))];
+const RED = '#e03131', BLK = '#212529', BLU = '#1971c2', GRY = '#868e96';
+const pts = a => a.map(p => p.join(',')).join(' ');
+function wire(path, col, under = '#fff') {
+  return `<polyline points="${pts(path)}" fill="none" stroke="${under}" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+    <polyline points="${pts(path)}" fill="none" stroke="${col}" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/>`;
+}
+function ring(p, col, r = 20) {
+  return `<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="none" stroke="#fff" stroke-width="10"/>
+    <circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="none" stroke="${col}" stroke-width="6"/>`;
+}
+function tag(x, y, t, col, anchor = 'start', size = 30) {
+  return `<text x="${x}" y="${y}" font-size="${size}" font-weight="800" text-anchor="${anchor}" fill="${col}"
+    stroke="#fff" stroke-width="8" paint-order="stroke" font-family="system-ui, sans-serif">${t}</text>`;
+}
+// [pin x in photo, pi pin, colour, label, lane y, vertical x]
+const WIRES = [
+  [480, 14, BLK, '① GND', 1300, 1050],
+  [535, 7, BLU, '② DATA', 1420, 1390],
+  [583, 17, RED, '③ VCC', 1465, 1440],
+];
+const TAKEN = [1, 6, 8, 10, 15, 16, 2, 5, 33, 34];
+function draw() {
+  let s = `<rect x="0" y="0" width="2520" height="1500" fill="#e9ecef"/>`;
+  s += `<svg x="${D.x}" y="${D.y}" width="${340 * D.k}" height="${780 * D.k}" viewBox="${D.cx} ${D.cy} 340 780"><image href="parts/dht11-mine.png" width="960" height="1280"/></svg>`;
+  s += tag(D.x + 221, D.y - 40, 'DHT11 (your photo)', BLU, 'middle', 36);
+  // header
+  const used = {}; WIRES.forEach(w => used[w[1]] = w[2]);
+  s += `<rect x="1120" y="150" width="180" height="1230" rx="14" fill="#2f6f3e" stroke="#1e4d2a" stroke-width="4"/>`;
+  for (let n = 1; n <= 40; n++) {
+    const [x, y] = zpin(n), c = used[n], t = TAKEN.includes(n);
+    s += `<rect x="${x - 15}" y="${y - 15}" width="30" height="30" rx="4" fill="${c ? '#ffd43b' : t ? '#495057' : '#c9ced4'}" stroke="${c || '#7b848c'}" stroke-width="${c ? 6 : 2}"/>`;
+  }
+  for (const n in used) s += tag(zpin(n)[0], zpin(n)[1] - 20, n, '#fff', 'middle', 20).replace('stroke="#fff"', 'stroke="#2f6f3e"');
+  s += tag(1210, 135, 'Pi header (zoomed)', '#2f6f3e', 'middle', 24);
+  s += tag(1210, zrow(20) - 30, '39 · 40', GRY, 'middle', 22);
+  // Pi photo
+  s += `<image href="parts/pi-mine.png" x="${PI.x}" y="${PI.y}" width="${960 * PI.k}" height="${1280 * PI.k}"/>`;
+  const a = pp(150, 585), b = pp(216, 1112);
+  s += `<rect x="${a[0]}" y="${a[1]}" width="${b[0] - a[0]}" height="${b[1] - a[1]}" fill="none" stroke="#ffd43b" stroke-width="6" stroke-dasharray="14 8"/>`;
+  s += tag(PI.x + 360, PI.y - 30, 'Raspberry Pi 4 (your photo)', BLU, 'middle', 32);
+  s += tag(PI.x + 360, PI.y + 1000, 'USB ports up, header on the left.', '#495057', 'middle', 26);
+  s += tag(PI.x + 360, PI.y + 1036, 'Pin 1 = bottom of the inner column.', '#495057', 'middle', 26);
+  // wires from the pin tips
+  for (const [px, pin, col, , lane, vx] of WIRES) {
+    const t = dp(px, 1020), p = zpin(pin), odd = pin % 2;
+    s += wire([t, [t[0], lane], [vx, lane], [vx, p[1]], [p[0] + (odd ? 14 : -14), p[1]]], col);
+  }
+  for (const [px, , col, lab] of WIRES) {
+    const t = dp(px, 1020);
+    s += ring(t, col);
+  }
+  s += tag(dp(480, 1020)[0] - 30, dp(480, 1020)[1] + 10, '① GND', BLK, 'end', 28);
+  s += tag(dp(583, 1020)[0] + 30, dp(583, 1020)[1] + 10, '③ VCC', RED, 'start', 28);
+  s += tag(dp(535, 1020)[0], dp(535, 1020)[1] + 60, '② DATA', BLU, 'middle', 28);
+  s += tag(1470, zpin(17)[1] + 10, 'pin 17 ← ③ VCC', RED, 'start', 25);
+  s += tag(1470, zpin(7)[1] + 10, 'pin 7 ← ② DATA', BLU, 'start', 25);
+  s += tag(1030, zpin(14)[1] - 20, 'pin 14 ← ① GND', BLK, 'end', 25);
+  s += `<rect x="1460" y="1380" width="30" height="30" rx="4" fill="#495057" stroke="#7b848c" stroke-width="2"/>`;
+  s += tag(1505, 1405, '= taken (GPS, ESP32-B): leave as is', '#495057', 'start', 24);
+  document.getElementById('dia').innerHTML = s;
+}
+draw();
+const probe = new Image();
+probe.onerror = () => { document.getElementById('missing').style.display = 'block'; };
+probe.src = 'parts/dht11-mine.png';
+const tb = document.getElementById('theme');
+function applyTheme(t) { document.body.classList.toggle('dark', t === 'dark'); tb.textContent = t === 'dark' ? 'Light mode' : 'Dark mode'; }
+applyTheme(localStorage.getItem('diagramTheme') || 'light');
+tb.onclick = () => { const t = document.body.classList.contains('dark') ? 'light' : 'dark'; localStorage.setItem('diagramTheme', t); applyTheme(t); };
+</script>
+</body>
+</html>

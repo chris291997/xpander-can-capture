@@ -133,3 +133,87 @@ class CalStore:
             os.remove(self.path)
         except FileNotFoundError:
             pass
+
+
+class CarFeed:
+    """Recorder callbacks -> decoder -> hub."""
+
+    def __init__(self, hub, decoder=None, clock=time.monotonic):
+        import signals
+        self.hub, self.clock = hub, clock
+        self.decoder = decoder or signals.Decoder()
+        self.last_stats = None  # clock time of ESP32-A's last 'stats' line
+
+    def on_frame(self, t, can_id, data):
+        changes = self.decoder.feed(t, can_id, data)
+        if changes:
+            self.hub.update(changes)
+
+    def on_status(self, text):
+        if text.startswith("stats "):
+            self.last_stats = self.clock()
+        fields = status_fields(text)
+        if fields:
+            self.hub.update(fields)
+
+
+class Poller:
+    """Every 0.1 s: health and sensor fields into the hub; Pi health every 3 s."""
+
+    INTERVAL = 0.1
+    PI_EVERY = 3.0
+
+    def __init__(self, hub, rec, car_feed, gps, compass, dht, cal_store, health_fn=None, clock=time.monotonic):
+        if health_fn is None:
+            import label_ui
+            health_fn = label_ui.pi_health
+        self.hub, self.rec, self.car_feed = hub, rec, car_feed
+        self.gps, self.compass, self.dht, self.cal_store = gps, compass, dht, cal_store
+        self.health_fn, self.clock = health_fn, clock
+        self._pi_at = None
+
+    def load_calibration(self):
+        saved = self.cal_store.load()
+        if saved:
+            with self.compass.lock:
+                self.compass.cal = saved
+
+    def _age(self, t, now):
+        return None if t is None else now - t
+
+    def poll_once(self, now):
+        fields = {}
+        fields.update(can_health(self._age(self.rec.last_frame, now)))
+        fields.update(key_health(self._age(self.car_feed.last_stats, now)))
+        fields.update(gps_fields(self.gps.state()))
+        fields.update(compass_fields(self.compass.state()))
+        fields.update(cabin_fields(self.dht.state()))
+        if self._pi_at is None or now - self._pi_at >= self.PI_EVERY:
+            self._pi_at = now
+            fields.update(pi_fields(self.health_fn()))
+        self.hub.update(fields)
+        with self.compass.lock:
+            cal = dict(self.compass.cal)
+        try:
+            self.cal_store.maybe_save(cal)
+        except OSError:
+            pass  # a full or read-only card must not stop the HUD
+
+    def _run(self):
+        while True:
+            try:
+                self.poll_once(self.clock())
+            except Exception as e:  # keep polling whatever one reader does
+                print(f"poller error: {e!r}", flush=True)
+            time.sleep(self.INTERVAL)
+
+    def start(self):
+        import threading
+        self.load_calibration()
+        threading.Thread(target=self._run, daemon=True).start()
+
+
+def reset_compass(compass, cal_store):
+    with compass.lock:
+        compass.reset_cal()
+    cal_store.clear()

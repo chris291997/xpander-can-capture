@@ -111,5 +111,136 @@ class CalStoreTest(unittest.TestCase):
             self.assertIsNone(hs.CalStore(p).load())
 
 
+import threading  # noqa: E402
+import signals  # noqa: E402
+
+
+def frame(*b):
+    return bytes(b) + bytes(8 - len(b))
+
+
+class RecHub:
+    """Records every hub.update and keeps the merged values."""
+    def __init__(self):
+        self.calls, self.values = [], {}
+
+    def update(self, values):
+        self.calls.append(dict(values))
+        self.values.update(values)
+
+
+class Fake:
+    def __init__(self, state):
+        self._state = state
+        self.lock = threading.Lock()
+        self.cal = {"xmin": 1e9, "xmax": -1e9, "ymin": 1e9, "ymax": -1e9}
+
+    def state(self):
+        return self._state
+
+    def reset_cal(self):
+        self.cal = {"xmin": 1e9, "xmax": -1e9, "ymin": 1e9, "ymax": -1e9}
+
+
+class CarFeedTest(unittest.TestCase):
+    FRAMES = [(0.0, 0x215, frame(0x2A, 0x44)), (0.1, 0x425, frame(0, 0b011, 0x01)),
+              (0.2, 0x425, frame(0, 0, 0x02)), (0.3, 0x425, frame(0, 0, 0x02)), (0.4, 0x215, frame(0x10, 0x00))]
+
+    def test_carfeed_door_change_reaches_hub(self):
+        hub = RecHub()
+        feed = hs.CarFeed(hub)
+        feed.on_frame(0.0, 0x425, frame(0, 0b011, 0x01))
+        self.assertTrue(hub.values["door_driver"])
+
+    def test_carfeed_matches_plain_decoder(self):
+        hub, plain = RecHub(), signals.Decoder()
+        feed = hs.CarFeed(hub)
+        for t, i, d in self.FRAMES:
+            feed.on_frame(t, i, d)
+            plain.feed(t, i, d)
+        for k, v in plain.values.items():
+            self.assertEqual(hub.values.get(k), v, k)
+
+    def test_carfeed_status_line(self):
+        hub, fc = RecHub(), FakeClock()
+        feed = hs.CarFeed(hub, clock=fc)
+        feed.on_status("radio paired=- pkts=0 key=free last=0s")
+        self.assertEqual(hub.values["health.radio"], "unpaired")
+        self.assertIsNone(feed.last_stats)
+        fc.t = 7.0
+        feed.on_status(STATS)
+        self.assertEqual((hub.values["health.key"], feed.last_stats), ("on", 7.0))
+
+
+class PollerTest(unittest.TestCase):
+    def make(self, tmp, cal_saved=None):
+        self.hub = RecHub()
+        self.rec = type("R", (), {"last_frame": None})()
+        self.feed = hs.CarFeed(self.hub)
+        self.gps = Fake({"valid": False, "age": 0.5})
+        self.compass = Fake({"xyz": (1, 2, 3), "heading": 10.0, "cal_span": [0, 0]})
+        self.dht = Fake({"temp_c": 21.0, "humidity": 50.0, "age": 1})
+        self.store = hs.CalStore(os.path.join(tmp, "cal.json"))
+        if cal_saved:
+            self.store.maybe_save(cal_saved)
+            self.store = hs.CalStore(os.path.join(tmp, "cal.json"))
+        self.health_calls = 0
+
+        def health():
+            self.health_calls += 1
+            return {"temp": 50.0, "throttled": None}
+        return hs.Poller(self.hub, self.rec, self.feed, self.gps, self.compass, self.dht, self.store, health_fn=health)
+
+    def test_poller_round(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self.make(d)
+            p.poll_once(100.0)
+            for k in ("health.can", "health.gps", "compass.heading", "cabin.temp_c", "pi.temp_c"):
+                self.assertIn(k, self.hub.values)
+            p.poll_once(101.0)
+            self.assertEqual(self.health_calls, 1)          # Pi health only every 3 s
+            p.poll_once(103.1)
+            self.assertEqual(self.health_calls, 2)
+
+    def test_poller_can_age_from_recorder(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self.make(d)
+            self.rec.last_frame = 99.5
+            p.poll_once(100.0)
+            self.assertEqual(self.hub.values["health.can"], "ok")
+
+    def test_poller_key_unknown_after_silence(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self.make(d)
+            self.feed.last_stats = 94.0
+            p.poll_once(100.0)
+            self.assertEqual(self.hub.values["health.key"], "unknown")
+            self.feed.last_stats = 99.0
+            self.hub.values.pop("health.key")
+            p.poll_once(100.1)
+            self.assertNotIn("health.key", self.hub.values)
+
+    def test_poller_saves_calibration(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self.make(d)
+            self.compass.cal = cal(2000)
+            p.poll_once(100.0)
+            self.assertEqual(self.store.load(), cal(2000))
+
+    def test_poller_loads_saved_calibration(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self.make(d, cal_saved=cal(1800))
+            p.load_calibration()
+            self.assertEqual(self.compass.cal, cal(1800))
+
+    def test_reset_compass_clears_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.make(d, cal_saved=cal(1800))
+            self.compass.cal = cal(1800)
+            hs.reset_compass(self.compass, self.store)
+            self.assertEqual(self.compass.cal["xmax"], -1e9)
+            self.assertIsNone(self.store.load())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -60,7 +60,7 @@ const GUIDE = {
       { where:'home', t:'Wire the ESP32 to the module', p:['sn', 'esp'], w:['v33', 'lgnd', 'crx', 'ctx'],
         h:'Module 3.3V → 3V3, GND → GND, RX → <b>G4</b>. Nothing on G21. (A <b>second</b> ESP32 GND pin gets a ground wire to the chassis later, in the car.) Flash the listen-only firmware.', test:'T1' },
       { where:'home', t:'Set up the Pi', p:['pi'],
-        h:'Raspberry Pi OS, SSH, phone hotspot Wi-Fi. <code>raspi-config</code>: serial hardware on, login console off; add <code>dtoverlay=disable-bt</code> and <code>dtoverlay=i2c6</code>. Do <b>not</b> enable “I2C” (bus 1 uses pin 5).' },
+        h:'Raspberry Pi OS, SSH, phone hotspot Wi-Fi. <code>raspi-config</code>: serial hardware on, login console off; add <code>dtoverlay=miniuart-bt</code> and <code>dtoverlay=i2c6</code>. Do <b>not</b> enable “I2C” (bus 1 uses pin 5).' },
       { where:'home', t:'GPS: 4 wires first', p:['gps', 'pi'], w:['gpsv', 'gpsg', 'gpstx', 'gpsrx'],
         h:'Pi off. VCC → <b>pin 1</b>, GND → <b>pin 6</b>, GPS TX → <b>pin 10</b>, GPS RX → <b>pin 8</b>. Leave SDA and SCL unconnected, ends apart.', test:'T2' },
       { where:'home', t:'Compass: SDA and SCL', p:['gps', 'pi'], w:['cmpsda', 'cmpscl'],

@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BN-880 GPS: wiring to the Pi, and which side faces up</title>
+<style>
+  :root { --bg:#f4f5f7; --panel:#fff; --ink:#1b1f24; --muted:#5c6670; --line:#d9dee3; }
+  body.dark { --bg:#12161b; --panel:#1b2128; --ink:#e7ebef; --muted:#9aa5b1; --line:#2c3540; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; gap:16px; padding:14px 22px; border-bottom:1px solid var(--line); background:var(--panel); flex-wrap:wrap; }
+  header h1 { font-size:19px; margin:0; flex:1; }
+  header a { color:inherit; }
+  button { font:inherit; padding:6px 12px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--ink); cursor:pointer; }
+  main { display:grid; grid-template-columns:minmax(0, 2.1fr) minmax(330px, 1fr); gap:20px; padding:20px; }
+  @media (max-width: 1100px) { main { grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; }
+  svg { width:100%; height:auto; display:block; border-radius:8px; }
+  table { border-collapse:collapse; width:100%; margin:8px 0 14px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:13px; color:var(--muted); }
+  .sw { display:inline-block; width:22px; height:8px; border-radius:4px; vertical-align:middle; margin-right:6px; }
+  .warn { background:#fff4e6; border:1px solid #f5c48a; border-radius:8px; padding:10px 12px; color:#7a4100; }
+  body.dark .warn { background:#2b2116; border-color:#6b4a1f; color:#ffd8a8; }
+  .ok { color:#2b8a3e; font-weight:600; }
+  body.dark .ok { color:#69db7c; }
+  .bad { color:#c92a2a; font-weight:600; }
+  body.dark .bad { color:#ff8787; }
+  #missing { display:none; }
+  .modes { display:flex; gap:8px; margin-bottom:12px; }
+  .modes button.on { background:#1f6feb; border-color:#1f6feb; color:#fff; }
+  ol li, ul li { margin:4px 0; }
+  code, pre { background:rgba(127,127,127,.15); padding:1px 5px; border-radius:4px; }
+  pre { padding:8px 10px; font-size:13px; white-space:pre-wrap; margin:6px 0 12px; }
+  .side { display:none; }
+  .side.on { display:block; }
+  h3 { margin:16px 0 6px; }
+  h3:first-child { margin-top:0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>BN-880 GPS + compass → Raspberry Pi</h1>
+  <a href="wiring-diagram.html">Wiring diagram</a>
+  <a href="esp32b-flash-wiring.html#wire">ESP32-B wiring</a>
+  <button id="theme">Dark mode</button>
+</header>
+<main>
+  <section class="card">
+    <div class="modes">
+      <button data-m="wire">① Wire to the Pi</button>
+      <button data-m="up">② Which side faces up</button>
+    </div>
+    <p id="missing" class="warn">The board photos aren't on this copy of the page (they stay off GitHub). Open the page from <code>D:\personal_projects\xpander-can-capture\docs</code>.</p>
+    <svg id="dia" viewBox="0 0 2520 1500" xmlns="http://www.w3.org/2000/svg"></svg>
+  </section>
+
+  <section class="card side" id="side-wire">
+    <h3>6 wires, BN-880 → Pi header (Pi switched OFF)</h3>
+    <p>The letters are printed above the plug on the label side: <b>D G T R V C</b>, left to right.</p>
+    <table>
+      <tr><th></th><th>BN-880</th><th>Pi pin</th><th>What it does</th></tr>
+      <tr><td><span class="sw" style="background:#e03131"></span>①</td><td><b>V</b> · VCC</td><td><b>pin 1</b> · 3.3 V</td><td>Power. Use 3.3 V, not 5 V: it keeps the GPS's signals at 3.3 V, which is what the Pi's pins can take.</td></tr>
+      <tr><td><span class="sw" style="background:#212529;outline:2px solid #adb5bd"></span>②</td><td><b>G</b> · GND</td><td><b>pin 6</b> · GND</td><td>Shared ground.</td></tr>
+      <tr><td><span class="sw" style="background:#1971c2"></span>③</td><td><b>T</b> · TX</td><td><b>pin 10</b> · GPIO15 (RXD)</td><td>Position data, GPS → Pi. TX goes to RX.</td></tr>
+      <tr><td><span class="sw" style="background:#37b24d"></span>④</td><td><b>R</b> · RX</td><td><b>pin 8</b> · GPIO14 (TXD)</td><td>Settings, Pi → GPS (e.g. 10 updates a second). RX goes to TX.</td></tr>
+      <tr><td><span class="sw" style="background:#ae3ec9"></span>⑤</td><td><b>D</b> · SDA (compass)</td><td><b>pin 15</b> · GPIO22</td><td>Compass data (I²C bus 6).</td></tr>
+      <tr><td><span class="sw" style="background:#f59f00"></span>⑥</td><td><b>C</b> · SCL (compass)</td><td><b>pin 16</b> · GPIO23</td><td>Compass clock (I²C bus 6).</td></tr>
+    </table>
+    <p>None of these pins are used by ESP32-B (pins 2, 5, 33, 34) or the DHT11 (pin 7).</p>
+    <h3>The cable</h3>
+    <p>The plug is a tiny <b>1.25 mm 6-pin</b>. Either a <code>1.25mm 6 pin to dupont female</code> cable, or solder 6 wires to the round holes under the plug (same order, D on the left, C on the right). Wire colours on the supplied cable vary between sellers, so go by the letters, not the colours.</p>
+    <h3>Easy mistakes</h3>
+    <ul>
+      <li><span class="bad">TX to TX</span>: it's crossed. GPS <b>T</b> → Pi <b>pin 10</b> (RX), GPS <b>R</b> → Pi <b>pin 8</b> (TX).</li>
+      <li><span class="bad">V on pin 2 or 4 (5 V)</span>: use <b>pin 1</b>, 3.3 V, bottom of the inner column.</li>
+      <li>Pins <b>15 and 16 are side by side</b> on the 8th row from the bottom: 15 inner, 16 outer.</li>
+    </ul>
+    <h3>Pi setup (once) and test</h3>
+    <ol>
+      <li><code>sudo raspi-config</code> → Interface Options → Serial Port: login shell <b>No</b>, serial hardware <b>Yes</b>.</li>
+      <li><code>sudo nano /boot/firmware/config.txt</code>, add at the end:
+        <pre>dtoverlay=miniuart-bt
+dtoverlay=i2c6</pre>
+        <code>miniuart-bt</code> gives pins 8/10 to the GPS and moves Bluetooth to the other serial port, so <b>Bluetooth keeps working</b> (needed later for the Android Auto dongle). Keep the <code>dtoverlay=uart5</code> line for ESP32-B.</li>
+      <li><code>sudo reboot</code></li>
+      <li>GPS: <code>cat /dev/serial0</code> shows lines starting with <code>$GNRMC</code>, <code>$GNGGA</code> about once a second. Ctrl+C to stop. Indoors they have empty fields; by a window or outside they fill in within 1–2 minutes (the blue <b>PPS</b> light starts blinking when it has a fix).</li>
+      <li>Compass: <code>sudo apt install -y i2c-tools</code>, then <code>i2cdetect -y 6</code> shows <b>0d</b> (QMC5883L) or <b>1e</b> (HMC5883L).</li>
+    </ol>
+  </section>
+
+  <section class="card side" id="side-up">
+    <h3>The antenna side faces the sky</h3>
+    <p>The beige square with <b>CIROCOMM</b> (your 2nd photo) is the antenna. It must point <b>up</b>, with a clear view of the sky through the windscreen.</p>
+    <p>So the label side (<b>BN-880 GPS</b>, the plug, the coin battery) faces <b>down</b>, onto the dash.</p>
+    <h3>Where to put it</h3>
+    <ul>
+      <li><b>On top of the dash</b>, near the bottom of the windscreen. Not under the dash or in the glovebox: metal and the dash frame block the signal.</li>
+      <li><b>Flat and level</b>: the compass reads heading only if the board lies flat.</li>
+      <li><b>Away from metal and speakers</b> (the compass gets confused by magnets). Keep it 10 cm+ from the Pi and the power box.</li>
+      <li>Fix it so it can't turn: the compass is set up once for the direction the board points. Any small plastic case is fine; plastic doesn't block GPS.</li>
+    </ul>
+    <h3>First fix</h3>
+    <p>The first time, give it <b>5–10 minutes outside</b> with a clear sky. After that the coin battery (BT1) keeps what it learned, and it finds itself in under 30 seconds.</p>
+    <p class="warn"><b>Metallic window tint</b> can block GPS. If it gets a fix outside but not on the dash, the tint is the cause.</p>
+  </section>
+</main>
+<script>
+// Front photo 960 × 1280, shown cropped (x 150–800, y 380–1050) at 1.4×. Pi at (1770,250) at 0.75.
+const G = { x:40, y:200, k:1.4, cx:150, cy:380 }, PI = { x:1770, y:250, k:0.75 };
+const gp = (x, y) => [G.x + (x - G.cx) * G.k, G.y + (y - G.cy) * G.k];
+const pp = (x, y) => [PI.x + x * PI.k, PI.y + y * PI.k];
+const ZX = { even:1180, odd:1240 }, zrow = r => 1330 - (r - 1) * 60;
+const zpin = n => [n % 2 ? ZX.odd : ZX.even, zrow(Math.ceil(n / 2))];
+// solder holes under the plug, left to right: D G T R V C
+const PADX = [350, 397, 442, 488, 534, 590], PADY = 945;
+const pad = i => gp(PADX[i], PADY);
+const RED = '#e03131', BLK = '#212529', BLU = '#1971c2', GRN = '#37b24d', PUR = '#ae3ec9', YEL = '#f59f00', GRY = '#868e96';
+const pts = a => a.map(p => p.join(',')).join(' ');
+function wire(path, col, under = '#fff') {
+  return `<polyline points="${pts(path)}" fill="none" stroke="${under}" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+    <polyline points="${pts(path)}" fill="none" stroke="${col}" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/>`;
+}
+function ring(p, col, r = 20) {
+  return `<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="none" stroke="#fff" stroke-width="10"/>
+    <circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="none" stroke="${col}" stroke-width="6"/>`;
+}
+function tag(x, y, t, col, anchor = 'start', size = 30) {
+  return `<text x="${x}" y="${y}" font-size="${size}" font-weight="800" text-anchor="${anchor}" fill="${col}"
+    stroke="#fff" stroke-width="8" paint-order="stroke" font-family="system-ui, sans-serif">${t}</text>`;
+}
+function photo(file, x, y, k, cx, cy, cw, ch) {
+  return `<svg x="${x}" y="${y}" width="${cw * k}" height="${ch * k}" viewBox="${cx} ${cy} ${cw} ${ch}"><image href="${file}" width="960" height="1280"/></svg>`;
+}
+// [pad index, pi pin, colour, label, lane y, vertical x]
+const WIRES = [
+  [5, 16, YEL, '⑥ C · SCL', 1060, 1000],
+  [3, 8, GRN, '④ R · RX', 1100, 1060],
+  [2, 10, BLU, '③ T · TX', 1140, 1030],
+  [1, 6, BLK, '② G · GND', 1180, 1090],
+  [4, 1, RED, '① V · VCC', 1420, 1380],
+  [0, 15, PUR, '⑤ D · SDA', 1465, 1425],
+];
+function header(used) {
+  let s = `<rect x="1120" y="150" width="180" height="1230" rx="14" fill="#2f6f3e" stroke="#1e4d2a" stroke-width="4"/>`;
+  for (let n = 1; n <= 40; n++) {
+    const [x, y] = zpin(n), c = used[n];
+    s += `<rect x="${x - 15}" y="${y - 15}" width="30" height="30" rx="4" fill="${c ? '#ffd43b' : '#c9ced4'}" stroke="${c || '#7b848c'}" stroke-width="${c ? 6 : 2}"/>`;
+  }
+  for (const n in used) s += tag(zpin(n)[0], zpin(n)[1] - 20, n, '#fff', 'middle', 20).replace('stroke="#fff"', 'stroke="#2f6f3e"');
+  s += tag(1210, 135, 'Pi header (zoomed)', '#2f6f3e', 'middle', 24);
+  s += tag(1210, zrow(20) - 30, '39 · 40', GRY, 'middle', 22);
+  return s;
+}
+function piPhoto() {
+  let s = `<image href="parts/pi-mine.png" x="${PI.x}" y="${PI.y}" width="${960 * PI.k}" height="${1280 * PI.k}"/>`;
+  const a = pp(150, 585), b = pp(216, 1112);
+  s += `<rect x="${a[0]}" y="${a[1]}" width="${b[0] - a[0]}" height="${b[1] - a[1]}" fill="none" stroke="#ffd43b" stroke-width="6" stroke-dasharray="14 8"/>`;
+  s += tag(PI.x + 360, PI.y - 30, 'Raspberry Pi 4 (your photo)', BLU, 'middle', 32);
+  s += tag(PI.x + 360, PI.y + 1000, 'USB ports up, header on the left.', '#495057', 'middle', 26);
+  s += tag(PI.x + 360, PI.y + 1036, 'Pin 1 = bottom of the inner column.', '#495057', 'middle', 26);
+  return s;
+}
+function draw(mode) {
+  let s = `<rect x="0" y="0" width="2520" height="1500" fill="#e9ecef"/>`;
+  if (mode === 'wire') {
+    s += photo('parts/gps-front.png', G.x, G.y, G.k, G.cx, G.cy, 650, 670);
+    s += tag(G.x + 455, G.y - 40, 'BN-880, label side (your photo)', BLU, 'middle', 36);
+    const used = {};
+    WIRES.forEach(w => used[w[1]] = w[2]);
+    s += header(used) + piPhoto();
+    for (const [i, pin, col, , lane, vx] of WIRES) {
+      const a = pad(i), b = zpin(pin), odd = pin % 2;
+      s += wire([a, [a[0], lane], [vx, lane], [vx, b[1]], [b[0] + (odd ? 14 : -14), b[1]]], col);
+    }
+    WIRES.forEach(([i, , col]) => s += ring(pad(i), col));
+    // letters above the holes
+    'DGTRVC'.split('').forEach((c, i) => s += tag(pad(i)[0] + (i < 5 ? 0 : 6), pad(i)[1] + 62, c, WIRES.find(w => w[0] === i)[2], 'middle', 30));
+    // Pi pin labels
+    for (const [pin, t, col] of [[15, '15 / 16 ← ⑤ D / ⑥ C', PUR], [10, 'pin 10 ← ③ T (GPS TX)', BLU],
+        [8, 'pin 8 ← ④ R (GPS RX)', '#2b8a3e'], [6, 'pin 6 ← ② G', BLK], [1, 'pin 1 ← ① V (3.3 V)', RED]])
+      s += tag(1455, zpin(pin)[1] + 10, t, col, 'start', 25);
+    // legend under the photo
+    WIRES.slice().sort((a, b) => a[3] < b[3] ? -1 : 1).forEach((w, j) => {
+      s += `<rect x="${60 + (j % 3) * 300}" y="${1260 + Math.floor(j / 3) * 50 + 120}" width="40" height="14" rx="7" fill="${w[2]}"/>`;
+      s += tag(110 + (j % 3) * 300, 1260 + Math.floor(j / 3) * 50 + 133, w[3], '#343a40', 'start', 24);
+    });
+  } else {
+    s += photo('parts/gps-back.png', 120, 180, 1.55, 130, 520, 480, 470);
+    s += photo('parts/gps-front.png', 1150, 230, 0.8, 180, 430, 600, 580);
+    s += tag(492, 130, 'THIS SIDE UP ↑ (towards the sky)', '#2b8a3e', 'middle', 46);
+    s += tag(492, 940, 'antenna: CIROCOMM ceramic square', '#2b8a3e', 'middle', 30);
+    s += tag(1390, 190, 'This side faces DOWN', '#c92a2a', 'middle', 40);
+    s += tag(1390, 740, '(label, plug and coin battery)', '#c92a2a', 'middle', 28);
+    // side view of the dash
+    const y0 = 1250;
+    s += '<g transform="translate(880,150)">';
+    s += `<path d="M 980 ${y0 - 330} L 1500 ${y0 - 60}" stroke="#74c0fc" stroke-width="16" stroke-linecap="round"/>`;
+    s += tag(1450, y0 - 110, 'windscreen', '#1971c2', 'start', 26);
+    s += `<rect x="760" y="${y0 - 40}" width="760" height="60" rx="10" fill="#495057"/>`;
+    s += tag(1140, y0 + 75, 'top of the dash (side view)', '#495057', 'middle', 28);
+    s += `<rect x="1080" y="${y0 - 62}" width="140" height="10" fill="#1c3f94"/>`;
+    s += `<rect x="1100" y="${y0 - 80}" width="100" height="18" rx="3" fill="#e8c9a8" stroke="#8a5a2b" stroke-width="3"/>`;
+    s += `<rect x="1100" y="${y0 - 52}" width="100" height="12" fill="#c9ced4"/>`;
+    s += tag(1150, y0 - 100, 'antenna ↑', '#2b8a3e', 'middle', 26);
+    for (let k = 0; k < 4; k++) s += `<line x1="${1010 + k * 90}" y1="${y0 - 420}" x2="${1100 + k * 30}" y2="${y0 - 130}" stroke="#fab005" stroke-width="5" stroke-dasharray="14 10"/>`;
+    s += tag(990, y0 - 430, 'satellites', '#b07000', 'end', 28) + '</g>';
+  }
+  document.getElementById('dia').innerHTML = s;
+  document.querySelectorAll('.modes button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+  document.querySelectorAll('.side').forEach(d => d.classList.toggle('on', d.id === 'side-' + mode));
+  history.replaceState(null, '', '#' + mode);
+}
+document.querySelectorAll('.modes button').forEach(b => b.onclick = () => draw(b.dataset.m));
+draw(location.hash === '#up' ? 'up' : 'wire');
+const probe = new Image();
+probe.onerror = () => { document.getElementById('missing').style.display = 'block'; };
+probe.src = 'parts/gps-front.png';
+const tb = document.getElementById('theme');
+function applyTheme(t) { document.body.classList.toggle('dark', t === 'dark'); tb.textContent = t === 'dark' ? 'Light mode' : 'Dark mode'; }
+applyTheme(localStorage.getItem('diagramTheme') || 'light');
+tb.onclick = () => { const t = document.body.classList.contains('dark') ? 'light' : 'dark'; localStorage.setItem('diagramTheme', t); applyTheme(t); };
+</script>
+</body>
+</html>

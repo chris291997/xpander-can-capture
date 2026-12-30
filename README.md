@@ -155,6 +155,8 @@ Avoid "NEO-6M" (old, GPS only, often counterfeit) and listings named "NEO-8M" (n
 part name; often relabelled older chips). A genuine NEO-M8N with an external roof antenna is the
 upgrade path if the BN-880 on the dash isn't good enough.
 
+Wiring page with your photos and which side faces up: [docs/gps-pi-wiring.html](docs/gps-pi-wiring.html).
+
 **Wiring to the Pi's pins** (check the labels printed next to the BN-880's connector; cable colours
 vary). All 6 wires are used:
 
@@ -171,8 +173,8 @@ Its cable has small 1.25 mm 6-pin plugs on both ends. Either buy a `1.25mm 6 pin
 cable, or cut one plug off and join the wires to female Dupont jumpers (solder + heat-shrink).
 
 **Pi setup (one time):** in `raspi-config` enable the serial port hardware and turn off the serial
-login console; add `dtoverlay=disable-bt` to the boot config (on the Pi 4, Bluetooth normally uses
-the good serial port). Then `gpsd` reads it at the default 9600 baud. Later we can raise it to
+login console; add `dtoverlay=miniuart-bt` to the boot config (on the Pi 4, Bluetooth normally uses
+the good serial port; this moves it to the other one, so Bluetooth still works for the Android Auto dongle). Then `gpsd` reads it at the default 9600 baud. Later we can raise it to
 10 updates per second for smoother movement.
 
 **Compass (heading when parked or slow).** GPS only knows which way the car faces while it's
@@ -1104,5 +1106,5 @@ See [The plan](#the-plan-step-by-step), Phases 4–6.
   The phone still runs Android Auto; the Pi relays it. Changes needed:
   - Pi power moves from USB-C to the 5 V header pins (from the converter); the USB-C cable to the head unit has its
     5 V wire cut so the two supplies don't fight.
-  - Pi Bluetooth back on (remove `disable-bt`); the GPS moves off pins 8/10 to another UART.
+  - Bluetooth is already kept on: the GPS uses `miniuart-bt`, not `disable-bt`, so the GPS stays on pins 8/10.
   - First test at the desk: aa-proxy-rs on a spare SD card, then one try in the car to see if the head unit accepts it.

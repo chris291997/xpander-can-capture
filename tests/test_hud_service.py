@@ -100,9 +100,29 @@ class ApiTest(ServerCase):
         self.assertEqual((r.status, self.resets), (200, [1]))
 
     def test_test_page(self):
-        r, body = self.get("/")
+        r, body = self.get("/test")
         self.assertEqual(r.status, 200)
         self.assertIn(b"EventSource", body)
+
+    def test_dashboard_is_the_home_page(self):
+        r, body = self.get("/")
+        self.assertEqual(r.status, 200)
+        self.assertIn(b'id="hud-dashboard"', body)
+
+    def test_web_files_have_their_types(self):
+        for path, ctype in (("/web/vendor/three/three.module.min.js", "text/javascript"),
+                            ("/web/vendor/three/jsm/loaders/GLTFLoader.js", "text/javascript"),
+                            ("/web/xpander.glb", "model/gltf-binary")):
+            r, body = self.get(path)
+            self.assertEqual((path, r.status), (path, 200))
+            self.assertTrue(r.getheader("Content-Type").startswith(ctype), path)
+            self.assertGreater(len(body), 1000)
+            self.assertIn("max-age", r.getheader("Cache-Control"))
+
+    def test_web_files_cannot_escape_the_folder(self):
+        for path in ("/web/../hud_service.py", "/web/%2e%2e/hud_service.py", "/web/..%2Fhud_service.py",
+                     "/web/vendor/../../hud_service.py", "/web/", "/web/nope.js"):
+            self.assertEqual(self.get(path)[0].status, 404, path)
 
     def test_unknown_path_404(self):
         self.assertEqual(self.get("/nope")[0].status, 404)

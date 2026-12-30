@@ -7,11 +7,14 @@ API on :8081  GET /api/state   snapshot of every value
               GET /api/events  live stream (Server-Sent Events): 'snapshot', then 'change' batches
               GET /api/fields  every field with unit and label
               POST /api/compass/reset
-              GET /            test page
+              GET /            dashboard (pi/web/dashboard.html; add ?demo for a made-up drive)
+              GET /test        test page: every live value
+              GET /web/...     dashboard files (three.js, the 3D model)
 Capture page on :8080 (record + marks), using the same serial reader.
 """
 import json
 import os
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import signals
@@ -65,6 +68,21 @@ def tune_stream_socket(sock):
             sock.setsockopt(socket.IPPROTO_TCP, getattr(socket, name), val)
 
 
+WEB = os.path.join(HERE, "web")
+WEB_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+             ".glb": "model/gltf-binary", ".css": "text/css; charset=utf-8", ".png": "image/png",
+             ".svg": "image/svg+xml", ".json": "application/json"}
+
+
+def web_file(rel):
+    """Path of a file inside pi/web for a URL tail, or None if it is outside the folder or not a file."""
+    rel = urllib.parse.unquote(rel)
+    full = os.path.realpath(os.path.join(WEB, rel))
+    if not full.startswith(os.path.realpath(WEB) + os.sep) or not os.path.isfile(full):
+        return None
+    return full
+
+
 def make_api_server(hub, on_compass_reset, port):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -82,6 +100,21 @@ def make_api_server(hub, on_compass_reset, port):
             self.end_headers()
             self.wfile.write(body)
 
+        def _file(self, full, cache=True):
+            try:
+                with open(full or "", "rb") as f:
+                    body = f.read()
+            except OSError:
+                return self._send(404, b'{"error": "not found"}')
+            ctype = WEB_TYPES.get(os.path.splitext(full)[1], "application/octet-stream")
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            # the model and three.js are big and never change between pulls; the page itself always reloads
+            self.send_header("Cache-Control", "max-age=86400" if cache else "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
         def _json(self, obj):
             self._send(200, json.dumps(obj).encode())
 
@@ -94,8 +127,11 @@ def make_api_server(hub, on_compass_reset, port):
             elif path == "/api/events":
                 self._events()
             elif path == "/":
-                with open(os.path.join(HERE, "hud_test.html"), "rb") as f:
-                    self._send(200, f.read(), "text/html; charset=utf-8")
+                self._file(os.path.join(WEB, "dashboard.html"), cache=False)
+            elif path == "/test":
+                self._file(os.path.join(HERE, "hud_test.html"), cache=False)
+            elif path.startswith("/web/"):
+                self._file(web_file(path[5:]))
             else:
                 self._send(404, b'{"error": "not found"}')
 

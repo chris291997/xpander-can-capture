@@ -1083,7 +1083,8 @@ It pushes every change live to any screen. It knows nothing about the screen, so
 
 | Address | What |
 |---|---|
-| `http://<pi-ip>:8081` | Test page: every live value, updating by itself |
+| `http://<pi-ip>:8081` | **Dashboard** for the phone: speed, gear, warning lights, 3D car with open doors, fuel, economy, temperatures, compass, GPS. Add `?demo` to see a made-up drive without the car |
+| `http://<pi-ip>:8081/test` | Test page: every live value, updating by itself |
 | `http://<pi-ip>:8081/api/state` | Snapshot of every value (JSON) |
 | `http://<pi-ip>:8081/api/events` | Live stream (Server-Sent Events): a `snapshot`, then `change` batches |
 | `http://<pi-ip>:8081/api/fields` | Every field with its unit and label |

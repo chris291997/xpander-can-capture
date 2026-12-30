@@ -61,7 +61,7 @@
     - `update(values: dict) -> None`: store; only fields whose value differs are passed to clients; bumps the per-field timestamp for every field given.
     - `snapshot() -> dict`: `{"seq": int, "t": float, "values": dict, "updated": {field: age_s}}`.
     - `subscribe() -> Client`, `unsubscribe(client) -> None`, `clients() -> int`.
-  - `class Client`: `next_batch(timeout: float) -> dict | None` returns `{"seq": int, "values": dict}` or `None` on timeout; `.dropped: bool`.
+  - `class Client`: `next_batch(timeout: float) -> dict | None` returns `{"seq": int, "values": dict, "lag_ms": float}` or `None` on timeout; `.dropped: bool`. `lag_ms` = longest time, in this batch, between a value's `hub.update` and the batch being returned (the Pi's own delay, for the latency check).
   - `format_sse(event: str | None, data: dict | None) -> bytes`: `event: <e>\ndata: <json>\n\n`; with `event=None, data=None` returns the keep-alive comment `b": keep-alive\n\n"`.
 - Rules: a value is a **number** only if `isinstance(v, (int, float)) and not isinstance(v, bool)`. Everything else (bool, str, None, list) goes out at once. A number goes out at once unless that client sent the same field less than `min_gap` ago; then the latest value is held until `last_sent + min_gap`. A client that hasn't called `next_batch` for `idle_drop` seconds while it has pending changes gets `dropped = True` and is unsubscribed. `seq` increases by 1 for each batch returned to any client and each snapshot shows the current seq.
 
@@ -77,6 +77,7 @@ def test_unchanged_value_not_pushed(self):        # update same value twice -> s
 def test_none_is_pushed_at_once(self):            # speed 10, then t=0.01 kml_instant None -> {"kml_instant": None}
 def test_snapshot_has_values_and_ages(self):      # snapshot()["values"]["speed_kmh"] == 10; "updated" age == fc.t - t_set
 def test_seq_increases(self):                     # two batches -> second seq == first seq + 1
+def test_lag_ms(self):                            # update at t=0 discrete; fc.t = 0.02; next_batch(0)["lag_ms"] == 20
 def test_idle_client_is_dropped(self):            # subscribe, update, fc.t += 11, hub.update(...) -> client.dropped, hub.clients() == 0
 def test_two_clients_independent(self):           # client A drained, client B still gets the change
 def test_format_sse(self):
@@ -132,6 +133,7 @@ def test_retry_open_missing_port_does_not_raise(self):  # Recorder("/dev/does-no
 - Produces (all return `dict` of fields):
   - `status_fields(text: str) -> dict`: `"radio paired=<mac> ... last=<N>s"` → `{"health.radio": "ok"}` if N ≤ 3 else `"lost"`; `paired=-` → `"unpaired"`. `"stats ... key=on|off ..."` → `{"health.key": "on"|"off"}`. Anything else → `{}`.
   - `can_health(age: float | None) -> dict`: `{"health.can": "ok"}` if age is not None and ≤ 2.0 else `"stale"`.
+  - `key_health(age: float | None) -> dict`: `{"health.key": "unknown"}` if age is None or > 5.0 (no ESP32-A `stats` line for 5 s: the radio is down, so the last key state can't be trusted), else `{}`.
   - `gps_fields(s: dict) -> dict`: `gps.lat, gps.lon, gps.speed_kmh, gps.course, gps.sats_used, gps.hdop, gps.alt_m, gps.valid, gps.utc` + `health.gps`: `"fix"` if valid and age ≤ 3, `"searching"` if age ≤ 3, else `"no data"` (lat/lon/speed/course are `None` when not valid).
   - `compass_fields(s: dict) -> dict`: `compass.heading` (rounded to whole degrees, `None` if no reading), `compass.ok` (bool), `compass.calibrated` (both `cal_span` values ≥ `CAL_MIN_SPAN`), `health.compass` `"ok"`/`"missing"`.
   - `cabin_fields(s: dict) -> dict`: `cabin.temp_c`, `cabin.humidity`, `health.cabin` `"ok"` if age ≤ 15 else `"stale"`.
@@ -145,6 +147,7 @@ def test_retry_open_missing_port_does_not_raise(self):  # Recorder("/dev/does-no
 def test_radio_ok_lost_unpaired(self):   # "radio paired=40:2B:D6:43:E0:34 pkts=9 lost=0 ... last=0s" -> ok; "... last=5s" -> lost; "radio paired=- ..." -> unpaired
 def test_key_from_esp32a_stats(self):    # "stats fps=0 ... key=on radio=paired ..." -> {"health.key": "on"}; B's "radio ... key=free ..." gives no health.key
 def test_can_health(self):               # 1.0 -> ok, 2.5 -> stale, None -> stale
+def test_key_unknown_when_esp32a_silent(self):  # key_health(1.0) == {}; key_health(6.0) == {"health.key": "unknown"}; key_health(None) same
 def test_gps_no_fix_and_fix(self):       # {"valid": False, "age": 0.5, ...} -> health.gps searching, gps.lat None; valid+age 0.5 -> fix; age 4 -> "no data"
 def test_compass_calibrated_threshold(self):  # cal_span [1600, 1600] -> True; [1600, 900] -> False; xyz None -> health.compass missing, heading None
 def test_cabin_stale(self):              # age 3 -> ok, age 20 -> stale, age None -> stale
@@ -168,9 +171,9 @@ def test_calstore_saves_only_on_growth_and_interval(self):  # tmp dir; first sav
 **Interfaces:**
 - Consumes: `Hub.update` (Task 1), `Recorder` callbacks (Task 2), Task 3 functions, `signals.Decoder`.
 - Produces:
-  - `class CarFeed(hub, decoder=None)`: `on_frame(t, can_id, data)` → `decoder.feed` → `hub.update(changes)` if any; `on_status(text)` → `hub.update(status_fields(text))` if any.
-  - `class Poller(hub, rec, gps, compass, dht, cal_store, health_fn=label_ui.pi_health, clock=time.monotonic)`: `.start()` runs a daemon thread; `poll_once(now: float) -> None` does one round (tests call it directly):
-    - every call: `can_health(age of rec.last_frame)`, `gps_fields`, `compass_fields`, `cabin_fields` → `hub.update`;
+  - `class CarFeed(hub, decoder=None, clock=time.monotonic)`: `on_frame(t, can_id, data)` → `decoder.feed` → `hub.update(changes)` if any; `on_status(text)` → `hub.update(status_fields(text))` if any, and records `.last_stats` (clock time) when the text starts with `stats`.
+  - `class Poller(hub, rec, car_feed, gps, compass, dht, cal_store, health_fn=label_ui.pi_health, clock=time.monotonic)`: `.start()` runs a daemon thread; `poll_once(now: float) -> None` does one round (tests call it directly):
+    - every call: `can_health(age of rec.last_frame)`, `key_health(age of car_feed.last_stats)`, `gps_fields`, `compass_fields`, `cabin_fields` → `hub.update`;
     - `cal_store.maybe_save(compass.cal)` (read under `compass.lock`);
     - every 3 s: `pi_fields(health_fn())`.
     - The thread calls `poll_once` every 0.1 s. On start, a saved calibration (`cal_store.load()`) is copied into `compass.cal`.
@@ -183,6 +186,7 @@ def test_carfeed_door_change_reaches_hub(self):   # two 0x425 frames with the dr
 def test_carfeed_matches_plain_decoder(self):     # feed the frames used in tests/test_signals.py through CarFeed and through Decoder directly -> same final values
 def test_carfeed_status_line(self):               # on_status("radio paired=- last=0s") -> hub got {"health.radio": "unpaired"}
 def test_poller_round(self):                      # poll_once(now) -> hub got health.can, gps.*, compass.*, cabin.*; pi.* only on first call and again after 3 s
+def test_poller_key_unknown_after_silence(self):  # car_feed.last_stats = now - 6 -> hub got {"health.key": "unknown"}
 def test_poller_loads_saved_calibration(self):    # cal_store with saved span -> after start-up load, compass.cal equals the saved dict
 def test_reset_compass_clears_file(self):         # reset_compass -> compass.cal spans reset, cal_store.load() is None
 ```
@@ -211,7 +215,7 @@ def test_reset_compass_clears_file(self):         # reset_compass -> compass.cal
     - `POST /api/compass/reset` → calls `on_compass_reset()`, returns `{}`.
     - `GET /` → `hud_test.html`.
     - All `/api/*` responses carry `Access-Control-Allow-Origin: *`.
-  - `hud_test.html`: `EventSource('/api/events')`; on `snapshot` render all fields grouped by prefix (car = no prefix, gps, compass, cabin, pi, health) with value, unit (from `/api/fields`), and age; on `change` update and briefly highlight; header shows connected / reconnecting and the last `seq`.
+  - `hud_test.html`: `EventSource('/api/events')`; on `snapshot` render all fields grouped by prefix (car = no prefix, gps, compass, cabin, pi, health) with value, unit (from `/api/fields`), and age; on `change` update and briefly highlight; header shows connected / reconnecting, the last `seq`, and the last and worst `lag_ms` of the past minute.
 
 - [ ] **Step 1: Write the failing tests** (start the server on port 0 in a thread; use `http.client`)
 
@@ -278,6 +282,7 @@ No code unless something fails. The user runs the commands; report results back.
 - [ ] **Step 3: Compass threshold:** turn the board a full circle flat; read `cal_span` from `journalctl` or `/api/state`; if a full turn gives less than `CAL_MIN_SPAN`, set it to about 70 % of the observed span and commit.
 - [ ] **Step 4: Reboot test:** `sudo reboot`; without SSH, the test page comes back by itself; `compass.calibrated` keeps its value.
 - [ ] **Step 5: Car test:** key on → `health.can ok`, `health.key on`, `health.radio ok`; open a door, change gear, drive: values follow live. Start a recording on `:8080`, make a mark, stop; the test page stays live throughout; the log appears in the Logs tab.
-- [ ] **Step 6: Latency:** in the test page, the browser shows the event arrival time; compare with the `F` line time in the recorded log for one door open. Target ≤ 100 ms.
+- [ ] **Step 6: Latency:** open and close a door 5 times; the test page's worst `lag_ms` (Pi side) plus `ping -c 5 10.49.133.9` from the phone (Wi-Fi side) must stay ≤ 100 ms together.
+- [ ] **Step 6b: Heat / CPU:** after 10 minutes of driving with the test page open, `top -b -n 1 | grep python3` shows the service below about 15 % CPU, and `pi.temp_c` stays below 70 °C. If not, stop and fix before leaving the service enabled (the capture script heated the Pi once before).
 - [ ] **Step 7: Key off** → Pi shuts down via `acc-shutdown`; the last recording (if any) is readable.
 - [ ] **Step 8: Update memory** (`xpander-hud-decoder-plan.md`): service built, API on 8081, next = dashboard.

@@ -140,7 +140,7 @@ class Decoder:
     """Latest value of every signal. feed() returns only what changed."""
 
     MAX_GAP = 2.0    # s: longer gaps in a signal (lost data) don't count towards distance / fuel
-    AC_HOLD = 15.0   # s: the compressor cycles off for up to ~7 s with the A/C still on
+    AC_HOLD = 11.0   # s: the compressor pauses up to 10 s with the A/C still on (drive 2026-12-29)
     CONFIRM = 2      # on/off and text signals change only after this many frames in a row agree
                      # (the captures had one-frame glitches in the gear and turn-stalk bytes)
 

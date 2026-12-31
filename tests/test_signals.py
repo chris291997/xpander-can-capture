@@ -241,6 +241,27 @@ class AcTest(unittest.TestCase):
             self.feed(d, t, 0x00); t += 0.2
         self.assertIs(d.values.get("ac"), True)
 
+    def test_stays_on_through_the_longest_pause_seen(self):
+        # longest compressor pause on the 2026-12-29 drive: 10 s
+        d = signals.Decoder()
+        t = 0.0
+        for _ in range(5):
+            self.feed(d, t, 0x01); t += 0.2
+        end = t + 10.0
+        while t < end:
+            self.feed(d, t, 0x00); t += 0.2
+        self.assertIs(d.values.get("ac"), True)
+
+    def test_off_within_12_s_of_switching_off(self):
+        d = signals.Decoder()
+        t = 0.0
+        for _ in range(5):
+            self.feed(d, t, 0x02); t += 0.2
+        end = t + 12.0
+        while t < end:
+            self.feed(d, t, 0x00); t += 0.2
+        self.assertIs(d.values.get("ac"), False)
+
     def test_off_after_a_long_quiet_spell(self):
         d = signals.Decoder()
         t = 0.0

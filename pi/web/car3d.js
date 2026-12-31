@@ -59,6 +59,77 @@ export async function start(canvas, card){
     new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sh), transparent: true, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.set(mid.x, floor + 0.005, mid.z); scene.add(shadow);
 
+  // terrain and road, as in the Android Auto app (its night theme, DriveSceneView.Theme.NIGHT): low-poly hills
+  // drawn as a wireframe (8 m cells with a diagonal) whose facets are filled with the sky colour, flattened
+  // into a bed along the road, and distance haze in the sky colour from ~25 m past the car. The app shapes
+  // the hills from real elevation; here they are made up. The car keeps to the right lane like the app.
+  const SKY = new THREE.Color(0x223040), WIRE = new THREE.Color(0x366b8f);
+  const FOG_NEAR = 36, FOG_FAR = 330;
+  scene.background = SKY;
+  scene.fog = new THREE.Fog(SKY, FOG_NEAR, FOG_FAR);
+  const STEP = 8, CELLS = 76, HALF = STEP * CELLS / 2, SIDE = CELLS + 1;
+  const ROAD_X = 1.8;                     // the road's centre line, to the car's left (our lane is the right one)
+  const pos = new Float32Array(SIDE * SIDE * 3);
+  for (let j = 0, o = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) { pos[o++] = -HALF + i * STEP; pos[o++] = 0; pos[o++] = -HALF + j * STEP; }
+  const tris = [], lines = [];
+  for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) {
+    const v00 = j * SIDE + i, v10 = v00 + 1, v01 = v00 + SIDE, v11 = v01 + 1;
+    if (i < CELLS) lines.push(v00, v10);
+    if (j < CELLS) lines.push(v00, v01);
+    if (i < CELLS && j < CELLS) { lines.push(v00, v11); tris.push(v00, v10, v11, v00, v11, v01); }
+  }
+  const terrainGeo = idx => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); return g; };
+  const terrainU = { scroll: { value: 0 } };
+  const terrainMat = (color, extra) => new THREE.ShaderMaterial({
+    ...extra,
+    uniforms: { ...terrainU, color: { value: color }, sky: { value: SKY } },
+    vertexShader: `
+      uniform float scroll; varying float vFog;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float hill(vec2 p){
+        return 10.0 * sin(p.x * 0.011 + 1.3) * cos(p.y * 0.009) + 6.0 * sin(p.x * 0.023 + p.y * 0.017)
+             + 3.0 * (hash(p) - 0.5) + 6.0;
+      }
+      void main(){
+        float snap = ${STEP.toFixed(1)} * floor(scroll / ${STEP.toFixed(1)}), off = scroll - snap;
+        vec2 p = vec2(position.x, position.z - snap);          // the world point this vertex shows
+        float w = 1.0 - smoothstep(9.0, 40.0, abs(position.x - ${ROAD_X.toFixed(1)}));
+        vec3 q = vec3(position.x, mix(hill(p), -0.6, w), position.z + off);
+        vec4 wp = modelMatrix * vec4(q, 1.0);
+        vFog = max(clamp((distance(wp.xyz, cameraPosition) - ${FOG_NEAR.toFixed(1)}) / ${(FOG_FAR - FOG_NEAR).toFixed(1)}, 0.0, 1.0),
+                   smoothstep(${(HALF * 0.75).toFixed(1)}, ${HALF.toFixed(1)}, max(abs(q.x), abs(q.z))));
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: `
+      uniform vec3 color, sky; varying float vFog;
+      void main(){
+        gl_FragColor = vec4(mix(color, sky, vFog), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const hillFill = new THREE.Mesh(terrainGeo(tris), terrainMat(SKY, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+  const hillWire = new THREE.LineSegments(terrainGeo(lines), terrainMat(WIRE, {}));
+  for (const m of [hillFill, hillWire]) { m.position.set(mid.x, floor, mid.z); m.frustumCulled = false; scene.add(m); }
+
+  // the road: gravel shoulders, asphalt with white edge lines and a dashed centre line (3 m dash every 9 m),
+  // from 90 m behind to 420 m ahead, same widths and colours as the app; the paint slides back as we drive
+  const AHEAD = 420, BEHIND = 90, LEN = AHEAD + BEHIND, DASH_PERIOD = 9;
+  const rc = document.createElement('canvas'); rc.width = 256; rc.height = 320;
+  const r = rc.getContext('2d'), px = rc.width / 7.2, X = m => (m + 3.6) * px;
+  r.fillStyle = '#2a3038'; r.fillRect(0, 0, rc.width, rc.height);
+  r.fillStyle = '#bfc4c8';
+  r.fillRect(X(-3.45), 0, 0.15 * px, rc.height); r.fillRect(X(3.3), 0, 0.15 * px, rc.height);
+  r.fillRect(X(-0.08), 0, 0.16 * px, rc.height * 3 / DASH_PERIOD);
+  const roadTex = new THREE.CanvasTexture(rc);
+  roadTex.colorSpace = THREE.SRGBColorSpace; roadTex.wrapT = THREE.RepeatWrapping; roadTex.repeat.set(1, LEN / DASH_PERIOD);
+  roadTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const strip = (width, mat, y) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(width, LEN), mat);
+    m.rotation.x = -Math.PI / 2; m.position.set(mid.x + ROAD_X, floor + y, mid.z + (AHEAD - BEHIND) / 2); scene.add(m);
+  };
+  strip(9.4, new THREE.MeshBasicMaterial({ color: 0x48525c, toneMapped: false }), 0);
+  strip(7.2, new THREE.MeshBasicMaterial({ map: roadTex, toneMapped: false }), 0.003);
+
   // wheels
   const wheels = ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'].map(n => car.getObjectByName(n)).filter(Boolean);
   const wz = n => car.getObjectByName(n)?.position.z;
@@ -266,12 +337,12 @@ export async function start(canvas, card){
   const setBeam = (list, on, level) => { for (const m of list) { m.material.uniforms.strength.value = on ? level : 0; m.visible = on; } };
 
   // camera: high behind the car, so both sides and the tailgate show
-  const cam = new THREE.PerspectiveCamera(30, 2, 0.1, 100);
+  const cam = new THREE.PerspectiveCamera(30, 2, 0.1, 700);
   // yaw = angle around the car; PI = straight behind, PI - x = behind on the driver's (left) side
   const VIEW = { normal: Math.PI - 0.55, driver: 0.95, passenger: -0.95, rear: Math.PI - 0.75 };
   let yaw = VIEW.normal, aim = VIEW.normal, manual = false;
   function placeCamera(){
-    const d = 6.6;
+    const d = 11 * Math.max(1, 1.25 / cam.aspect);    // far enough back that the car fills about half the card
     cam.position.set(mid.x + Math.sin(yaw) * d, floor + 3.3, mid.z + Math.cos(yaw) * d);
     cam.lookAt(mid.x, floor + size.y * 0.38, mid.z);
     fill.position.copy(cam.position); fill.target.position.set(mid.x, floor + size.y * 0.38, mid.z); fill.target.updateMatrixWorld();
@@ -287,7 +358,7 @@ export async function start(canvas, card){
   function resize(){
     const w = card.clientWidth, h = card.clientHeight;
     if (!w || !h) return;
-    renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); dirty = true;
+    renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); placeCamera(); dirty = true;
   }
   new ResizeObserver(resize).observe(card);
 
@@ -295,7 +366,12 @@ export async function start(canvas, card){
   function frame(now){
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     const v = (S.speed_kmh || 0) / 3.6 * (S.gear === 'R' ? -1 : 1);
-    if (Math.abs(v) > 0.05) { for (const w of wheels) w.rotation.x += v * dt / radius; dirty = true; }
+    if (Math.abs(v) > 0.05) {
+      for (const w of wheels) w.rotation.x += v * dt / radius;
+      terrainU.scroll.value = (terrainU.scroll.value - v * dt) % 8000;   // the ground slides back under the car
+      roadTex.offset.y = (roadTex.offset.y - v * dt / DASH_PERIOD) % 1;
+      dirty = true;
+    }
     // indicators: the car's own lamp state when it sends it, else our own 0.4 s on / 0.4 s off
     const blinkOn = Math.floor(now / 400) % 2 === 0;
     const Lon = S.lamp_left ?? ((S.turn_left || S.hazard) && blinkOn), Ron = S.lamp_right ?? ((S.turn_right || S.hazard) && blinkOn);

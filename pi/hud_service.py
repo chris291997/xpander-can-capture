@@ -205,8 +205,22 @@ def start_capture_server(rec, port, log_dir):
         return None
 
 
-def main(argv=None):
+def build_parser():
     import argparse
+
+    ap = argparse.ArgumentParser(description="HUD service: live car + sensor data for any screen")
+    ap.add_argument("--car-port", default="/dev/ttyAMA5", help="ESP32-B serial port")
+    ap.add_argument("--gps", default="/dev/serial0")
+    ap.add_argument("--i2c-bus", type=int, default=6)
+    ap.add_argument("--api-port", type=int, default=8081)
+    ap.add_argument("--capture-port", type=int, default=8080)
+    ap.add_argument("--log-dir", default=os.path.expanduser("~/xpander-can-logs"),
+                    help="recordings folder; the capture page's Push button commits it, so it must be the logs git repo")
+    ap.add_argument("--cal", default="compass_cal.json")
+    return ap
+
+
+def main(argv=None):
     import signal
     import threading
 
@@ -215,15 +229,7 @@ def main(argv=None):
     import sensors_web
     from hud_hub import Hub
 
-    ap = argparse.ArgumentParser(description="HUD service: live car + sensor data for any screen")
-    ap.add_argument("--car-port", default="/dev/ttyAMA5", help="ESP32-B serial port")
-    ap.add_argument("--gps", default="/dev/serial0")
-    ap.add_argument("--i2c-bus", type=int, default=6)
-    ap.add_argument("--api-port", type=int, default=8081)
-    ap.add_argument("--capture-port", type=int, default=8080)
-    ap.add_argument("--log-dir", default="captures")
-    ap.add_argument("--cal", default="compass_cal.json")
-    a = ap.parse_args(argv)
+    a = build_parser().parse_args(argv)
 
     hub = Hub()
     feed = hud_sources.CarFeed(hub)

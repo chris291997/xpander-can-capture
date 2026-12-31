@@ -92,15 +92,16 @@ SIGNALS = [
     Signal("fuel_lph", 0x608, be16(5, 0.01), "L/h", step=1, sure="likely", label="Fuel flow (0 when coasting)"),
     Signal("at_c", 0x418, u8(2, 1, -40), "°C", step=1, sure="likely", label="Transmission (AT) fluid temperature"),
     # 154 byte 1 = fuel level, damped (byte 0 is the same level unfiltered: it sloshes while driving).
-    # Refuel 2026-12-29: 102 -> 133, gauge photos ~41 % -> ~76 % (rough: % ~= (raw - 66) * 1.13; full ~ 154).
-    Signal("fuel_level_raw", 0x154, u8(1), "", step=1, sure="likely", label="Fuel level (raw; 102 ≈ 41 %, 133 ≈ 76 %)"),
+    # Refuels 2026-12-29 (102 -> 133) and 2026-12-31 (84 at 1/4 -> 164 full): % = (raw - 57.3) * 0.9375.
+    Signal("fuel_level_raw", 0x154, u8(1), "", step=1, sure="likely", label="Fuel level (raw; 84 = 1/4, 164 = full)"),
     Signal("range_km", 0x151, be16(1), "km", step=10, label="Range (distance to empty)"),
     Signal("odometer_km", 0x154, be24(5, 0.1), "km", step=1, label="Odometer (0.1 km steps; the dash shows whole km)"),
     Signal("kml_dash", 0x152, u8(1, 0.1), "km/L", step=0.1, label="Average km/L, as the dash shows it (updates every 30 s)"),
     # cabin
     Signal("belt_driver_off", 0x347, bit(0, 0), label="Driver seatbelt unbuckled"),
     Signal("belt_passenger_off", 0x347, bit(0, 4), label="Passenger seatbelt unbuckled"),
-    Signal("ac", 0x349, bit(0, 1), sure="likely", label="A/C on (or the compressor running)"),
+    # A/C compressor: byte 0 = 0x02 parked, 0x01 while driving, 0x00 when it cycles off (also 415 byte 0 = 0xA0)
+    Signal("ac_compressor", 0x349, lambda d: bool(d[0] & 0x03), sure="likely", label="A/C compressor running", hidden=True),
 ]
 
 # computed from the decoded signals (not on the bus)
@@ -113,13 +114,16 @@ COMPUTED = {
     "trip_km": Signal("trip_km", -1, None, "km", step=0.5, label="Distance since start"),
     "trip_l": Signal("trip_l", -1, None, "L", step=0.1, sure="likely", label="Fuel used since start"),
     "kml_trip": Signal("kml_trip", -1, None, "km/L", step=0.5, sure="likely", label="Average km/L since start"),
-    # rough until a full-tank reading: refuel 2026-12-29 gave 102 ≈ 41 %, 133 ≈ 76 %
-    "fuel_pct": Signal("fuel_pct", -1, None, "%", step=5, sure="rough", label="Fuel level (rough %)"),
+    # from a 1/4 tank and a full tank (refuel 2026-12-31); the empty end is extrapolated
+    "fuel_pct": Signal("fuel_pct", -1, None, "%", step=5, sure="likely", label="Fuel level %"),
     # rolling with the foot off the gas and the engine on fuel cut (the HUD's ECO coasting indicator)
     "coasting": Signal("coasting", -1, None, sure="likely", label="Coasting (fuel cut)"),
+    # the A/C is on while the compressor runs, held through its normal off-cycles (~7 s while driving)
+    "ac": Signal("ac", -1, None, sure="likely", label="A/C on"),
 }
 
-FUEL_EMPTY_RAW, FUEL_PCT_PER_RAW = 66, 1.13
+# refuel 2026-12-31: 1/4 tank = 84, full = 164 (the 12-29 photos, 102 ~ 41 %, also fit)
+FUEL_EMPTY_RAW, FUEL_PCT_PER_RAW = 84 - 25 / 0.9375, 0.9375   # empty ~ 57
 DASH_SPEED_FACTOR = 1.06  # dash 90 at a true 84.5 km/h, dash 50 at 47.6 (2026-12-28)
 
 
@@ -136,6 +140,7 @@ class Decoder:
     """Latest value of every signal. feed() returns only what changed."""
 
     MAX_GAP = 2.0    # s: longer gaps in a signal (lost data) don't count towards distance / fuel
+    AC_HOLD = 15.0   # s: the compressor cycles off for up to ~7 s with the A/C still on
     CONFIRM = 2      # on/off and text signals change only after this many frames in a row agree
                      # (the captures had one-frame glitches in the gear and turn-stalk bytes)
 
@@ -146,6 +151,7 @@ class Decoder:
         self.trip_km = 0.0
         self.trip_l = 0.0
         self._pending = {}          # name -> (candidate value, frames seen in a row)
+        self._ac_seen = None        # time the A/C compressor last ran
 
     def feed(self, t: float, can_id: int, data: bytes) -> dict:
         changed = {}
@@ -175,6 +181,12 @@ class Decoder:
             self._integrate(t, "fuel_lph", lambda v: v / 3600, "trip_l")
         if can_id in (0x215, 0x608, 0x210, 0x154):
             changed.update(self._computed())
+        if can_id == 0x349:
+            if self.values.get("ac_compressor"):
+                self._ac_seen = t
+            ac = self._ac_seen is not None and t - self._ac_seen <= self.AC_HOLD
+            if self.values.get("ac") != ac:
+                self.values["ac"] = changed["ac"] = ac
         if can_id == 0x425:
             rear = bool(self.values.get("door_any")) and not self.values.get("door_driver") and not self.values.get("door_passenger")
             if self.values.get("door_rear") != rear:

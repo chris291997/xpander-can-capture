@@ -54,7 +54,7 @@ class DecodeTest(unittest.TestCase):
     def test_fuel_pct_and_coasting(self):
         d = signals.Decoder()
         d.feed(0, 0x154, frame(102, 102))
-        self.assertEqual(d.values["fuel_pct"], 41)
+        self.assertEqual(d.values["fuel_pct"], 42)
         d.feed(0, 0x215, frame(0x19, 0x00))             # 50 km/h
         d.feed(0, 0x210, frame(0, 0, 0))                # foot off
         d.feed(0, 0x608, frame(0, 0, 0, 0, 0, 0, 5))    # fuel cut
@@ -204,3 +204,48 @@ class NewSignalsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FuelScaleTest(unittest.TestCase):
+    # refuel 2026-12-31: dash at 1/4 read 84, a full tank (pump clicked off) read 164
+    def test_full_tank_is_100(self):
+        self.assertEqual(signals.fuel_pct(164), 100)
+
+    def test_quarter_tank_is_25(self):
+        self.assertEqual(signals.fuel_pct(84), 25)
+
+    def test_clamped_to_0_100(self):
+        self.assertEqual(signals.fuel_pct(40), 0)
+        self.assertEqual(signals.fuel_pct(200), 100)
+
+
+class AcTest(unittest.TestCase):
+    """349 byte 0 is the A/C compressor: 0x02 parked, 0x01 while driving, and it cycles off for ~7 s
+    at a time with the A/C still on (capture 2026-12-29 'avg'). The A/C light must stay on through that."""
+
+    def feed(self, d, t, b0):
+        d.feed(t, 0x349, frame(b0, 0, 0, 0, 0, 0, 0, 0))
+
+    def test_driving_bit_counts_as_on(self):
+        d = signals.Decoder()
+        for i in range(5):
+            self.feed(d, i * 0.2, 0x01)
+        self.assertIs(d.values.get("ac"), True)
+
+    def test_stays_on_through_compressor_cycling(self):
+        d = signals.Decoder()
+        t = 0.0
+        for _ in range(5):
+            self.feed(d, t, 0x01); t += 0.2
+        while t < 8.0:                       # compressor off for ~7 s
+            self.feed(d, t, 0x00); t += 0.2
+        self.assertIs(d.values.get("ac"), True)
+
+    def test_off_after_a_long_quiet_spell(self):
+        d = signals.Decoder()
+        t = 0.0
+        for _ in range(5):
+            self.feed(d, t, 0x02); t += 0.2
+        while t < 25.0:
+            self.feed(d, t, 0x00); t += 0.2
+        self.assertIs(d.values.get("ac"), False)

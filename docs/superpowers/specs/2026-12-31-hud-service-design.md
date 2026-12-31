@@ -165,7 +165,7 @@ that (e.g. greyed out).
   full bus as the old USB setup did. That's enough for what is left to capture (the fuel scale is on
   0x154). A full-bus capture would need ESP32-A's own USB port, as before (my call; out of scope here).
 - Uses the service's own `Recorder`; "Start / Stop recording", marks, the log list, rename, delete and
-  push work as today. Logs go to the same folder as now (`pi/captures`).
+  push work as today. Logs go to the logs git repo (`~/xpander-can-logs`), the folder Push commits; the first build wrongly used `pi/captures`, which is not a repo.
 - The decoder keeps decoding while recording.
 - On shutdown (SIGTERM from systemd), an open recording is closed so the `.gz` file is complete.
 - Later, removing the capture feature = delete the 8080 part. Nothing else depends on it.

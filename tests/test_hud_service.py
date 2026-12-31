@@ -205,5 +205,13 @@ class ShutdownTest(unittest.TestCase):
         self.assertFalse(t.is_alive())
 
 
+
+class LogDirTest(unittest.TestCase):
+    def test_recordings_go_to_the_logs_repo_by_default(self):
+        # the capture page's Push button commits this folder, so it must be the git repo
+        a = hud_service.build_parser().parse_args([])
+        self.assertEqual(a.log_dir, os.path.expanduser("~/xpander-can-logs"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -9,13 +9,14 @@
 <style>
 :root{
   --bg:#07090c; --card:#10141a; --line:#1c232c; --dim:#6b7785; --txt:#e8edf2;
-  --ok:#3ddc84; --warn:#ffb020; --bad:#ff4d4f; --blue:#4da3ff; --eco:#38e0b0;
+  --ok:#3ddc84; --warn:#ffb020; --bad:#ff4d4f; --blue:#4da3ff; --eco:#38e0b0; --cy:#3fd8ff;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:var(--bg);color:var(--txt);
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none}
 body{display:flex;justify-content:center}
-.app{width:100%;max-width:460px;min-height:100%;padding:10px 12px 14px;display:flex;flex-direction:column;gap:10px}
+.app{width:100%;max-width:520px;height:100vh;height:100dvh;overflow:hidden;
+  padding:max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px}
 .num{font-variant-numeric:tabular-nums}
 
 .top{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--dim)}
@@ -23,28 +24,33 @@ body{display:flex;justify-content:center}
 .pill.ok{color:var(--ok);border-color:#1e5a3a}
 .pill.bad{color:var(--bad);border-color:#5a1416}
 
-.tt{display:flex;justify-content:space-between;align-items:center;height:34px}
-.tt svg{width:30px;height:30px;opacity:.07;transition:opacity .08s}
+.tt{display:flex;justify-content:space-between;align-items:center;height:28px;flex:none}
+.tt svg{width:26px;height:26px;opacity:.07;transition:opacity .08s}
 .tt svg.on{opacity:1}
 .tt svg.blink{animation:blink .7s steps(1) infinite}
 @keyframes blink{50%{opacity:.15}}
 
-.speed{position:relative;text-align:center;padding:4px 0 0}
-.speed .v{font-size:112px;font-weight:700;line-height:1;letter-spacing:-4px}
-.speed .u{font-size:14px;color:var(--dim);margin-top:-4px}
-.gear{position:absolute;right:4px;top:10px;width:56px;height:56px;border-radius:14px;
-  border:2px solid var(--line);display:grid;place-items:center;font-size:34px;font-weight:700}
+.speedwrap{flex:1;min-height:0;display:flex;flex-direction:column}
+/* the halo: speed inside a thin rpm ring, ECO on the left, gear on the right */
+.dial{position:relative;flex:1;min-height:110px}
+.dial svg.ring{position:absolute;left:50%;top:0;height:100%;transform:translateX(-50%);overflow:visible}
+.ring .track{fill:none;stroke:#12202a;stroke-width:6;stroke-linecap:round}
+.ring .fill{fill:none;stroke:var(--cy);stroke-width:6;stroke-linecap:round;filter:drop-shadow(0 0 4px var(--cy));transition:stroke-dasharray .1s linear}
+.ring.hi .fill{stroke:var(--bad);filter:drop-shadow(0 0 4px var(--bad))}
+.dial .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:2%}
+.dial .v{font-size:clamp(56px,11vh,100px);font-weight:700;line-height:1;letter-spacing:-3px;text-shadow:0 0 14px rgba(63,216,255,.35)}
+.dial .u{font-size:13px;color:var(--dim)}
+.dial .rn{font-size:15px;color:var(--cy);margin-top:2px}
+.gear{position:absolute;right:4px;top:8px;width:56px;height:56px;border-radius:12px;
+  border:1.5px solid var(--cy);color:var(--cy);display:grid;place-items:center;font-size:34px;font-weight:700}
 .gear.r{border-color:var(--bad);color:var(--bad)}
-.eco{position:absolute;left:4px;top:14px;padding:4px 9px;border-radius:8px;font-size:13px;font-weight:700;
+.eco{position:absolute;left:4px;top:12px;padding:4px 9px;border-radius:8px;font-size:12px;font-weight:700;
   letter-spacing:1px;color:var(--eco);border:1.5px solid var(--eco);opacity:.08;transition:opacity .15s}
 .eco.on{opacity:1}
-.rpm{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:10px 2px 2px}
-.rpm i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--blue),#7cc4ff);transition:width .1s linear}
-.rpm.hi i{background:linear-gradient(90deg,var(--warn),var(--bad))}
-.rpmrow{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);padding:0 2px}
+.rpmrow{display:flex;justify-content:center;font-size:11px;color:var(--dim);flex:none}
 .pedals{display:flex;gap:6px;align-items:center}
-.pedals b{display:inline-block;width:46px;height:5px;border-radius:3px;background:var(--line);overflow:hidden}
-.pedals b i{display:block;height:100%;background:var(--ok);width:0}
+.pedals b{display:inline-block;width:46px;height:4px;border-radius:3px;background:var(--line);overflow:hidden}
+.pedals b i{display:block;height:100%;background:var(--cy);width:0}
 .brk{color:var(--bad);opacity:.15}.brk.on{opacity:1}
 .stale{opacity:.35}
 
@@ -59,42 +65,42 @@ body{display:flex;justify-content:center}
 .card.warn{border-color:#5a3d0b}.card.warn .big{color:var(--warn)}
 .card.bad{border-color:#5a1416}.card.bad .big{color:var(--bad)}
 
-/* car card: 3D view with the door text on top */
-.carcard{padding:0;overflow:hidden;height:230px}
+/* stage: the 3D car on its terrain, half the screen */
+.stage{flex:none;height:50vh;height:50dvh;display:grid}
+.carcard{padding:0;overflow:hidden;min-height:0;background:#223040}
 .carcard canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.carcard .over{position:absolute;left:12px;top:10px;right:12px;pointer-events:none}
-.carmsg{font-size:15px;font-weight:600;text-shadow:0 1px 4px #000}
+.carcard .over{position:absolute;left:10px;top:8px;right:62px;pointer-events:none}
+.carmsg{font-size:13px;font-weight:600;text-shadow:0 1px 4px #000;line-height:1.2}
 .carmsg.ok{color:var(--ok)}.carmsg.bad{color:var(--bad)}
-.chips{position:absolute;left:10px;bottom:9px;display:flex;flex-wrap:wrap;gap:5px;pointer-events:none}
-.chip{font-size:11px;padding:3px 7px;border-radius:99px;border:1px solid var(--line);color:var(--dim);background:#0b0f14cc}
-.chip.on{color:var(--txt);border-color:#3a4654}
-.carcard svg.flat{position:absolute;left:50%;top:50%;width:80px;height:130px;transform:translate(-50%,-42%);display:none}
+.chips{position:absolute;left:8px;bottom:7px;display:flex;flex-wrap:wrap;gap:4px;pointer-events:none}
+.chip{font-size:10px;padding:2px 6px;border-radius:99px;border:1px solid var(--line);color:var(--dim);background:#0b0f14cc;display:none}
+.chip.on{color:var(--txt);border-color:#3a4654;display:inline-block}
+.carcard svg.flat{position:absolute;left:50%;top:50%;width:70px;height:114px;transform:translate(-50%,-42%);display:none}
 .carcard.no3d svg.flat{display:block}
 .door{fill:var(--line);transition:fill .1s}
 .door.open{fill:var(--bad)}
-
-.cmp{display:flex;align-items:center;gap:10px}
-.cmp svg{width:54px;height:54px;flex:none}
+.cmp{position:absolute;right:6px;top:6px;text-align:center;pointer-events:none;font-size:10px;color:var(--dim)}
+.cmp svg{width:46px;height:46px;display:block}
+.cmp b{display:block;color:var(--txt);font-size:12px;margin-top:1px}
 .needle{transition:transform .3s}
+.gpsnote{position:absolute;right:8px;bottom:7px;font-size:10px;color:var(--dim);text-shadow:0 1px 3px #000;pointer-events:none}
 
-.health{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11px;color:var(--dim);padding:2px 2px 0}
+
+/* one small row: fuel, coolant, economy, cabin */
+.mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;flex:none}
+.mini .card{padding:6px 8px;border-radius:10px;background:#0a1118}
+.mini h3{font-size:10px;margin-bottom:1px;letter-spacing:.12em}
+.mini .val{font-size:28px;font-weight:700;white-space:nowrap;line-height:1.1}
+.mini .val small{font-size:12px;color:var(--dim);font-weight:500;margin-left:1px}
+.mini .sub{font-size:10px;margin-top:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini .bar{height:4px;margin-top:4px}
+.health{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:10px;flex:none;color:var(--dim);padding:2px 2px 0}
 .health span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:5px;vertical-align:1px}
 .health span.bad::before{background:var(--bad)}.health span.warn::before{background:var(--warn)}
-.demo{font-size:11px;color:#55606c;text-align:center;display:none}
+.demo{font-size:10px;color:#55606c;text-align:center;display:none;flex:none}
 .demo.on{display:block}
-.demo button{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:5px 9px;margin:0 2px;font-size:11px}
+.demo button{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:3px 7px;margin:2px 1px;font-size:10px}
 
-@media (orientation:landscape) and (max-height:520px){
-  .app{max-width:none;display:grid;grid-template-columns:1fr 1.25fr;grid-template-rows:auto auto 1fr auto auto;column-gap:14px}
-  .top,.tt,.speedwrap,.health,.demo{grid-column:1}
-  .speed .v{font-size:96px}
-  .side{grid-column:2;grid-row:1/6;overflow:auto}
-  .carcard{height:190px}
-  .side .grid{grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}
-  .card:not(.carcard){padding:7px 10px}
-  .big{font-size:24px}
-  .cmp svg{width:40px;height:40px}
-}
 </style>
 <script type="importmap">{ "imports": {
   "three": "/web/vendor/three/three.module.min.js",
@@ -122,20 +128,47 @@ body{display:flex;justify-content:center}
   </div>
 
   <div class="speedwrap" id="drive">
-    <div class="speed">
+    <div class="dial">
+      <svg class="ring" id="rpmbar" viewBox="0 0 210 200">
+        <path class="track" d="M35 165 A88 88 0 1 1 175 165" pathLength="100"/>
+        <path class="fill" id="rpmfill" d="M35 165 A88 88 0 1 1 175 165" pathLength="100" stroke-dasharray="0 100"/>
+      </svg>
       <div class="eco" id="eco">ECO</div>
-      <div class="v num" id="speed">–</div>
-      <div class="u">km/h</div>
       <div class="gear num" id="gear">–</div>
+      <div class="mid">
+        <div class="v num" id="speed">–</div>
+        <div class="u">km/h</div>
+        <div class="rn num"><span id="rpm">–</span> rpm</div>
+      </div>
     </div>
-    <div class="rpm" id="rpmbar"><i id="rpmfill"></i></div>
-    <div class="rpmrow">
-      <span class="num"><span id="rpm">–</span> rpm</span>
-      <span class="pedals">gas <b><i id="pedal"></i></b> <span class="brk" id="brake">● BRAKE</span></span>
+    <div class="rpmrow"><span class="pedals">gas <b><i id="pedal"></i></b> <span class="brk" id="brake">● BRAKE</span></span></div>
+  </div>
+
+  <div class="mini">
+    <div class="card" id="k_fuel">
+      <h3>Fuel</h3>
+      <div class="val num"><span id="fuel">–</span><small>%</small></div>
+      <div class="sub num"><span id="range">–</span> km</div>
+      <div class="bar"><i id="fuelbar"></i></div>
+    </div>
+    <div class="card" id="k_cool">
+      <h3>Coolant</h3>
+      <div class="val num"><span id="cool">–</span><small>°C</small></div>
+      <div class="sub num">gearbox <span id="atc">–</span>°</div>
+    </div>
+    <div class="card">
+      <h3>km/L</h3>
+      <div class="val num"><span id="kml">–</span></div>
+      <div class="sub num">trip <span id="kmltrip">–</span></div>
+    </div>
+    <div class="card">
+      <h3>Cabin</h3>
+      <div class="val num"><span id="cabt">–</span><small>°C</small></div>
+      <div class="sub num"><span id="cabh">–</span>% hum</div>
     </div>
   </div>
 
-  <div class="side">
+  <div class="stage">
     <div class="card carcard no3d" id="carcard">
       <canvas id="car3d"></canvas>
       <svg class="flat" viewBox="0 0 92 150">
@@ -150,48 +183,20 @@ body{display:flex;justify-content:center}
         <div class="carmsg" id="doormsg">–</div>
         <div class="sub" id="lockmsg"></div>
       </div>
+      <div class="cmp">
+        <svg viewBox="0 0 54 54">
+          <circle cx="27" cy="27" r="24" fill="#0b0f14aa" stroke="#2a333e" stroke-width="2"/>
+          <text x="27" y="12" text-anchor="middle" font-size="8" fill="#ff4d4f" font-weight="700">N</text>
+          <g class="needle" id="needle" style="transform-origin:27px 27px"><path d="M27 10 31 27h-8z" fill="#ff4d4f"/><path d="M27 44 31 27h-8z" fill="#55606c"/></g>
+        </svg>
+        <b class="num" id="hdg">–</b><span id="hdgtxt"></span>
+      </div>
       <div class="chips">
         <span class="chip" id="c_ac">A/C</span>
         <span class="chip" id="c_wf">Wipers</span>
         <span class="chip" id="c_wr">Rear wiper</span>
       </div>
-    </div>
-
-    <div class="grid">
-      <div class="card" id="k_fuel">
-        <h3>Fuel</h3>
-        <div class="big num"><span id="fuel">–</span><small>%</small></div>
-        <div class="sub num"><span id="range">–</span> km range</div>
-        <div class="bar"><i id="fuelbar"></i></div>
-      </div>
-      <div class="card">
-        <h3>Economy</h3>
-        <div class="big num"><span id="kml">–</span><small>km/L</small></div>
-        <div class="sub num">trip <span id="kmltrip">–</span> · <span id="tripkm">–</span> km</div>
-      </div>
-      <div class="card" id="k_cool">
-        <h3>Coolant</h3>
-        <div class="big num"><span id="cool">–</span><small>°C</small></div>
-        <div class="sub num">gearbox <span id="atc">–</span> °C</div>
-      </div>
-      <div class="card">
-        <h3>Cabin</h3>
-        <div class="big num"><span id="cabt">–</span><small>°C</small></div>
-        <div class="sub num"><span id="cabh">–</span> % humidity</div>
-      </div>
-      <div class="card cmp">
-        <svg viewBox="0 0 54 54">
-          <circle cx="27" cy="27" r="24" fill="none" stroke="#2a333e" stroke-width="2"/>
-          <text x="27" y="12" text-anchor="middle" font-size="8" fill="#ff4d4f" font-weight="700">N</text>
-          <g class="needle" id="needle" style="transform-origin:27px 27px"><path d="M27 10 31 27h-8z" fill="#ff4d4f"/><path d="M27 44 31 27h-8z" fill="#55606c"/></g>
-        </svg>
-        <div><h3>Heading</h3><div class="big num" style="font-size:24px"><span id="hdg">–</span>°</div><div class="sub" id="hdgtxt">–</div></div>
-      </div>
-      <div class="card">
-        <h3>GPS</h3>
-        <div class="big num" style="font-size:24px"><span id="sats">–</span><small>sats</small></div>
-        <div class="sub num" id="gpstxt">–</div>
-      </div>
+      <div class="gpsnote num" id="gpstxt">–</div>
     </div>
   </div>
 
@@ -218,7 +223,7 @@ function render(){
   $('speed').textContent = fmt(S.speed_dash_kmh != null ? 'speed_dash_kmh' : 'speed_kmh');  // same number as the car's dash
   const g = $('gear'); g.textContent = S.gear ?? '–'; g.classList.toggle('r', S.gear === 'R');
   $('rpm').textContent = has('rpm') ? Math.round(S.rpm / 50) * 50 : '–';
-  $('rpmfill').style.width = Math.min(100, (S.rpm || 0) / 60) + '%';
+  $('rpmfill').setAttribute('stroke-dasharray', Math.min(100, (S.rpm || 0) / 60) + ' 100');   // ring full at 6000 rpm
   $('rpmbar').classList.toggle('hi', S.rpm > 4500);
   $('pedal').style.width = (S.pedal_pct || 0) + '%';
   on('brake', S.brake); on('eco', S.coasting);
@@ -244,19 +249,18 @@ function render(){
   $('fuel').textContent = fmt('fuel_pct'); $('range').textContent = fmt('range_km');
   const low = has('fuel_pct') && S.fuel_pct < 15;
   $('fuelbar').style.width = (S.fuel_pct || 0) + '%';
-  $('fuelbar').style.background = low ? 'var(--bad)' : 'var(--ok)';
+  $('fuelbar').style.background = low ? 'var(--bad)' : 'var(--cy)';
   $('k_fuel').className = 'card' + (low ? ' bad' : '');
   $('kml').textContent = (S.speed_kmh || 0) < 3 ? '–' : fmt('kml_instant', 1);
-  $('kmltrip').textContent = fmt('kml_trip', 1); $('tripkm').textContent = fmt('trip_km', 1);
+  $('kmltrip').textContent = fmt('kml_trip', 1) + ' · ' + fmt('trip_km', 1) + ' km';
   $('cool').textContent = fmt('coolant_c'); $('atc').textContent = fmt('at_c');
   $('k_cool').className = 'card' + (S.coolant_c >= 105 ? ' bad' : S.coolant_c >= 100 ? ' warn' : '');
-  $('cabt').textContent = fmt('cabin.temp_c', 1); $('cabh').textContent = fmt('cabin.humidity');
+  $('cabt').textContent = fmt('cabin.temp_c', 0); $('cabh').textContent = fmt('cabin.humidity');
   const h = S['compass.heading'];
-  $('hdg').textContent = has('compass.heading') ? h : '–';
-  $('hdgtxt').textContent = has('compass.heading') ? DIRS[Math.round(h / 45) % 8] + (S['compass.calibrated'] ? '' : ' · calibrating') : 'no compass';
+  $('hdg').textContent = has('compass.heading') ? h + '° ' + DIRS[Math.round(h / 45) % 8] : '–';
+  $('hdgtxt').textContent = has('compass.heading') && !S['compass.calibrated'] ? 'calibrating' : '';
   $('needle').style.transform = `rotate(${h || 0}deg)`;
-  $('sats').textContent = fmt('gps.sats_used');
-  $('gpstxt').textContent = S['gps.valid'] ? 'fix · ' + fmt('gps.speed_kmh') + ' km/h' : S['health.gps'] || '–';
+  $('gpstxt').textContent = S['gps.valid'] ? fmt('gps.sats_used') + ' sats' : 'GPS: ' + (S['health.gps'] || 'waiting');
 
   const key = S['health.key'];
   $('key').textContent = 'KEY ' + (key ? key.toUpperCase() : '?');
@@ -284,6 +288,7 @@ function connect(){
   es.addEventListener('change', e => { setLink('live', true); apply(JSON.parse(e.data).values); });
   es.onerror = () => setLink('reconnecting…', false);   // EventSource retries by itself
 }
+
 
 setInterval(() => { $('clock').textContent = new Date().toTimeString().slice(0, 5); }, 1000);
 $('clock').textContent = new Date().toTimeString().slice(0, 5);
@@ -318,6 +323,10 @@ function startDemo(){
     v.kml_instant = v.coasting || S.coasting ? 99.9 : 22 - (v.pedal_pct ?? S.pedal_pct ?? 0) * 0.45;
     v.trip_km = S.trip_km + (v.speed_kmh ?? S.speed_kmh) / 36000;
     v['compass.heading'] = Math.round((84 + (c > 40 && c < 46 ? (c - 40) * 15 : c >= 46 ? 90 : 0)) % 360);
+    const sp = v.speed_kmh ?? S.speed_kmh ?? 0, hr = v['compass.heading'] * Math.PI / 180;
+    v['gps.lat'] = (S['gps.lat'] ?? 14.6507) + Math.cos(hr) * sp / 3.6 * 0.1 / 111320;
+    v['gps.lon'] = (S['gps.lon'] ?? 121.0491) + Math.sin(hr) * sp / 3.6 * 0.1 / (111320 * Math.cos(14.65 * Math.PI / 180));
+    v['gps.speed_kmh'] = sp; v['gps.course'] = v['compass.heading'];
     v.door_driver = t < (until.door || 0); v.door_passenger = t < (until.pdoor || 0); v.door_rear = t < (until.rdoor || 0);
     v.door_any = v.door_driver || v.door_passenger || v.door_rear;
     if (t < (until.rev || 0)) Object.assign(v, {gear:'R',speed_kmh:Math.min(6,v.speed_kmh ?? 0),brake:false});

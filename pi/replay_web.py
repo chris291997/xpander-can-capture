@@ -32,7 +32,7 @@ ENCODE = {
     "fog": (0x424, "bit", 6, 3), "wipers_front": (0x424, "bit", 3, 6), "wiper_rear": (0x424, "bit", 3, 7),
     "asc_off": (0x200, "bit", 0, 4),
     "belt_driver_off": (0x347, "bit", 0, 0), "belt_passenger_off": (0x347, "bit", 0, 4),
-    "ac": (0x349, "bit", 0, 1),
+    "ac_compressor": (0x349, "bit", 0, 1),
     "speed_kmh": (0x215, "be16", 0, 1 / 128, 0), "rpm": (0x308, "be16", 1, 1, 0),
     "pedal_pct": (0x210, "u8", 2, 1 / 2.5, 0), "coolant_c": (0x608, "u8", 0, 1, -40),
     "fuel_lph": (0x608, "be16", 5, 0.01, 0), "at_c": (0x418, "u8", 2, 1, -40),

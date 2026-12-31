@@ -206,6 +206,24 @@ class ShutdownTest(unittest.TestCase):
 
 
 
+
+class HangUpTest(ServerCase):
+    def test_phone_leaving_mid_download_logs_nothing(self):
+        # a page reload while the 2.4 MB model is downloading must not print a traceback to the journal
+        import io, socket, struct
+        seen = []
+        self.server.handle_error = lambda req, addr: seen.append(sys.exc_info()[0].__name__)
+        for _ in range(3):
+            s = socket.create_connection(("127.0.0.1", self.port))
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+            s.sendall(b"GET /web/xpander.glb HTTP/1.1\r\nHost: x\r\n\r\n")
+            s.recv(1024)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))  # hang up hard (RST)
+            s.close()
+        time.sleep(0.5)
+        self.assertEqual(seen, [])
+
+
 class LogDirTest(unittest.TestCase):
     def test_recordings_go_to_the_logs_repo_by_default(self):
         # the capture page's Push button commits this folder, so it must be the git repo

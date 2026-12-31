@@ -379,9 +379,10 @@ const t=setInterval(poll,1000);poll();
 
 
 THERMAL = "/sys/class/thermal/thermal_zone0/temp"
+THROTTLED = "/sys/devices/platform/soc/soc:firmware/get_throttled"  # same as vcgencmd, no program start
 
 
-def pi_health(thermal=THERMAL):
+def pi_health(thermal=THERMAL, throttled_file=THROTTLED):
     """CPU temperature in C (None off a Pi) and whether it has throttled since boot."""
     temp = None
     try:
@@ -391,8 +392,12 @@ def pi_health(thermal=THERMAL):
         pass
     throttled = None
     try:
-        out = subprocess.run(["vcgencmd", "get_throttled"], capture_output=True, text=True, timeout=2).stdout
-        bits = int(out.strip().split("=")[1], 16)
+        try:
+            with open(throttled_file) as f:
+                bits = int(f.read().strip(), 16)
+        except (OSError, ValueError):  # older kernels: ask the firmware through vcgencmd
+            out = subprocess.run(["vcgencmd", "get_throttled"], capture_output=True, text=True, timeout=2).stdout
+            bits = int(out.strip().split("=")[1], 16)
         # 0x8 soft temp limit now, 0x2 throttled now, 0x80000 / 0x20000 / 0x40000 since boot
         # 0x1 low voltage now, 0x10000 low voltage at some point since boot (sticky until reboot)
         throttled = {"now": bool(bits & 0xE), "since_boot": bool(bits & 0xE0000),

@@ -2,6 +2,7 @@
 import json
 import os
 import sys
+import tempfile
 import threading
 import unittest
 import urllib.error
@@ -44,6 +45,15 @@ class LabelUi(unittest.TestCase):
             open(p, "w").write("67250\n")
             self.assertEqual(label_ui.pi_health(p)["temp"], 67.2)
             self.assertIsNone(label_ui.pi_health(os.path.join(d, "missing"))["temp"])
+
+    def test_pi_health_reads_throttled_from_the_kernel_file(self):
+        # no vcgencmd program per check: the firmware's own sysfs file, hex like "50005"
+        with tempfile.TemporaryDirectory() as d:
+            t = os.path.join(d, "temp"); open(t, "w").write("50000\n")
+            th = os.path.join(d, "get_throttled"); open(th, "w").write("50005\n")
+            h = label_ui.pi_health(t, throttled_file=th)
+            self.assertEqual(h["throttled"], {"now": True, "since_boot": True,
+                                              "low_volt_now": True, "low_volt_earlier": True})
 
     def test_buttons_mark_and_stop(self):
         rec = FakeRec()

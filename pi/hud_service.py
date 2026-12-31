@@ -92,6 +92,12 @@ def make_api_server(hub, on_compass_reset, port):
         def log_message(self, *a):
             pass
 
+        def handle(self):
+            try:
+                super().handle()
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # the phone reloaded or left mid-download: nothing to log
+
         def _send(self, status, body, ctype="application/json"):
             self.send_response(status)
             self.send_header("Content-Type", ctype)

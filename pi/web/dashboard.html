@@ -24,7 +24,10 @@ body{display:flex;justify-content:center}
 .pill.ok{color:var(--ok);border-color:#1e5a3a}
 .pill.bad{color:var(--bad);border-color:#5a1416}
 
-.tt{display:flex;justify-content:space-between;align-items:center;height:28px;flex:none}
+.tt{position:absolute;display:flex;justify-content:center;align-items:center;gap:14px;z-index:2}
+.tt.lamps{top:4px;left:70px;right:70px;height:34px;gap:16px}   /* between ECO and the gear */
+.tt.warn{left:50%;bottom:calc((100% - 30px) * .17);transform:translateX(-50%);gap:10px}
+.tt.warn svg{width:22px;height:22px}   /* inside the ring, above its open end */
 .tt svg{width:26px;height:26px;opacity:.07;transition:opacity .08s}
 .tt svg.on{opacity:1}
 .tt svg.blink{animation:blink .7s steps(1) infinite}
@@ -33,12 +36,12 @@ body{display:flex;justify-content:center}
 .speedwrap{flex:1;min-height:0;display:flex;flex-direction:column}
 /* the halo: speed inside a thin rpm ring, ECO on the left, gear on the right */
 .dial{position:relative;flex:1;min-height:110px}
-.dial svg.ring{position:absolute;left:50%;top:0;height:100%;transform:translateX(-50%);overflow:visible}
+.dial svg.ring{position:absolute;left:50%;top:30px;height:calc(100% - 30px);transform:translateX(-50%);overflow:visible}
 .ring .track{fill:none;stroke:#12202a;stroke-width:6;stroke-linecap:round}
 .ring .fill{fill:none;stroke:var(--cy);stroke-width:6;stroke-linecap:round;filter:drop-shadow(0 0 4px var(--cy));transition:stroke-dasharray .1s linear}
 .ring.hi .fill{stroke:var(--bad);filter:drop-shadow(0 0 4px var(--bad))}
-.dial .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:2%}
-.dial .v{font-size:clamp(56px,11vh,100px);font-weight:700;line-height:1;letter-spacing:-3px;text-shadow:0 0 14px rgba(63,216,255,.35)}
+.dial .mid{position:absolute;left:0;right:0;top:calc(30px + (100% - 30px) * .5585);transform:translateY(-50%);display:flex;flex-direction:column;align-items:center}   /* km/h + rpm at the ring's centre */
+.dial .v{position:absolute;bottom:100%;left:0;right:0;text-align:center;font-size:clamp(56px,min(11vh,21vw),100px);font-weight:700;line-height:1;letter-spacing:-3px;text-shadow:0 0 14px rgba(63,216,255,.35)}
 .dial .u{font-size:13px;color:var(--dim)}
 .dial .rn{font-size:15px;color:var(--cy);margin-top:2px}
 .gear{position:absolute;right:4px;top:8px;width:56px;height:56px;border-radius:12px;
@@ -115,17 +118,6 @@ body{display:flex;justify-content:center}
     <span class="pill" id="key">KEY ?</span>
   </div>
 
-  <div class="tt">
-    <svg viewBox="0 0 24 24" id="t_left"><path fill="#3ddc84" d="M10 4 2 12l8 8v-5h12V9H10z"/></svg>
-    <svg viewBox="0 0 24 24" id="t_high"><path fill="#4da3ff" d="M13 5c4.4 0 8 3.1 8 7s-3.6 7-8 7h-1V5zM2 7h8v2H2zm0 4h8v2H2zm0 4h8v2H2z"/></svg>
-    <svg viewBox="0 0 24 24" id="t_lights"><path fill="#3ddc84" d="M13 6c3.9 0 7 2.7 7 6s-3.1 6-7 6h-1V6zM3 8l7 1v2L3 10zm0 4 7 1v2l-7-1z"/></svg>
-    <svg viewBox="0 0 24 24" id="t_fog"><path fill="#3ddc84" d="M14 5c3.9 0 7 3.1 7 7s-3.1 7-7 7h-1V5zM3 8h8v2H3zm0 3h8v2H3zm0 3h8v2H3z"/><path stroke="#3ddc84" stroke-width="1.4" d="M6 4v16"/></svg>
-    <svg viewBox="0 0 24 24" id="t_belt"><circle cx="12" cy="5" r="2.6" fill="#ff4d4f"/><path fill="#ff4d4f" d="M8 9h8l1 7h-2l-1 5h-4l-1-5H7z"/><path stroke="#07090c" stroke-width="1.6" d="M8 9l8 9"/></svg>
-    <svg viewBox="0 0 24 24" id="t_park"><circle cx="12" cy="12" r="9" fill="none" stroke="#ff4d4f" stroke-width="2"/><text x="12" y="16.5" text-anchor="middle" font-size="12" font-weight="700" fill="#ff4d4f">P</text></svg>
-    <svg viewBox="0 0 24 24" id="t_asc"><path fill="#ffb020" d="M4 15h16l-2-6H6zM6 18a2 2 0 1 0 0-.1zM18 18a2 2 0 1 0 0-.1z"/><text x="12" y="23.5" text-anchor="middle" font-size="6" font-weight="700" fill="#ffb020">OFF</text></svg>
-    <svg viewBox="0 0 24 24" id="t_hazard"><path fill="none" stroke="#ff4d4f" stroke-width="2.2" d="M12 3 22 20H2z"/><path fill="none" stroke="#ff4d4f" stroke-width="1.6" d="M12 9.5 16 16.5H8z"/></svg>
-    <svg viewBox="0 0 24 24" id="t_right"><path fill="#3ddc84" d="M14 4l8 8-8 8v-5H2V9h12z"/></svg>
-  </div>
 
   <div class="speedwrap" id="drive">
     <div class="dial">
@@ -133,6 +125,8 @@ body{display:flex;justify-content:center}
         <path class="track" d="M35 165 A88 88 0 1 1 175 165" pathLength="100"/>
         <path class="fill" id="rpmfill" d="M35 165 A88 88 0 1 1 175 165" pathLength="100" stroke-dasharray="0 100"/>
       </svg>
+      <div class="tt lamps"><svg viewBox="0 0 24 24" id="t_left"><path fill="#ffc400" d="M10 4 2 12l8 8v-5h12V9H10z"/></svg><svg viewBox="0 0 24 24" id="t_high"><path fill="#4da3ff" d="M13 5c4.4 0 8 3.1 8 7s-3.6 7-8 7h-1V5zM2 7h8v2H2zm0 4h8v2H2zm0 4h8v2H2z"/></svg><svg viewBox="0 0 24 24" id="t_lights"><path fill="#3ddc84" d="M13 6c3.9 0 7 2.7 7 6s-3.1 6-7 6h-1V6zM3 8l7 1v2L3 10zm0 4 7 1v2l-7-1z"/></svg><svg viewBox="0 0 24 24" id="t_fog"><path fill="#3ddc84" d="M14 5c3.9 0 7 3.1 7 7s-3.1 7-7 7h-1V5zM3 8h8v2H3zm0 3h8v2H3zm0 3h8v2H3z"/><path stroke="#3ddc84" stroke-width="1.4" d="M6 4v16"/></svg><svg viewBox="0 0 24 24" id="t_right"><path fill="#ffc400" d="M14 4l8 8-8 8v-5H2V9h12z"/></svg></div>
+      <div class="tt warn"><svg viewBox="0 0 24 24" id="t_park"><circle cx="12" cy="12" r="9" fill="none" stroke="#ff4d4f" stroke-width="2"/><text x="12" y="16.5" text-anchor="middle" font-size="12" font-weight="700" fill="#ff4d4f">P</text></svg><svg viewBox="0 0 24 24" id="t_belt"><circle cx="12" cy="5" r="2.6" fill="#ff4d4f"/><path fill="#ff4d4f" d="M8 9h8l1 7h-2l-1 5h-4l-1-5H7z"/><path stroke="#07090c" stroke-width="1.6" d="M8 9l8 9"/></svg><svg viewBox="0 0 24 24" id="t_hazard"><path fill="none" stroke="#ff4d4f" stroke-width="2.2" d="M12 3 22 20H2z"/><path fill="none" stroke="#ff4d4f" stroke-width="1.6" d="M12 9.5 16 16.5H8z"/></svg><svg viewBox="0 0 24 24" id="t_asc"><path fill="#ffb020" d="M4 15h16l-2-6H6zM6 18a2 2 0 1 0 0-.1zM18 18a2 2 0 1 0 0-.1z"/><text x="12" y="23.5" text-anchor="middle" font-size="6" font-weight="700" fill="#ffb020">OFF</text></svg></div>
       <div class="eco" id="eco">ECO</div>
       <div class="gear num" id="gear">–</div>
       <div class="mid">

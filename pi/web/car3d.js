@@ -59,76 +59,38 @@ export async function start(canvas, card){
     new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sh), transparent: true, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.set(mid.x, floor + 0.005, mid.z); scene.add(shadow);
 
-  // terrain and road, as in the Android Auto app (its night theme, DriveSceneView.Theme.NIGHT): low-poly hills
-  // drawn as a wireframe (8 m cells with a diagonal) whose facets are filled with the sky colour, flattened
-  // into a bed along the road, and distance haze in the sky colour from ~25 m past the car. The app shapes
-  // the hills from real elevation; here they are made up. The car keeps to the right lane like the app.
-  const SKY = new THREE.Color(0x223040), WIRE = new THREE.Color(0x366b8f);
-  const FOG_NEAR = 36, FOG_FAR = 330;
-  scene.background = SKY;
-  scene.fog = new THREE.Fog(SKY, FOG_NEAR, FOG_FAR);
-  const STEP = 8, CELLS = 76, HALF = STEP * CELLS / 2, SIDE = CELLS + 1;
-  const ROAD_X = 1.8;                     // the road's centre line, to the car's left (our lane is the right one)
-  const pos = new Float32Array(SIDE * SIDE * 3);
-  for (let j = 0, o = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) { pos[o++] = -HALF + i * STEP; pos[o++] = 0; pos[o++] = -HALF + j * STEP; }
-  const tris = [], lines = [];
-  for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) {
-    const v00 = j * SIDE + i, v10 = v00 + 1, v01 = v00 + SIDE, v11 = v01 + 1;
-    if (i < CELLS) lines.push(v00, v10);
-    if (j < CELLS) lines.push(v00, v01);
-    if (i < CELLS && j < CELLS) { lines.push(v00, v11); tris.push(v00, v10, v11, v00, v11, v01); }
+  // showroom: matte black backdrop and a round turntable under the car. The view circles the car, so car
+  // and turntable turn together against the black.
+  scene.background = new THREE.Color(0x0a0a0b);
+  // the turntable: a low disc of dark satin metal like the car's own finish, a fine brushed-ring top, a
+  // narrow bevel that catches the light, and one thin soft-blue line at the edge. Just wide enough for the
+  // car's corners, so car and disc read as one object.
+  const R = Math.hypot(size.x, size.z) / 2 * 1.06;
+  const table = new THREE.Group(); table.position.set(mid.x, floor, mid.z); scene.add(table);
+  {
+    const tc = document.createElement('canvas'); tc.width = tc.height = 1024;
+    const g = tc.getContext('2d'), C = 512;
+    g.fillStyle = '#5a5f66'; g.fillRect(0, 0, 1024, 1024);
+    for (let r = 4; r < C; r += 3) {              // fine brushed rings
+      const v = 80 + Math.round(18 * Math.sin(r * 12.9898) * Math.sin(r * 0.37));
+      g.strokeStyle = `rgb(${v},${v + 4},${v + 10})`; g.lineWidth = 2; g.beginPath(); g.arc(C, C, r, 0, Math.PI * 2); g.stroke();
+    }
+    g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 5;   // one shallow groove, inset from the edge
+    g.beginPath(); g.arc(C, C, C * 0.9, 0, Math.PI * 2); g.stroke();
+    const topTex = new THREE.CanvasTexture(tc); topTex.colorSpace = THREE.SRGBColorSpace;
+    topTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const satin = { color: 0x14171b, roughness: 0.62, metalness: 0.55, envMapIntensity: 0.08 };
+    const top = new THREE.Mesh(new THREE.CircleGeometry(R, 128), new THREE.MeshLambertMaterial({ color: 0x5a626c, map: topTex }));   // matte: no studio reflections
+    top.rotation.x = -Math.PI / 2; top.position.y = 0.001; table.add(top);
+    const bevel = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 1.025, 0.05, 128, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.3, metalness: 0.9, envMapIntensity: 0.6 }));
+    bevel.position.y = -0.024; table.add(bevel);
+    const side = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.025, R * 1.025, 0.1, 128, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0x0d0f12, roughness: 0.7, metalness: 0.5 }));
+    side.position.y = -0.1; table.add(side);
+    const line = new THREE.Mesh(new THREE.TorusGeometry(R * 1.027, 0.006, 6, 192), new THREE.MeshBasicMaterial({ color: 0x2b9cc0, toneMapped: false }));
+    line.rotation.x = Math.PI / 2; line.position.y = -0.05; table.add(line);
   }
-  const terrainGeo = idx => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); return g; };
-  const terrainU = { scroll: { value: 0 } };
-  const terrainMat = (color, extra) => new THREE.ShaderMaterial({
-    ...extra,
-    uniforms: { ...terrainU, color: { value: color }, sky: { value: SKY } },
-    vertexShader: `
-      uniform float scroll; varying float vFog;
-      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float hill(vec2 p){
-        return 10.0 * sin(p.x * 0.011 + 1.3) * cos(p.y * 0.009) + 6.0 * sin(p.x * 0.023 + p.y * 0.017)
-             + 3.0 * (hash(p) - 0.5) + 6.0;
-      }
-      void main(){
-        float snap = ${STEP.toFixed(1)} * floor(scroll / ${STEP.toFixed(1)}), off = scroll - snap;
-        vec2 p = vec2(position.x, position.z - snap);          // the world point this vertex shows
-        float w = 1.0 - smoothstep(9.0, 40.0, abs(position.x - ${ROAD_X.toFixed(1)}));
-        vec3 q = vec3(position.x, mix(hill(p), -0.6, w), position.z + off);
-        vec4 wp = modelMatrix * vec4(q, 1.0);
-        vFog = max(clamp((distance(wp.xyz, cameraPosition) - ${FOG_NEAR.toFixed(1)}) / ${(FOG_FAR - FOG_NEAR).toFixed(1)}, 0.0, 1.0),
-                   smoothstep(${(HALF * 0.75).toFixed(1)}, ${HALF.toFixed(1)}, max(abs(q.x), abs(q.z))));
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }`,
-    fragmentShader: `
-      uniform vec3 color, sky; varying float vFog;
-      void main(){
-        gl_FragColor = vec4(mix(color, sky, vFog), 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-  const hillFill = new THREE.Mesh(terrainGeo(tris), terrainMat(SKY, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
-  const hillWire = new THREE.LineSegments(terrainGeo(lines), terrainMat(WIRE, {}));
-  for (const m of [hillFill, hillWire]) { m.position.set(mid.x, floor, mid.z); m.frustumCulled = false; scene.add(m); }
-
-  // the road: gravel shoulders, asphalt with white edge lines and a dashed centre line (3 m dash every 9 m),
-  // from 90 m behind to 420 m ahead, same widths and colours as the app; the paint slides back as we drive
-  const AHEAD = 420, BEHIND = 90, LEN = AHEAD + BEHIND, DASH_PERIOD = 9;
-  const rc = document.createElement('canvas'); rc.width = 256; rc.height = 320;
-  const r = rc.getContext('2d'), px = rc.width / 7.2, X = m => (m + 3.6) * px;
-  r.fillStyle = '#2a3038'; r.fillRect(0, 0, rc.width, rc.height);
-  r.fillStyle = '#bfc4c8';
-  r.fillRect(X(-3.45), 0, 0.15 * px, rc.height); r.fillRect(X(3.3), 0, 0.15 * px, rc.height);
-  r.fillRect(X(-0.08), 0, 0.16 * px, rc.height * 3 / DASH_PERIOD);
-  const roadTex = new THREE.CanvasTexture(rc);
-  roadTex.colorSpace = THREE.SRGBColorSpace; roadTex.wrapT = THREE.RepeatWrapping; roadTex.repeat.set(1, LEN / DASH_PERIOD);
-  roadTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  const strip = (width, mat, y) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(width, LEN), mat);
-    m.rotation.x = -Math.PI / 2; m.position.set(mid.x + ROAD_X, floor + y, mid.z + (AHEAD - BEHIND) / 2); scene.add(m);
-  };
-  strip(9.4, new THREE.MeshBasicMaterial({ color: 0x48525c, toneMapped: false }), 0);
-  strip(7.2, new THREE.MeshBasicMaterial({ map: roadTex, toneMapped: false }), 0.003);
 
   // wheels
   const wheels = ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'].map(n => car.getObjectByName(n)).filter(Boolean);
@@ -340,25 +302,51 @@ export async function start(canvas, card){
   const cam = new THREE.PerspectiveCamera(30, 2, 0.1, 700);
   // yaw = angle around the car; PI = straight behind, PI - x = behind on the driver's (left) side
   const VIEW = { normal: Math.PI - 0.55, driver: 0.95, passenger: -0.95, rear: Math.PI - 0.75 };
-  let yaw = VIEW.normal, aim = VIEW.normal, manual = false;
+  let yaw = VIEW.normal, aim = VIEW.normal, manual = false, touchedAt = 0, parked = false, doorView = false;
+  const SPIN_S = 30;          // parked: one slow turn around the car every 30 s
+  const HANDS_OFF_S = 6;      // after a drag, the view stays put this long before it moves again
+  const turnTo = (a, b) => ((b - a) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;   // shortest way round
   function placeCamera(){
-    const d = 11 * Math.max(1, 1.25 / cam.aspect);    // far enough back that the car fills about half the card
-    cam.position.set(mid.x + Math.sin(yaw) * d, floor + 3.3, mid.z + Math.cos(yaw) * d);
-    cam.lookAt(mid.x, floor + size.y * 0.38, mid.z);
+    const d = fitD;
+    cam.position.set(mid.x + Math.sin(yaw) * d, floor + d * 0.34, mid.z + Math.cos(yaw) * d);
+    cam.lookAt(mid.x, floor + size.y * 0.3, mid.z);
     fill.position.copy(cam.position); fill.target.position.set(mid.x, floor + size.y * 0.38, mid.z); fill.target.updateMatrixWorld();
+  }
+  // frame: the largest car that keeps car and turntable (a cylinder round both, so any angle fits) between
+  // the door text at the top and the info row at the bottom of the card
+  let fitD = 11;
+  const hull = [];
+  for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2;
+    for (const y of [floor - 0.15, floor + size.y]) hull.push(new THREE.Vector3(mid.x + Math.cos(a) * R * 1.03, y, mid.z + Math.sin(a) * R * 1.03)); }
+  function fit(w, h){
+    const info = card.querySelector('.mini'), over = card.querySelector('.over');
+    const topY = over ? over.offsetTop + over.offsetHeight + 6 : 60, botY = info ? info.offsetTop - 10 : h - 10;
+    const span = (d) => {
+      cam.clearViewOffset(); const y0 = yaw; yaw = 0; fitD = d; placeCamera(); yaw = y0;
+      cam.updateMatrixWorld(); let x0 = 1e9, x1 = -1e9, ya = 1e9, yb = -1e9;
+      for (const p of hull) { const q = p.clone().project(cam); const px = (q.x + 1) / 2 * w, py = (1 - q.y) / 2 * h;
+        x0 = Math.min(x0, px); x1 = Math.max(x1, px); ya = Math.min(ya, py); yb = Math.max(yb, py); }
+      return { x0, x1, ya, yb };
+    };
+    let lo = 3, hi = 60;
+    for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2, b = span(m);
+      if (b.yb - b.ya <= botY - topY && b.x0 >= 10 && b.x1 <= w - 10) hi = m; else lo = m; }
+    const b = span(hi);
+    cam.setViewOffset(w, h, 0, Math.round((b.ya + b.yb) / 2 - (topY + botY) / 2), w, h);   // centre it in the free space
+    placeCamera();
   }
   placeCamera();
 
   let dragX = null;
-  canvas.addEventListener('pointerdown', e => { dragX = e.clientX; manual = true; canvas.setPointerCapture(e.pointerId); });
-  canvas.addEventListener('pointermove', e => { if (dragX === null) return; yaw -= (e.clientX - dragX) * 0.012; dragX = e.clientX; placeCamera(); dirty = true; });
+  canvas.addEventListener('pointerdown', e => { dragX = e.clientX; manual = true; touchedAt = performance.now(); canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', e => { if (dragX === null) return; yaw -= (e.clientX - dragX) * 0.012; dragX = e.clientX; touchedAt = performance.now(); placeCamera(); dirty = true; });
   canvas.addEventListener('pointerup', () => { dragX = null; });
   canvas.style.touchAction = 'pan-y';
 
   function resize(){
     const w = card.clientWidth, h = card.clientHeight;
     if (!w || !h) return;
-    renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); placeCamera(); dirty = true;
+    renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); fit(w, h); dirty = true;
   }
   new ResizeObserver(resize).observe(card);
 
@@ -368,8 +356,6 @@ export async function start(canvas, card){
     const v = (S.speed_kmh || 0) / 3.6 * (S.gear === 'R' ? -1 : 1);
     if (Math.abs(v) > 0.05) {
       for (const w of wheels) w.rotation.x += v * dt / radius;
-      terrainU.scroll.value = (terrainU.scroll.value - v * dt) % 8000;   // the ground slides back under the car
-      roadTex.offset.y = (roadTex.offset.y - v * dt / DASH_PERIOD) % 1;
       dirty = true;
     }
     // indicators: the car's own lamp state when it sends it, else our own 0.4 s on / 0.4 s off
@@ -394,7 +380,11 @@ export async function start(canvas, card){
       }
     }
     if (moving) dirty = true;
-    if (!manual && Math.abs(aim - yaw) > 0.002) { yaw += (aim - yaw) * Math.min(1, dt * 4); placeCamera(); dirty = true; }
+    if (manual && dragX === null && now - touchedAt > HANDS_OFF_S * 1000) manual = false;
+    if (!manual) {
+      if (!doorView) { yaw = (yaw + dt * 2 * Math.PI / SPIN_S) % (2 * Math.PI); placeCamera(); dirty = true; }   // slow 360
+      else { const d = turnTo(yaw, aim); if (Math.abs(d) > 0.002) { yaw += d * Math.min(1, dt * 3); placeCamera(); dirty = true; } }
+    }
     if (S.turn_left || S.turn_right || S.hazard || S.door_driver || S.door_passenger || S.door_rear) dirty = true;
     if (dirty) { renderer.render(scene, cam); dirty = false; }
     requestAnimationFrame(frame);
@@ -407,8 +397,11 @@ export async function start(canvas, card){
   return {
     update(values){
       // swing the view to an open door; dragging takes over until the doors change again
+      // parked (stopped in P or N, or the engine off): a slow 360; a door opening turns to that door
       const want = values.door_driver ? VIEW.driver : values.door_passenger ? VIEW.passenger : values.door_rear ? VIEW.rear : VIEW.normal;
       if (want !== aim) { aim = want; manual = false; }
+      doorView = want !== VIEW.normal;
+      parked = (values.speed_kmh || 0) < 1 && (values.gear === 'P' || values.gear === 'N' || !values.rpm);
       S = values;
       const lit = !!values.lights, high = !!(values.high_beam || values.flash), rev = values.gear === 'R';
       setGlow(L.position, lit, 0.9); setGlow(L.low, lit, 0.9); setGlow(L.high, high, 1);

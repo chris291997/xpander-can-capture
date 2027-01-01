@@ -25,10 +25,9 @@ body{display:flex;justify-content:center}
 .pill.bad{color:var(--bad);border-color:#5a1416}
 
 .tt{position:absolute;display:flex;justify-content:center;align-items:center;gap:14px;z-index:2}
-.tt.lamps{top:4px;left:70px;right:70px;height:34px;gap:16px}   /* between ECO and the gear */
-.tt.warn{left:50%;bottom:calc((100% - 30px) * .17);transform:translateX(-50%);gap:10px}
-.tt.warn svg{width:22px;height:22px}   /* inside the ring, above its open end */
-.tt svg{width:26px;height:26px;opacity:.07;transition:opacity .08s}
+.tt.lamps{top:4px;left:64px;right:64px;height:34px;gap:clamp(4px,1.8vw,16px)}   /* between ECO and the gear */
+.tt.lamps svg{width:clamp(18px,5.5vw,26px);height:clamp(18px,5.5vw,26px)}
+.tt svg{opacity:.07;transition:opacity .08s}
 .tt svg.on{opacity:1}
 .tt svg.blink{animation:blink .7s steps(1) infinite}
 @keyframes blink{50%{opacity:.15}}
@@ -36,14 +35,21 @@ body{display:flex;justify-content:center}
 .speedwrap{flex:1;min-height:0;display:flex;flex-direction:column}
 /* the halo: speed inside a thin rpm ring, ECO on the left, gear on the right */
 .dial{position:relative;flex:1;min-height:110px}
-.dial svg.ring{position:absolute;left:50%;top:30px;height:calc(100% - 30px);transform:translateX(-50%);overflow:visible}
+.ringbox{position:absolute;inset:30px 0 0 0;container-type:size;--u:min(100cqw / 210, 100cqh / 200)}
+/* the ring, speed, km/h, rpm and warning lights all scale together with the ring, on any screen */
+.ringbox svg.ring{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .ring .track{fill:none;stroke:#12202a;stroke-width:6;stroke-linecap:round}
 .ring .fill{fill:none;stroke:var(--cy);stroke-width:6;stroke-linecap:round;filter:drop-shadow(0 0 4px var(--cy));transition:stroke-dasharray .1s linear}
 .ring.hi .fill{stroke:var(--bad);filter:drop-shadow(0 0 4px var(--bad))}
-.dial .mid{position:absolute;left:0;right:0;top:calc(30px + (100% - 30px) * .5585);transform:translateY(-50%);display:flex;flex-direction:column;align-items:center}   /* km/h + rpm at the ring's centre */
-.dial .v{position:absolute;bottom:100%;left:0;right:0;text-align:center;font-size:clamp(56px,min(11vh,21vw),100px);font-weight:700;line-height:1;letter-spacing:-3px;text-shadow:0 0 14px rgba(63,216,255,.35)}
-.dial .u{font-size:13px;color:var(--dim)}
-.dial .rn{font-size:15px;color:var(--cy);margin-top:2px}
+/* ring centre = drawing (105, 111.7); the box centre is (105, 100) */
+.ringbox .mid{position:absolute;left:0;right:0;top:calc(50% + var(--u) * 11.7);transform:translateY(-50%);
+  display:flex;flex-direction:column;align-items:center;line-height:1.2}   /* km/h + rpm at the ring's centre */
+.ringbox .v{position:absolute;bottom:100%;left:0;right:0;text-align:center;font-size:calc(var(--u) * 52);font-weight:700;
+  line-height:1;letter-spacing:calc(var(--u) * -1.5);text-shadow:0 0 14px rgba(63,216,255,.35)}
+.ringbox .u{font-size:calc(var(--u) * 12);color:var(--dim)}
+.ringbox .rn{font-size:calc(var(--u) * 15);color:var(--cy)}
+.tt.warn{left:50%;top:calc(50% + var(--u) * 51);transform:translate(-50%,-50%);gap:calc(var(--u) * 6)}   /* above the ring's open end */
+.tt.warn svg{width:calc(var(--u) * 19);height:calc(var(--u) * 19)}
 .gear{position:absolute;right:4px;top:8px;width:56px;height:56px;border-radius:12px;
   border:1.5px solid var(--cy);color:var(--cy);display:grid;place-items:center;font-size:34px;font-weight:700}
 .gear.r{border-color:var(--bad);color:var(--bad)}
@@ -90,13 +96,16 @@ body{display:flex;justify-content:center}
 
 
 /* one small row: fuel, coolant, economy, cabin */
-.mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;flex:none}
-.mini .card{padding:6px 8px;border-radius:10px;background:#0a1118}
-.mini h3{font-size:10px;margin-bottom:1px;letter-spacing:.12em}
-.mini .val{font-size:28px;font-weight:700;white-space:nowrap;line-height:1.1}
+.drivebox{flex:1;min-height:0;display:flex}
+.drivebox .speedwrap{flex:1;min-width:0}
+/* fuel, coolant, km/L, cabin: plain text in a row under the turntable */
+.mini{position:absolute;left:8px;right:8px;bottom:34px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;pointer-events:none}
+.mini .card{padding:0;border:0;background:none;text-align:center}
+.mini h3{font-size:10px;margin-bottom:0;letter-spacing:.12em}
+.mini .val{font-size:clamp(18px,5.5vw,28px);font-weight:700;white-space:nowrap;line-height:1.05}
 .mini .val small{font-size:12px;color:var(--dim);font-weight:500;margin-left:1px}
 .mini .sub{font-size:10px;margin-top:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mini .bar{height:4px;margin-top:4px}
+.mini .bar{height:4px;margin-top:2px}
 .health{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:10px;flex:none;color:var(--dim);padding:2px 2px 0}
 .health span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:5px;vertical-align:1px}
 .health span.bad::before{background:var(--bad)}.health span.warn::before{background:var(--warn)}
@@ -104,6 +113,14 @@ body{display:flex;justify-content:center}
 .demo.on{display:block}
 .demo button{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:3px 7px;margin:2px 1px;font-size:10px}
 
+/* landscape (phone turned sideways): the car on the left, gauges and lights on the right */
+@media (orientation:landscape){
+  .app{max-width:none;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr) auto auto;column-gap:12px;
+    padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+  .stage{grid-column:1;grid-row:1 / -1;height:auto;min-height:0}
+  .top,.drivebox,.health,.demo{grid-column:2}
+}
 </style>
 <script type="importmap">{ "imports": {
   "three": "/web/vendor/three/three.module.min.js",
@@ -119,47 +136,27 @@ body{display:flex;justify-content:center}
   </div>
 
 
+  <div class="drivebox">
   <div class="speedwrap" id="drive">
     <div class="dial">
+      <div class="tt lamps"><svg viewBox="0 0 24 24" id="t_left"><path fill="#ffc400" d="M10 4 2 12l8 8v-5h12V9H10z"/></svg><svg viewBox="0 0 24 24" id="t_high"><path fill="#4da3ff" d="M13 5c4.4 0 8 3.1 8 7s-3.6 7-8 7h-1V5zM2 7h8v2H2zm0 4h8v2H2zm0 4h8v2H2z"/></svg><svg viewBox="0 0 24 24" id="t_lights"><path fill="#3ddc84" d="M13 6c3.9 0 7 2.7 7 6s-3.1 6-7 6h-1V6zM3 8l7 1v2L3 10zm0 4 7 1v2l-7-1z"/></svg><svg viewBox="0 0 24 24" id="t_fog"><path fill="#3ddc84" d="M14 5c3.9 0 7 3.1 7 7s-3.1 7-7 7h-1V5zM3 8h8v2H3zm0 3h8v2H3zm0 3h8v2H3z"/><path stroke="#3ddc84" stroke-width="1.4" d="M6 4v16"/></svg><svg viewBox="0 0 24 24" id="t_right"><path fill="#ffc400" d="M14 4l8 8-8 8v-5H2V9h12z"/></svg></div>
+      <div class="eco" id="eco">ECO</div>
+      <div class="gear num" id="gear">–</div>
+      <div class="ringbox">
       <svg class="ring" id="rpmbar" viewBox="0 0 210 200">
         <path class="track" d="M35 165 A88 88 0 1 1 175 165" pathLength="100"/>
         <path class="fill" id="rpmfill" d="M35 165 A88 88 0 1 1 175 165" pathLength="100" stroke-dasharray="0 100"/>
       </svg>
-      <div class="tt lamps"><svg viewBox="0 0 24 24" id="t_left"><path fill="#ffc400" d="M10 4 2 12l8 8v-5h12V9H10z"/></svg><svg viewBox="0 0 24 24" id="t_high"><path fill="#4da3ff" d="M13 5c4.4 0 8 3.1 8 7s-3.6 7-8 7h-1V5zM2 7h8v2H2zm0 4h8v2H2zm0 4h8v2H2z"/></svg><svg viewBox="0 0 24 24" id="t_lights"><path fill="#3ddc84" d="M13 6c3.9 0 7 2.7 7 6s-3.1 6-7 6h-1V6zM3 8l7 1v2L3 10zm0 4 7 1v2l-7-1z"/></svg><svg viewBox="0 0 24 24" id="t_fog"><path fill="#3ddc84" d="M14 5c3.9 0 7 3.1 7 7s-3.1 7-7 7h-1V5zM3 8h8v2H3zm0 3h8v2H3zm0 3h8v2H3z"/><path stroke="#3ddc84" stroke-width="1.4" d="M6 4v16"/></svg><svg viewBox="0 0 24 24" id="t_right"><path fill="#ffc400" d="M14 4l8 8-8 8v-5H2V9h12z"/></svg></div>
       <div class="tt warn"><svg viewBox="0 0 24 24" id="t_park"><circle cx="12" cy="12" r="9" fill="none" stroke="#ff4d4f" stroke-width="2"/><text x="12" y="16.5" text-anchor="middle" font-size="12" font-weight="700" fill="#ff4d4f">P</text></svg><svg viewBox="0 0 24 24" id="t_belt"><circle cx="12" cy="5" r="2.6" fill="#ff4d4f"/><path fill="#ff4d4f" d="M8 9h8l1 7h-2l-1 5h-4l-1-5H7z"/><path stroke="#07090c" stroke-width="1.6" d="M8 9l8 9"/></svg><svg viewBox="0 0 24 24" id="t_hazard"><path fill="none" stroke="#ff4d4f" stroke-width="2.2" d="M12 3 22 20H2z"/><path fill="none" stroke="#ff4d4f" stroke-width="1.6" d="M12 9.5 16 16.5H8z"/></svg><svg viewBox="0 0 24 24" id="t_asc"><path fill="#ffb020" d="M4 15h16l-2-6H6zM6 18a2 2 0 1 0 0-.1zM18 18a2 2 0 1 0 0-.1z"/><text x="12" y="23.5" text-anchor="middle" font-size="6" font-weight="700" fill="#ffb020">OFF</text></svg></div>
-      <div class="eco" id="eco">ECO</div>
-      <div class="gear num" id="gear">–</div>
       <div class="mid">
         <div class="v num" id="speed">–</div>
         <div class="u">km/h</div>
         <div class="rn num"><span id="rpm">–</span> rpm</div>
       </div>
+      </div>
     </div>
     <div class="rpmrow"><span class="pedals">gas <b><i id="pedal"></i></b> <span class="brk" id="brake">● BRAKE</span></span></div>
   </div>
-
-  <div class="mini">
-    <div class="card" id="k_fuel">
-      <h3>Fuel</h3>
-      <div class="val num"><span id="fuel">–</span><small>%</small></div>
-      <div class="sub num"><span id="range">–</span> km</div>
-      <div class="bar"><i id="fuelbar"></i></div>
-    </div>
-    <div class="card" id="k_cool">
-      <h3>Coolant</h3>
-      <div class="val num"><span id="cool">–</span><small>°C</small></div>
-      <div class="sub num">gearbox <span id="atc">–</span>°</div>
-    </div>
-    <div class="card">
-      <h3>km/L</h3>
-      <div class="val num"><span id="kml">–</span></div>
-      <div class="sub num">trip <span id="kmltrip">–</span></div>
-    </div>
-    <div class="card">
-      <h3>Cabin</h3>
-      <div class="val num"><span id="cabt">–</span><small>°C</small></div>
-      <div class="sub num"><span id="cabh">–</span>% hum</div>
-    </div>
   </div>
 
   <div class="stage">
@@ -191,12 +188,35 @@ body{display:flex;justify-content:center}
         <span class="chip" id="c_wr">Rear wiper</span>
       </div>
       <div class="gpsnote num" id="gpstxt">–</div>
+    <div class="mini">
+      <div class="card" id="k_fuel">
+        <h3>Fuel</h3>
+        <div class="val num"><span id="fuel">–</span><small>%</small></div>
+        <div class="sub num"><span id="range">–</span> km</div>
+        <div class="bar"><i id="fuelbar"></i></div>
+      </div>
+      <div class="card" id="k_cool">
+        <h3>Coolant</h3>
+        <div class="val num"><span id="cool">–</span><small>°C</small></div>
+        <div class="sub num">gearbox <span id="atc">–</span>°</div>
+      </div>
+      <div class="card">
+        <h3>km/L</h3>
+        <div class="val num"><span id="kml">–</span></div>
+        <div class="sub num">trip <span id="kmltrip">–</span></div>
+      </div>
+      <div class="card">
+        <h3>Cabin</h3>
+        <div class="val num"><span id="cabt">–</span><small>°C</small></div>
+        <div class="sub num"><span id="cabh">–</span>% hum</div>
+      </div>
+    </div>
     </div>
   </div>
 
   <div class="health" id="health"></div>
   <div class="demo" id="demo">DEMO · made-up values ·
-    <button data-poke="door">open door</button><button data-poke="signal">left signal</button><button data-poke="rev">reverse</button><button data-poke="high">high beam</button><button data-poke="fog">fog</button><button data-poke="hazard">hazard</button>
+    <button data-poke="park" data-hold="30">park (360)</button><button data-poke="door" data-hold="8">open door</button><button data-poke="signal">left signal</button><button data-poke="rev">reverse</button><button data-poke="high">high beam</button><button data-poke="fog">fog</button><button data-poke="hazard">hazard</button>
   </div>
 </div>
 
@@ -302,7 +322,7 @@ function startDemo(){
     "health.cabin":"ok","pi.temp_c":52,"speed_kmh":0,"rpm":750});
   let t = 0; const until = {};
   for (const k of (new URLSearchParams(location.search).get('demo') || '').split(',')) if (k) until[k] = 1e9;   // ?demo=door,signal holds them on
-  document.querySelectorAll('[data-poke]').forEach(b => b.onclick = () => { until[b.dataset.poke] = t + 4; });
+  document.querySelectorAll('[data-poke]').forEach(b => b.onclick = () => { until[b.dataset.poke] = t + (+b.dataset.hold || 4); });
   setInterval(() => {
     t += 0.1; const c = t % 60, v = {};
     if (c < 4) Object.assign(v, {gear:'P',speed_kmh:0,rpm:750,pedal_pct:0,brake:true,parking_brake:true,coasting:false});
@@ -323,6 +343,7 @@ function startDemo(){
     v['gps.speed_kmh'] = sp; v['gps.course'] = v['compass.heading'];
     v.door_driver = t < (until.door || 0); v.door_passenger = t < (until.pdoor || 0); v.door_rear = t < (until.rdoor || 0);
     v.door_any = v.door_driver || v.door_passenger || v.door_rear;
+    if (t < (until.park || 0)) Object.assign(v, {gear:'P',speed_kmh:0,rpm:750,pedal_pct:0,brake:true,parking_brake:true,coasting:false,turn_left:false});
     if (t < (until.rev || 0)) Object.assign(v, {gear:'R',speed_kmh:Math.min(6,v.speed_kmh ?? 0),brake:false});
     if (v.speed_kmh != null) v.speed_dash_kmh = Math.round(v.speed_kmh * 1.06);
     apply(v);
